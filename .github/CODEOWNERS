@@ -1,0 +1,5 @@
+# Every change needs the owner's review. The branch rules on main decide whether
+# that review is required before merging (docs/RELEASING.md, "One-time setup").
+# Owners are GitHub logins or organization teams.
+
+* @AmazingVanish

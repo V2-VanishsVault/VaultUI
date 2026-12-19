@@ -1,0 +1,33 @@
+.DS_Store
+
+# Packages: `bun run build <AddOn>` writes them, releases upload them.
+dist/
+*.zip
+
+# Downloaded, never committed: Blizzard's UI source and API docs (ADR-0018) and the
+# wowforeverguides.com pages kept for personal reference (ADR-0009).
+.cache/
+
+# Tool caches
+.rumdl_cache/
+.luacheckcache
+
+# The owner's full V2 gradient packs are sold and stay in the owner's catalog (ADR-0037).
+# A second guard: check:gradients fails on any file in tools/v2-gradients outside its allow-list.
+tools/v2-gradients/*.css
+tools/v2-gradients/v2-*.json
+
+# Other AddOns kept for reference only. Never commit.
+reference/
+
+# Claude Code bookkeeping and personal settings
+.cc-writes
+.claude/settings.local.json
+
+# Tooling installs (bun install)
+node_modules/
+
+# Local environment
+.env
+.env.*
+!.env.example

@@ -1,0 +1,6 @@
+# Third-party libraries are embedded unmodified (ADR-0019): never reformat them.
+addons/*/Libs/
+.cache/
+node_modules/
+dist/
+reference/

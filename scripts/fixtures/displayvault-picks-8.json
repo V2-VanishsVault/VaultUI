@@ -1,0 +1,1405 @@
+{
+  "source": "DisplayVault app/DisplayVault/Palette/Gradients.lua",
+  "max": 8,
+  "packs": {
+    "color": [
+      {
+        "group": "Crimson",
+        "ids": [
+          "crimson-light",
+          "crimson-subtle-dark",
+          "crimson-neon-light",
+          "crimson-neon",
+          "crimson-neon-dark",
+          "crimson-scored-light",
+          "crimson-scored",
+          "crimson-scored-dark"
+        ]
+      },
+      {
+        "group": "Coral",
+        "ids": [
+          "coral-ultralight",
+          "coral-light",
+          "coral-medium",
+          "coral-subtle-dark",
+          "coral-ribbon-dark",
+          "coral-neon",
+          "coral-scored",
+          "coral-scored-dark"
+        ]
+      },
+      {
+        "group": "Strawberry",
+        "ids": [
+          "strawberry-ultralight",
+          "strawberry-light",
+          "strawberry-medium",
+          "strawberry-subtle-dark",
+          "strawberry-neon",
+          "strawberry-neon-dark",
+          "strawberry-scored",
+          "strawberry-scored-dark"
+        ]
+      },
+      {
+        "group": "Scarlet",
+        "ids": [
+          "scarlet-light",
+          "scarlet-medium",
+          "scarlet-dark",
+          "scarlet-ribbon-light",
+          "scarlet-neon",
+          "scarlet-neon-dark",
+          "scarlet-scored",
+          "scarlet-scored-dark"
+        ]
+      },
+      {
+        "group": "Pumpkin",
+        "ids": [
+          "pumpkin-ultralight",
+          "pumpkin-medium",
+          "pumpkin-subtle-dark",
+          "pumpkin-ribbon",
+          "pumpkin-ribbon-dark",
+          "pumpkin-neon",
+          "pumpkin-scored",
+          "pumpkin-scored-dark"
+        ]
+      },
+      {
+        "group": "Mahogany",
+        "ids": [
+          "mahogany-ultralight",
+          "mahogany-subtle-light",
+          "mahogany-subtle-medium",
+          "mahogany-glossy",
+          "mahogany-neon-light",
+          "mahogany-neon",
+          "mahogany-neon-dark",
+          "mahogany-scored-dark"
+        ]
+      },
+      {
+        "group": "Chestnut",
+        "ids": [
+          "chestnut-ultralight",
+          "chestnut-medium",
+          "chestnut-subtle-dark",
+          "chestnut-ribbon",
+          "chestnut-neon",
+          "chestnut-neon-dark",
+          "chestnut-scored",
+          "chestnut-scored-dark"
+        ]
+      },
+      {
+        "group": "Amber",
+        "ids": [
+          "amber-ultralight",
+          "amber-medium",
+          "amber-subtle-dark",
+          "amber-ribbon",
+          "amber-neon",
+          "amber-neon-dark",
+          "amber-scored",
+          "amber-scored-dark"
+        ]
+      },
+      {
+        "group": "Gold",
+        "ids": [
+          "gold-ultralight",
+          "gold-subtle-medium",
+          "gold-high-gloss",
+          "gold-ribbon",
+          "gold-ribbon-dark",
+          "gold-neon",
+          "gold-scored",
+          "gold-scored-dark"
+        ]
+      },
+      {
+        "group": "Wheat",
+        "ids": [
+          "wheat-ultralight",
+          "wheat-medium",
+          "wheat-subtle-dark",
+          "wheat-neon",
+          "wheat-neon-dark",
+          "wheat-scored-light",
+          "wheat-scored",
+          "wheat-scored-dark"
+        ]
+      },
+      {
+        "group": "Olive",
+        "ids": [
+          "olive-ultralight",
+          "olive-medium",
+          "olive-ultradark",
+          "olive-ribbon-light",
+          "olive-neon",
+          "olive-scored-light",
+          "olive-scored",
+          "olive-scored-dark"
+        ]
+      },
+      {
+        "group": "Lime",
+        "ids": [
+          "lime-ultralight",
+          "lime-medium",
+          "lime-subtle-dark",
+          "lime-ribbon",
+          "lime-ribbon-dark",
+          "lime-neon",
+          "lime-scored",
+          "lime-scored-dark"
+        ]
+      },
+      {
+        "group": "Forest",
+        "ids": [
+          "forest-ultralight",
+          "forest-medium",
+          "forest-subtle-dark",
+          "forest-ribbon",
+          "forest-neon",
+          "forest-neon-dark",
+          "forest-scored",
+          "forest-scored-dark"
+        ]
+      },
+      {
+        "group": "Meadow",
+        "ids": [
+          "meadow-ultralight",
+          "meadow-medium",
+          "meadow-subtle-dark",
+          "meadow-ribbon",
+          "meadow-neon",
+          "meadow-neon-dark",
+          "meadow-scored",
+          "meadow-scored-dark"
+        ]
+      },
+      {
+        "group": "Turquoise",
+        "ids": [
+          "turquoise-ultralight",
+          "turquoise-subtle-medium",
+          "turquoise-high-gloss",
+          "turquoise-ribbon",
+          "turquoise-ribbon-dark",
+          "turquoise-neon",
+          "turquoise-scored",
+          "turquoise-scored-dark"
+        ]
+      },
+      {
+        "group": "Teal",
+        "ids": [
+          "teal-ultralight",
+          "teal-medium",
+          "teal-subtle-dark",
+          "teal-ribbon",
+          "teal-neon",
+          "teal-neon-dark",
+          "teal-scored",
+          "teal-scored-dark"
+        ]
+      },
+      {
+        "group": "Sky",
+        "ids": [
+          "sky-ultralight",
+          "sky-medium",
+          "sky-subtle-dark",
+          "sky-neon",
+          "sky-neon-dark",
+          "sky-scored-light",
+          "sky-scored",
+          "sky-scored-dark"
+        ]
+      },
+      {
+        "group": "Sapphire",
+        "ids": [
+          "sapphire-ultralight",
+          "sapphire-medium",
+          "sapphire-subtle-dark",
+          "sapphire-neon",
+          "sapphire-neon-dark",
+          "sapphire-scored-light",
+          "sapphire-scored",
+          "sapphire-scored-dark"
+        ]
+      },
+      {
+        "group": "Azure",
+        "ids": [
+          "azure-ultralight",
+          "azure-medium",
+          "azure-subtle-dark",
+          "azure-ribbon-light",
+          "azure-neon",
+          "azure-neon-dark",
+          "azure-scored-light",
+          "azure-scored-dark"
+        ]
+      },
+      {
+        "group": "Cobalt",
+        "ids": [
+          "cobalt-ultralight",
+          "cobalt-ultradark",
+          "cobalt-subtle-light",
+          "cobalt-ribbon-light",
+          "cobalt-ribbon",
+          "cobalt-ribbon-dark",
+          "cobalt-scored-light",
+          "cobalt-scored"
+        ]
+      },
+      {
+        "group": "Royal",
+        "ids": [
+          "royal-ultralight",
+          "royal-dark",
+          "royal-ultradark",
+          "royal-subtle-light",
+          "royal-ribbon-light",
+          "royal-neon",
+          "royal-neon-dark",
+          "royal-scored-light"
+        ]
+      },
+      {
+        "group": "Violet",
+        "ids": [
+          "violet-ultralight",
+          "violet-ultradark",
+          "violet-subtle-light",
+          "violet-ribbon-light",
+          "violet-ribbon",
+          "violet-neon-dark",
+          "violet-scored-light",
+          "violet-scored"
+        ]
+      },
+      {
+        "group": "Purple",
+        "ids": [
+          "purple-ultralight",
+          "purple-dark",
+          "purple-subtle-light",
+          "purple-ribbon-light",
+          "purple-ribbon",
+          "purple-ribbon-dark",
+          "purple-scored-light",
+          "purple-scored-dark"
+        ]
+      },
+      {
+        "group": "Fuchsia",
+        "ids": [
+          "fuchsia-ultralight",
+          "fuchsia-medium",
+          "fuchsia-subtle-dark",
+          "fuchsia-ribbon-light",
+          "fuchsia-ribbon",
+          "fuchsia-ribbon-dark",
+          "fuchsia-scored",
+          "fuchsia-scored-dark"
+        ]
+      },
+      {
+        "group": "Pink",
+        "ids": [
+          "pink-light",
+          "pink-medium",
+          "pink-subtle-dark",
+          "pink-neon",
+          "pink-neon-dark",
+          "pink-scored-light",
+          "pink-scored",
+          "pink-scored-dark"
+        ]
+      },
+      {
+        "group": "Rose",
+        "ids": [
+          "rose-light",
+          "rose-dark",
+          "rose-subtle-dark",
+          "rose-neon-light",
+          "rose-neon",
+          "rose-neon-dark",
+          "rose-scored",
+          "rose-scored-dark"
+        ]
+      },
+      {
+        "group": "Slate",
+        "ids": [
+          "slate-ultralight",
+          "slate-subtle-light",
+          "slate-subtle-dark",
+          "slate-ribbon-light",
+          "slate-ribbon-dark",
+          "slate-neon",
+          "slate-scored",
+          "slate-scored-dark"
+        ]
+      },
+      {
+        "group": "Gray",
+        "ids": [
+          "gray-ultralight",
+          "gray-subtle-light",
+          "gray-subtle-dark",
+          "gray-ribbon-light",
+          "gray-neon",
+          "gray-neon-dark",
+          "gray-scored",
+          "gray-scored-dark"
+        ]
+      },
+      {
+        "group": "Neutral",
+        "ids": [
+          "neutral-ultralight",
+          "neutral-subtle-light",
+          "neutral-subtle-dark",
+          "neutral-neon-light",
+          "neutral-neon",
+          "neutral-neon-dark",
+          "neutral-scored",
+          "neutral-scored-dark"
+        ]
+      }
+    ],
+    "pop": [
+      {
+        "group": "Colorful",
+        "ids": [
+          "candy",
+          "carnival",
+          "confetti",
+          "festival",
+          "festival-lights",
+          "party-lights",
+          "rainbow-path",
+          "vibrant-fusion"
+        ]
+      },
+      {
+        "group": "Cosmic",
+        "ids": [
+          "aurora-dance",
+          "celestial-dream",
+          "cosmic-garden",
+          "cosmic-whisper",
+          "dark-matter",
+          "dark-nebula",
+          "midnight-aura",
+          "starlit-nebula"
+        ]
+      },
+      {
+        "group": "Dreamscape",
+        "ids": [
+          "magic-mist",
+          "magical-dawn",
+          "morning-haze",
+          "mystic-waters",
+          "royal-mist",
+          "spring-bloom",
+          "twilight-dreams",
+          "twilight-treasure"
+        ]
+      },
+      {
+        "group": "Electric",
+        "ids": [
+          "cyber-glow",
+          "digital-aurora",
+          "electric-blue",
+          "electric-dream",
+          "electric-storm",
+          "neon-blast",
+          "neon-nights",
+          "neon-pulse"
+        ]
+      },
+      {
+        "group": "Fire",
+        "ids": [
+          "blazing-sunset",
+          "desert-fire",
+          "fire",
+          "forest-fire",
+          "harvest-glow",
+          "molten-core",
+          "spice-market",
+          "sunset-blush"
+        ]
+      },
+      {
+        "group": "Intense",
+        "ids": [
+          "intense-strawberry",
+          "intense-mahogany",
+          "intense-gold",
+          "intense-olive",
+          "intense-turquoise",
+          "intense-sky",
+          "intense-purple",
+          "intense-black"
+        ]
+      },
+      {
+        "group": "Metallic",
+        "ids": [
+          "dull-gold",
+          "gold-leaf",
+          "metallic-blue",
+          "metallic-bronze",
+          "metallic-rose",
+          "polished-brass",
+          "polished-steel",
+          "shadow-path"
+        ]
+      },
+      {
+        "group": "Monochromatic",
+        "ids": [
+          "mono-strawberry",
+          "mono-pumpkin",
+          "mono-gold",
+          "mono-olive",
+          "mono-turquoise",
+          "mono-azure",
+          "mono-fuchsia",
+          "mono-black"
+        ]
+      },
+      {
+        "group": "Nature",
+        "ids": [
+          "autumn-glow",
+          "autumn-harvest",
+          "desert-bloom",
+          "desert-dusk",
+          "desert-sand",
+          "fresh-grass",
+          "misty-grove",
+          "spring-meadow"
+        ]
+      },
+      {
+        "group": "Sky",
+        "ids": [
+          "arctic-breeze",
+          "dawn",
+          "dusk-clouds",
+          "morning-sky",
+          "rain-clouds",
+          "sunrise",
+          "sunset-sky",
+          "winter-lake"
+        ]
+      },
+      {
+        "group": "Water",
+        "ids": [
+          "abyssal-depths",
+          "arctic-waters",
+          "lagoon",
+          "ocean-dreams",
+          "ocean-horizon",
+          "pacific-depths",
+          "royal-seas",
+          "tropical-bay"
+        ]
+      }
+    ],
+    "pastel": [
+      {
+        "group": "Celestial & Space",
+        "ids": [
+          "aurora-spiral",
+          "chromatic-swirl",
+          "rainbow-cascade",
+          "soft-aurora",
+          "soft-planet",
+          "soft-star",
+          "spectrum",
+          "spectrum-bloom"
+        ]
+      },
+      {
+        "group": "Cream & Dessert",
+        "ids": [
+          "lavender-cream",
+          "lemon-sorbet",
+          "mint-chip",
+          "peach-cream",
+          "rose-cream",
+          "sky-cream",
+          "strawberry-cream",
+          "vanilla-swirl"
+        ]
+      },
+      {
+        "group": "Dreamy & Ethereal",
+        "ids": [
+          "butterfly-kiss",
+          "ethereal-glow",
+          "ethereal-shimmer",
+          "fairy-dust",
+          "pearl-necklace",
+          "powder-puff",
+          "silk-scarf",
+          "unicorn-dream"
+        ]
+      },
+      {
+        "group": "Gentle Effects",
+        "ids": [
+          "bubble",
+          "gentle-radiance",
+          "gentle-warmth",
+          "glow",
+          "halo",
+          "pearl",
+          "soft-spirals",
+          "soft-waves"
+        ]
+      },
+      {
+        "group": "Gentle & Tender",
+        "ids": [
+          "gentle-breeze",
+          "gentle-joy",
+          "gentle-wave",
+          "peaceful-calm",
+          "soft-harmony",
+          "soft-whisper",
+          "tender-love",
+          "tender-touch"
+        ]
+      },
+      {
+        "group": "Gentle Touch Collection",
+        "ids": [
+          "gentle-touch-azure",
+          "gentle-touch-coral",
+          "gentle-touch-gold",
+          "gentle-touch-lime",
+          "gentle-touch-meadow",
+          "gentle-touch-rose",
+          "gentle-touch-turquoise",
+          "gentle-touch-violet"
+        ]
+      },
+      {
+        "group": "Heavenly & Divine",
+        "ids": ["angel-touch", "cloud-nine", "dreamy-clouds", "heaven-sent"]
+      },
+      {
+        "group": "Mesh & Artistic Effects",
+        "ids": [
+          "gentle-blend",
+          "mesh-bloom",
+          "mesh-dream",
+          "mesh-soft",
+          "palette",
+          "soft-brushstroke",
+          "watercolor-wash"
+        ]
+      },
+      {
+        "group": "Multi-Color Blends",
+        "ids": [
+          "penta-soft-amber",
+          "quad-soft-azure",
+          "quad-soft-rose",
+          "quad-soft-violet",
+          "triple-soft-amber",
+          "triple-soft-gold",
+          "triple-soft-lime",
+          "triple-soft-violet"
+        ]
+      },
+      {
+        "group": "Nature & Flowers",
+        "ids": [
+          "bloom",
+          "flower-petal",
+          "iris-garden",
+          "lavender-field",
+          "lily-bloom",
+          "peony-petals",
+          "spring-meadow",
+          "tulip-meadow"
+        ]
+      },
+      {
+        "group": "Radial & Conic Soft",
+        "ids": [
+          "conic-soft-rose",
+          "conic-soft-turquoise",
+          "radial-soft-amber",
+          "radial-soft-azure",
+          "radial-soft-meadow",
+          "radial-soft-rose",
+          "radial-soft-turquoise",
+          "radial-soft-violet"
+        ]
+      },
+      {
+        "group": "Soft Breeze Collection",
+        "ids": [
+          "soft-breeze-amber",
+          "soft-breeze-azure",
+          "soft-breeze-coral",
+          "soft-breeze-lime",
+          "soft-breeze-rose",
+          "soft-breeze-sky",
+          "soft-breeze-violet"
+        ]
+      },
+      {
+        "group": "Soft Flow & Bubble",
+        "ids": [
+          "soft-bubble-amber",
+          "soft-bubble-azure",
+          "soft-bubble-rose",
+          "soft-bubble-violet",
+          "soft-flow-amber",
+          "soft-flow-coral",
+          "soft-spin-rose",
+          "soft-spin-turquoise"
+        ]
+      },
+      {
+        "group": "Soft Gemstones",
+        "ids": [
+          "soft-diamond",
+          "soft-hexagon",
+          "soft-jade",
+          "soft-moonstone",
+          "soft-opal",
+          "soft-pearl",
+          "soft-quartz",
+          "soft-triangle"
+        ]
+      },
+      {
+        "group": "Soft Monochromatic Colors",
+        "ids": [
+          "soft-amber",
+          "soft-amethyst",
+          "soft-azure",
+          "soft-coral",
+          "soft-crimson",
+          "soft-lime",
+          "soft-sky",
+          "soft-turquoise"
+        ]
+      },
+      {
+        "group": "Soft Textures & Materials",
+        "ids": [
+          "cashmere-soft",
+          "chiffon-light",
+          "feather-light",
+          "flowing-silk",
+          "satin-sheen",
+          "silk-whisper",
+          "velvet-touch"
+        ]
+      },
+      {
+        "group": "Sweets & Candy",
+        "ids": [
+          "bubblegum",
+          "frosting",
+          "ice-cream",
+          "lollipop",
+          "macaron",
+          "marshmallow",
+          "sherbet",
+          "taffy"
+        ]
+      },
+      {
+        "group": "Time of Day & Seasons",
+        "ids": [
+          "afternoon-glow",
+          "autumn",
+          "early-dawn",
+          "evening",
+          "morning",
+          "spring",
+          "summer",
+          "winter"
+        ]
+      },
+      {
+        "group": "Time Periods",
+        "ids": ["mid-morning", "midnight-dream", "noon-light", "twilight-soft"]
+      },
+      {
+        "group": "Ultra Soft & Whisper",
+        "ids": [
+          "ultra-soft-amethyst",
+          "ultra-soft-azure",
+          "ultra-soft-coral",
+          "ultra-soft-lime",
+          "ultra-soft-pink",
+          "ultra-soft-sky",
+          "whisper-coral",
+          "whisper-rose"
+        ]
+      },
+      {
+        "group": "Vintage Collection",
+        "ids": ["vintage-blue", "vintage-gold", "vintage-green", "vintage-purple", "vintage-rose"]
+      },
+      {
+        "group": "Weather & Atmosphere",
+        "ids": [
+          "autumn-mist",
+          "cloud",
+          "mist",
+          "ocean-foam",
+          "summer-breeze",
+          "sunset-clouds",
+          "warm-sunshine",
+          "winter-sky"
+        ]
+      }
+    ],
+    "cyberpunk": [
+      {
+        "group": "Cybermesh",
+        "ids": [
+          "cyber-triad",
+          "digital-cluster",
+          "electric-center",
+          "electric-triangle",
+          "neon-crosshatch",
+          "neon-nexus",
+          "royal-grid",
+          "sky-nexus"
+        ]
+      },
+      {
+        "group": "Cybershadow",
+        "ids": [
+          "dark-rain",
+          "dark-turquoise",
+          "holo-void",
+          "midnight-purple",
+          "shadow-bright",
+          "shadow-green",
+          "void-pink",
+          "void-teal"
+        ]
+      },
+      {
+        "group": "Electric Neon",
+        "ids": [
+          "coral-purple-fusion",
+          "cyber-matrix",
+          "electric-shock",
+          "gold-lime-radiance",
+          "pink-turquoise-flow",
+          "sky-stream",
+          "slate-glow",
+          "turquoise-flow"
+        ]
+      },
+      {
+        "group": "Glitch",
+        "ids": [
+          "code-fragmentation",
+          "data-stream-error",
+          "digital-aurora",
+          "matrix-rain",
+          "pink-lightning",
+          "plasma-constellation",
+          "plasma-drift",
+          "quantum-cluster"
+        ]
+      },
+      {
+        "group": "Holographic",
+        "ids": [
+          "holo-crater",
+          "holo-crest",
+          "holo-orb",
+          "holo-peak",
+          "holo-prism",
+          "holo-right",
+          "holo-well",
+          "holographic-trinity"
+        ]
+      },
+      {
+        "group": "Spiral",
+        "ids": [
+          "neon-vortex",
+          "offset-deep",
+          "spin-cobalt",
+          "spin-fuchsia",
+          "spin-lime",
+          "spiral-magenta",
+          "vortex-energy",
+          "whirl-cyan"
+        ]
+      }
+    ],
+    "synthwave": [
+      {
+        "group": "Cosmic Synthwave",
+        "ids": [
+          "black-hole",
+          "cosmic-radiation",
+          "galactic-core",
+          "nebula-glow",
+          "plasma-storm",
+          "supernova-burst",
+          "time-warp",
+          "wormhole-portal"
+        ]
+      },
+      {
+        "group": "Neon City",
+        "ids": [
+          "electric-dawn",
+          "electric-storm",
+          "electric-wave",
+          "midnight-drive",
+          "neon-circuit",
+          "neon-pulse",
+          "retro-spectrum",
+          "synthwave-sunset"
+        ]
+      },
+      {
+        "group": "Neon Metropolis",
+        "ids": [
+          "corporate-tower",
+          "elevator-shaft",
+          "fire-escape",
+          "glass-facade",
+          "lobby-luxury",
+          "office-lights",
+          "penthouse-view",
+          "skyscraper-glow"
+        ]
+      },
+      {
+        "group": "Outrun Drive",
+        "ids": [
+          "cyber-bridge",
+          "cyber-freeway",
+          "cyber-interstate",
+          "digital-cloverleaf",
+          "electric-boulevard",
+          "neon-parkway",
+          "retro-overpass",
+          "synthwave-merge"
+        ]
+      },
+      {
+        "group": "Retro Gaming",
+        "ids": [
+          "boss-battle",
+          "cheat-code",
+          "continue",
+          "final-boss",
+          "level-complete",
+          "multiplayer",
+          "new-record",
+          "retro-blast"
+        ]
+      },
+      {
+        "group": "Retro Spectrum",
+        "ids": [
+          "bloom-effect",
+          "cyber-mesh",
+          "depth-of-field",
+          "frequency-sweep",
+          "oscilloscope-trace",
+          "signal-flow",
+          "spectrum-analyzer",
+          "waveform-display"
+        ]
+      },
+      {
+        "group": "Synthwave Burst",
+        "ids": [
+          "coral-dream-burst",
+          "cosmic-violet-burst",
+          "electric-magenta-burst",
+          "lime-radiance-burst",
+          "ocean-breeze-burst",
+          "sunset-glow-burst",
+          "tropical-oasis-burst",
+          "violet-nebula-burst"
+        ]
+      },
+      {
+        "group": "Synthwave Cascade",
+        "ids": [
+          "aqua-prism-cascade",
+          "citrus-flow-cascade",
+          "cosmic-drift-cascade",
+          "fire-ember-cascade",
+          "forest-stream-cascade",
+          "mystic-twilight-cascade",
+          "ruby-flame-cascade",
+          "tropical-dawn-cascade"
+        ]
+      },
+      {
+        "group": "Synthwave Culture",
+        "ids": [
+          "cocktail-neon",
+          "dance-floor",
+          "disco-ball",
+          "fire-exit",
+          "laser-show",
+          "strobe-light",
+          "velvet-rope",
+          "vip-lounge"
+        ]
+      },
+      {
+        "group": "Synthwave Legends",
+        "ids": [
+          "chrome-warrior",
+          "cyber-cosmos",
+          "cyber-samurai",
+          "digital-ninja",
+          "quantum-ranger",
+          "retro-revelation",
+          "synth-sage",
+          "synthwave-supreme"
+        ]
+      },
+      {
+        "group": "Synthwave Music",
+        "ids": [
+          "bass-drop",
+          "chorus-wave",
+          "delay-echo",
+          "drum-machine",
+          "filter-sweep",
+          "flanger-swoosh",
+          "sample-hold",
+          "synth-lead"
+        ]
+      },
+      {
+        "group": "Synthwave Ocean",
+        "ids": [
+          "cyber-estuary",
+          "cyber-tide",
+          "digital-waves",
+          "electric-gulf",
+          "electric-harbor",
+          "neon-cascade",
+          "retro-inlet",
+          "synthwave-strait"
+        ]
+      },
+      {
+        "group": "Synthwave Pulse",
+        "ids": [
+          "azure-thunder-pulse",
+          "citrus-shock-pulse",
+          "coral-energy-pulse",
+          "cosmic-voltage-pulse",
+          "electric-bloom-pulse",
+          "neon-surge-pulse",
+          "teal-current-pulse",
+          "violet-infinity-pulse"
+        ]
+      },
+      {
+        "group": "Synthwave Ultimate",
+        "ids": [
+          "ultimate-coral-eclipse",
+          "ultimate-coral-symphony",
+          "ultimate-crimson-vortex",
+          "ultimate-divine-radiance",
+          "ultimate-golden-cascade",
+          "ultimate-royal-descent",
+          "ultimate-teal-horizon",
+          "ultimate-violet-supernova"
+        ]
+      },
+      {
+        "group": "Synthwave Vortex",
+        "ids": [
+          "citrus-cyclone-vortex",
+          "coral-whirl-vortex",
+          "cosmic-rotation-vortex",
+          "electric-magenta-vortex",
+          "ocean-spiral-vortex",
+          "sunset-twist-vortex",
+          "tropical-spin-vortex",
+          "violet-galaxy-vortex"
+        ]
+      }
+    ],
+    "rareEarth": [
+      {
+        "group": "Aluminum",
+        "ids": [
+          "circular-brushed-aluminum",
+          "radial-satin-aluminum",
+          "spiral-hammered-aluminum",
+          "circular-anodized-aluminum",
+          "radial-polished-aluminum",
+          "radial-high-polish-aluminum"
+        ]
+      },
+      {
+        "group": "Brass",
+        "ids": [
+          "circular-brushed-brass",
+          "radial-satin-brass",
+          "spiral-hammered-brass",
+          "circular-anodized-brass",
+          "radial-polished-brass",
+          "radial-high-polish-brass"
+        ]
+      },
+      {
+        "group": "Copper",
+        "ids": [
+          "circular-brushed-copper",
+          "radial-satin-copper",
+          "spiral-hammered-copper",
+          "circular-anodized-copper",
+          "radial-polished-copper",
+          "radial-high-polish-copper"
+        ]
+      },
+      {
+        "group": "Gold",
+        "ids": [
+          "circular-brushed-gold",
+          "radial-satin-gold",
+          "spiral-hammered-gold",
+          "circular-anodized-gold",
+          "radial-polished-gold",
+          "radial-high-polish-gold"
+        ]
+      },
+      {
+        "group": "Iron",
+        "ids": [
+          "circular-brushed-iron",
+          "radial-satin-iron",
+          "spiral-hammered-iron",
+          "circular-anodized-iron",
+          "radial-polished-iron",
+          "radial-high-polish-iron"
+        ]
+      },
+      {
+        "group": "Lead",
+        "ids": [
+          "circular-brushed-lead",
+          "radial-satin-lead",
+          "spiral-hammered-lead",
+          "circular-anodized-lead",
+          "radial-polished-lead",
+          "radial-high-polish-lead"
+        ]
+      },
+      {
+        "group": "Platinum",
+        "ids": [
+          "circular-brushed-platinum",
+          "radial-satin-platinum",
+          "spiral-hammered-platinum",
+          "circular-anodized-platinum",
+          "radial-polished-platinum",
+          "radial-high-polish-platinum"
+        ]
+      },
+      {
+        "group": "Silver",
+        "ids": [
+          "circular-brushed-silver",
+          "radial-satin-silver",
+          "spiral-hammered-silver",
+          "circular-anodized-silver",
+          "radial-polished-silver",
+          "radial-high-polish-silver"
+        ]
+      },
+      {
+        "group": "Steel",
+        "ids": [
+          "circular-brushed-steel",
+          "radial-satin-steel",
+          "spiral-hammered-steel",
+          "circular-anodized-steel",
+          "radial-polished-steel",
+          "radial-high-polish-steel"
+        ]
+      },
+      {
+        "group": "Titanium",
+        "ids": [
+          "circular-brushed-titanium",
+          "radial-satin-titanium",
+          "spiral-hammered-titanium",
+          "circular-anodized-titanium",
+          "radial-polished-titanium",
+          "radial-high-polish-titanium"
+        ]
+      },
+      {
+        "group": "Tungsten",
+        "ids": [
+          "circular-brushed-tungsten",
+          "spiral-hammered-tungsten",
+          "circular-anodized-tungsten",
+          "radial-polished-tungsten",
+          "radial-high-polish-tungsten"
+        ]
+      },
+      {
+        "group": "Amber",
+        "ids": [
+          "spiral-amber",
+          "mystic-amber",
+          "crown-amber",
+          "celestial-amber",
+          "divine-amber",
+          "sovereign-amber"
+        ]
+      },
+      {
+        "group": "Amethyst",
+        "ids": [
+          "spiral-amethyst",
+          "mystic-amethyst",
+          "crown-amethyst",
+          "celestial-amethyst",
+          "divine-amethyst",
+          "sovereign-amethyst"
+        ]
+      },
+      {
+        "group": "Aquamarine",
+        "ids": [
+          "spiral-aquamarine",
+          "mystic-aquamarine",
+          "crown-aquamarine",
+          "celestial-aquamarine",
+          "divine-aquamarine",
+          "sovereign-aquamarine"
+        ]
+      },
+      {
+        "group": "Azure",
+        "ids": [
+          "spiral-azure",
+          "mystic-azure",
+          "crown-azure",
+          "celestial-azure",
+          "divine-azure",
+          "sovereign-azure"
+        ]
+      },
+      {
+        "group": "Citrine",
+        "ids": [
+          "spiral-citrine",
+          "mystic-citrine",
+          "crown-citrine",
+          "celestial-citrine",
+          "divine-citrine",
+          "sovereign-citrine"
+        ]
+      },
+      {
+        "group": "Emerald",
+        "ids": [
+          "spiral-emerald",
+          "mystic-emerald",
+          "crown-emerald",
+          "celestial-emerald",
+          "divine-emerald",
+          "sovereign-emerald"
+        ]
+      },
+      {
+        "group": "Garnet",
+        "ids": [
+          "spiral-garnet",
+          "mystic-garnet",
+          "crown-garnet",
+          "celestial-garnet",
+          "divine-garnet",
+          "sovereign-garnet"
+        ]
+      },
+      {
+        "group": "Lapis Lazuli",
+        "ids": [
+          "spiral-lapis-lazuli",
+          "mystic-lapis-lazuli",
+          "crown-lapis-lazuli",
+          "celestial-lapis-lazuli",
+          "divine-lapis-lazuli",
+          "sovereign-lapis-lazuli"
+        ]
+      },
+      {
+        "group": "Opal",
+        "ids": ["spiral-opal", "crown-opal"]
+      },
+      {
+        "group": "Pearl",
+        "ids": ["spiral-pearl"]
+      },
+      {
+        "group": "Ruby",
+        "ids": [
+          "spiral-ruby",
+          "mystic-ruby",
+          "crown-ruby",
+          "celestial-ruby",
+          "divine-ruby",
+          "sovereign-ruby"
+        ]
+      },
+      {
+        "group": "Sapphire",
+        "ids": [
+          "spiral-sapphire",
+          "mystic-sapphire",
+          "crown-sapphire",
+          "celestial-sapphire",
+          "divine-sapphire",
+          "sovereign-sapphire"
+        ]
+      },
+      {
+        "group": "Topaz",
+        "ids": [
+          "spiral-topaz",
+          "mystic-topaz",
+          "crown-topaz",
+          "celestial-topaz",
+          "divine-topaz",
+          "sovereign-topaz"
+        ]
+      },
+      {
+        "group": "Turquoise",
+        "ids": [
+          "spiral-turquoise",
+          "mystic-turquoise",
+          "crown-turquoise",
+          "celestial-turquoise",
+          "divine-turquoise",
+          "sovereign-turquoise"
+        ]
+      },
+      {
+        "group": "Dirt",
+        "ids": [
+          "weathered-dirt",
+          "dirt-deposit",
+          "dirt-strata",
+          "dirt-basin",
+          "dirt-depths",
+          "dirt-swirl",
+          "dirt-vortex",
+          "dirt-spiral"
+        ]
+      },
+      {
+        "group": "Granite",
+        "ids": [
+          "weathered-granite",
+          "granite-deposit",
+          "granite-swirl",
+          "granite-vortex",
+          "granite-spiral",
+          "granite-whirl",
+          "granite-rotation",
+          "granite-twist"
+        ]
+      },
+      {
+        "group": "Red Clay",
+        "ids": [
+          "weathered-clay",
+          "clay-deposit",
+          "clay-strata",
+          "clay-depths",
+          "clay-swirl",
+          "clay-vortex",
+          "clay-spiral",
+          "clay-whirl"
+        ]
+      },
+      {
+        "group": "Sandstone",
+        "ids": [
+          "sandstone-basin",
+          "sandstone-bed",
+          "sandstone-depths",
+          "sandstone-swirl",
+          "sandstone-vortex",
+          "sandstone-spiral",
+          "sandstone-whirl",
+          "sandstone-rotation"
+        ]
+      },
+      {
+        "group": "Shale",
+        "ids": [
+          "weathered-shale",
+          "shale-deposit",
+          "shale-strata",
+          "shale-basin",
+          "shale-swirl",
+          "shale-vortex",
+          "shale-spiral",
+          "shale-twist"
+        ]
+      },
+      {
+        "group": "Slate",
+        "ids": [
+          "weathered-slate",
+          "slate-deposit",
+          "slate-swirl",
+          "slate-vortex",
+          "slate-spiral",
+          "slate-whirl",
+          "slate-rotation",
+          "slate-twist"
+        ]
+      }
+    ]
+  }
+}

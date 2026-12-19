@@ -1,0 +1,26 @@
+## Interface: 16001
+## Title: Lightning Bug
+## Notes: Catches Lua errors from every AddOn and shows them behind a glowing bug button.
+## Author: DreamScape Visionery, LLC
+## Category: Development Tools
+## IconTexture: Interface\AddOns\!LightningBug\Media\icon.png
+# x-release-please-start-version
+## Version: 0.0.0
+# x-release-please-end
+## SavedVariables: LightningBugDB
+## LoadSavedVariablesFirst: 1
+## X-License: MIT
+## X-Website: https://github.com/V2-VanishsVault/VaultUI
+
+# Version.lua, then Capture.lua, come first: Capture installs the error handler before any other file can fail.
+Version.lua
+Capture.lua
+Client.lua
+Text.lua
+Report.lua
+Store.lua
+Replace.lua
+Button.lua
+Window.lua
+Slash.lua
+Init.lua

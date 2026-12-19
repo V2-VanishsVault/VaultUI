@@ -1,0 +1,19 @@
+{
+  "$schema": "https://raw.githubusercontent.com/LuaLS/vscode-lua/master/setting/schema.json",
+  "runtime.version": "Lua 5.1",
+  "workspace.library": ["types", "addons/VaultComponentsLib/contracts", "addons/VaultUI/contracts"],
+  "workspace.ignoreDir": [".cache", "node_modules", "dist", "reference", "addons/*/Libs"],
+  "diagnostics.globals": [
+    "VaultUI",
+    "VaultUIDB",
+    "LightningBugDB",
+    "LibStub",
+    "describe",
+    "it",
+    "pending",
+    "before_each",
+    "after_each",
+    "Harness"
+  ],
+  "diagnostics.disable": ["lowercase-global"]
+}

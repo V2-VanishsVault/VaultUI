@@ -1,0 +1,72 @@
+# The ids and the addon options are used by Lightning Bug's Report link (addons/!LightningBug/Report.lua, ADR-0055): change both together.
+name: Bug report
+description: Something in VaultUI, VaultComponentsLib, VaultUI Media or Lightning Bug is broken or looks wrong.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Lightning Bug catches the Lua errors of every AddOn. If one fired, paste its full text from Lightning Bug's window below: it is the most useful part of a report.
+
+  - type: dropdown
+    id: addon
+    attributes:
+      label: AddOn
+      options:
+        - VaultUI
+        - VaultComponentsLib
+        - Lightning Bug
+        - VaultUI Media
+        - More than one, or not sure
+    validations:
+      required: true
+
+  - type: input
+    id: addon-version
+    attributes:
+      label: AddOn version
+      description: "From the zip's name, or the `## Version:` line in the AddOn's `.toc` file."
+      placeholder: "0.2.0"
+    validations:
+      required: true
+
+  - type: input
+    id: client
+    attributes:
+      label: Game client version and build
+      description: "Shown at the bottom left of the login screen, or type `/dump GetBuildInfo()` in game."
+      placeholder: "1.60.1 (71427)"
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: What you did, one step per line, starting from logging in or `/reload`.
+      placeholder: |
+        1. /reload
+        2. Open the bags
+        3. Enter combat
+    validations:
+      required: true
+
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
+
+  - type: textarea
+    id: lightning-bug
+    attributes:
+      label: Lightning Bug output
+      description: The full error text from Lightning Bug (or another error catcher), if an error fired.
+      render: text
+
+  - type: textarea
+    id: other-addons
+    attributes:
+      label: Other AddOns
+      description: Any other AddOns you run, especially other UI suites or AddOns that change the same frames.

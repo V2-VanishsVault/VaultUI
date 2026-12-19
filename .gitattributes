@@ -1,0 +1,23 @@
+* text=auto eol=lf
+
+# The game reads .toc files on Windows and macOS alike; keep LF everywhere.
+*.toc text eol=lf
+*.lua text eol=lf
+*.xml text eol=lf
+
+# Fonts and their licences ship unmodified, pinned by SHA-256 (ADR-0045): store them byte for
+# byte, so a licence with CRLF line endings keeps its hash in every clone.
+addons/**/Fonts/** -text
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.tga binary
+*.blp binary
+*.ttf binary
+*.otf binary
+*.ogg binary
+*.mp3 binary
+*.zip binary

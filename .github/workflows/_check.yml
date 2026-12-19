@@ -1,0 +1,91 @@
+# Checks, tests and packages one AddOn. Each AddOn's own workflow calls it.
+# The AddOn's folders come from scripts/addons.ts, the one list of AddOns.
+name: Check an AddOn
+
+on:
+  workflow_call:
+    inputs:
+      addon:
+        description: The AddOn as scripts/addons.ts knows it (folder name, component or scope), for example LightningBug
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    name: Check ${{ inputs.addon }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ADDON: ${{ inputs.addon }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - name: Install the tooling
+        run: bun install --frozen-lockfile
+
+      - name: Install Lua 5.1, LuaJIT and luacheck
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends lua5.1 luajit lua-check
+
+      # Sets ADDON_DIR (addons/!LightningBug) and ADDON_TESTS (tests/LightningBug)
+      # for the steps below.
+      - name: Find the AddOn's folders
+        run: |
+          bun -e '
+            import { findAddOn } from "./scripts/addons.ts";
+            const addon = findAddOn(process.env.ADDON ?? "");
+            if (!addon) {
+              console.error(`::error::scripts/addons.ts has no AddOn called "${process.env.ADDON}"`);
+              process.exit(1);
+            }
+            console.log(`ADDON_DIR=${addon.dir}`);
+            console.log(`ADDON_TESTS=tests/${addon.name.replace(/^!/, "")}`);
+          ' >> "$GITHUB_ENV"
+
+      - name: .toc and the files it lists
+        run: bun scripts/build.ts check "$ADDON"
+
+      - name: luacheck
+        run: luacheck "$ADDON_DIR" --no-color
+
+      - name: StyLua
+        run: bunx stylua --check "$ADDON_DIR"
+
+      - name: Lua 5.1 parse
+        run: bun scripts/lua-parse.ts "$ADDON_DIR"
+
+      - name: Forbidden APIs (loadstring, RunScript, setfenv)
+        run: bun scripts/forbidden-apis.ts "$ADDON_DIR"
+
+      - name: Lua tests
+        run: luajit tests/run.lua "$ADDON_TESTS"
+
+      - name: Package
+        id: package
+        run: |
+          zip=$(bun scripts/build.ts package "$ADDON")
+          test -f "$zip"
+          echo "Packaged $zip"
+          echo "zip=$zip" >> "$GITHUB_OUTPUT"
+
+      # The zip is uploaded as it is (no zip inside a zip): download it from
+      # the run's summary page and unpack it into the game's AddOns folder.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ steps.package.outputs.zip }}
+          archive: false
+          if-no-files-found: error

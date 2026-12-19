@@ -1,0 +1,32 @@
+{
+  "$schema": "https://design-tokens.org/schemas/2025.10/format/format.json",
+  "font": {
+    "headings": {
+      "$type": "fontFamily",
+      "$value": ["Fredoka", "sans-serif"],
+      "$description": "Headings typeface"
+    },
+    "body": {
+      "$type": "fontFamily",
+      "$value": ["Public Sans", "sans-serif"],
+      "$description": "Body and UI typeface"
+    },
+    "mono": {
+      "$type": "fontFamily",
+      "$value": ["FiraCode Nerd Font Mono", "Fira Code", "ui-monospace", "monospace"],
+      "$description": "Code and monospace typeface — ligatures enabled"
+    }
+  },
+  "weight": {
+    "headingsSemibold": {
+      "$type": "fontWeight",
+      "$value": 600,
+      "$description": "H1–H2 (font-semibold)"
+    },
+    "headingsMedium": {
+      "$type": "fontWeight",
+      "$value": 500,
+      "$description": "H3–H6 (font-medium)"
+    }
+  }
+}

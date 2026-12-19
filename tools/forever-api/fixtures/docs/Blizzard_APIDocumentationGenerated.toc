@@ -1,0 +1,4 @@
+## Title: Fixture docs for the forever-api tests
+# Hand-written; lists the fixture files the way the real .toc lists Blizzard's.
+SimpleTestBarAPIDocumentation.lua
+TestUnitDocumentation.lua

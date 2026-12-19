@@ -1,0 +1,90 @@
+# Releases (docs/RELEASING.md).
+#
+# On every push to main, release-please (release-please-config.json) keeps one
+# release pull request open for each AddOn with changes to release. Merging one
+# makes the next run tag that commit (VaultUI/v0.2.0) and write the GitHub
+# release with the changelog; _publish.yml then attaches the AddOn's zip.
+#
+# release-please acts with a GitHub App token, not GITHUB_TOKEN: pull requests
+# opened with GITHUB_TOKEN would never start the required checks.
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+# One run at a time, never cancelled: two runs racing on the same release
+# branch would conflict, and a cancelled run could leave a release half made.
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  release-please:
+    name: release-please
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Everything here uses the App token; GITHUB_TOKEN needs no access at all.
+    permissions: {}
+    outputs:
+      tags: ${{ steps.tags.outputs.tags }}
+    steps:
+      - name: Check the release app is set up
+        env:
+          HAS_CLIENT_ID: ${{ vars.RELEASE_APP_CLIENT_ID != '' }}
+          HAS_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY != '' }}
+        run: |
+          if [ "$HAS_CLIENT_ID" != "true" ] || [ "$HAS_PRIVATE_KEY" != "true" ]; then
+            echo "::error::Set the variable RELEASE_APP_CLIENT_ID and the secret RELEASE_APP_PRIVATE_KEY (docs/RELEASING.md, One-time setup)."
+            exit 1
+          fi
+
+      - name: Mint a GitHub App token
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          # Only what release-please needs: branches, tags and releases
+          # (contents), release pull requests, and their labels (issues).
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+
+      - name: release-please
+        id: rp
+        uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759 # v5.0.3
+        with:
+          token: ${{ steps.app.outputs.token }}
+
+      # paths_released is a JSON list of package paths; each released path has
+      # a "<path>--tag_name" output. This turns them into a JSON list of tags.
+      - name: List the released tags
+        id: tags
+        env:
+          OUTPUTS: ${{ toJSON(steps.rp.outputs) }}
+        run: |
+          tags=$(jq -c '. as $out | ($out.paths_released // "[]" | fromjson) | map($out[. + "--tag_name"])' <<< "$OUTPUTS")
+          echo "Released: $tags"
+          echo "tags=$tags" >> "$GITHUB_OUTPUT"
+
+  publish:
+    name: Publish
+    needs: release-please
+    if: needs.release-please.outputs.tags != '' && needs.release-please.outputs.tags != '[]'
+    permissions:
+      contents: write # gh release upload in _publish.yml; a called workflow cannot raise its caller's permissions
+    strategy:
+      fail-fast: false
+      matrix:
+        tag: ${{ fromJSON(needs.release-please.outputs.tags) }}
+    uses: ./.github/workflows/_publish.yml
+    with:
+      tag: ${{ matrix.tag }}

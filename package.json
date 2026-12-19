@@ -1,0 +1,62 @@
+{
+  "name": "vaultui-monorepo",
+  "private": true,
+  "description": "Repository tooling for VaultUI, VaultComponentsLib and Lightning Bug: hooks, linting, tests, packaging and the Forever API lookup. The AddOns themselves are Lua and need none of it.",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "bun@1.4.4",
+  "scripts": {
+    "prepare": "husky",
+    "check": "bun run lint && bun run test && bun run test:lua && bun run check:addons && bun run check:palette && bun run check:textures && bun run check:fonts && bun run check:provenance && bun run check:icons && bun run check:gradients && bun run check:repo",
+    "check:addons": "bun scripts/build.ts check",
+    "check:repo": "bun scripts/check-repo.ts",
+    "check:palette": "bun scripts/palette.ts check",
+    "check:textures": "bun scripts/textures.ts check",
+    "check:icons": "bun scripts/icons.ts check",
+    "check:gradients": "bun scripts/gradients.ts check",
+    "check:fonts": "bun scripts/fonts.ts check",
+    "check:provenance": "bun scripts/check-provenance.ts",
+    "build": "bun scripts/build.ts package",
+    "affected": "bun scripts/affected.ts",
+    "lint": "bun run lint:code && bun run lint:md && bun run lint:lua && bun run lint:stylua && bun run lint:parse && bun run lint:forbidden",
+    "lint:code": "biome check .",
+    "lint:md": "rumdl check .",
+    "lint:lua": "luacheck addons tests --no-color",
+    "lint:stylua": "stylua --check addons tests",
+    "lint:parse": "bun scripts/lua-parse.ts addons tests",
+    "lint:forbidden": "bun scripts/forbidden-apis.ts addons",
+    "lint:fix": "biome check --write . && rumdl check --fix . && stylua addons tests",
+    "format": "biome format --write . && stylua addons tests",
+    "test": "bun test scripts tools",
+    "test:lua": "luajit tests/run.lua",
+    "dev:link": "bun scripts/dev-link.ts link",
+    "dev:unlink": "bun scripts/dev-link.ts unlink",
+    "api": "bun tools/forever-api/cli.ts",
+    "api:fetch": "bun tools/forever-api/fetch.ts",
+    "api:grep": "bun tools/forever-api/cli.ts grep",
+    "wfg:sync": "bun scripts/wfg-sync.ts",
+    "palette:build": "bun scripts/palette.ts build",
+    "palette:sync": "bun scripts/palette.ts sync",
+    "textures:build": "bun scripts/textures.ts build",
+    "gradients:build": "bun scripts/gradients.ts build",
+    "gradients:pick": "bun scripts/gradients.ts pick",
+    "fonts:fetch": "bun scripts/fonts.ts fetch",
+    "fonts:build": "bun scripts/fonts.ts build",
+    "hooks:pre-commit": "bun scripts/hooks/pre-commit.ts",
+    "hooks:commit-msg": "bun scripts/validate-commit-msg.ts"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@johnnymorganz/stylua-bin": "2.7.0",
+    "husky": "9.1.7",
+    "lint-staged": "17.7.0",
+    "rumdl": "0.4.1"
+  },
+  "lint-staged": {
+    "*.{js,jsx,ts,tsx,json,jsonc,css,mjs}": "biome check --write --no-errors-on-unmatched",
+    "*.lua": [
+      "stylua",
+      "luacheck --no-color"
+    ]
+  }
+}

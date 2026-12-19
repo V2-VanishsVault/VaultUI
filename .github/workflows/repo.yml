@@ -1,0 +1,93 @@
+# The checks that belong to no one AddOn: formatting and linting (Biome, rumdl,
+# StyLua, luacheck), the tooling's own tests, the Lua 5.1 parse of the test
+# suite, every AddOn's .toc, the generated V2 palette (scripts/palette.ts check,
+# ADR-0023), the generated V2 gradients (scripts/gradients.ts check), the
+# generated textures (scripts/textures.ts check), the
+# repository's consistency (scripts/check-repo.ts) and pull request titles.
+# Each AddOn's own workflow checks its code.
+#
+# The "Repository checks" job is required by the branch rules on main.
+name: Repository
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+  push:
+    branches: [main]
+
+concurrency:
+  group: repo-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  repo:
+    name: Repository checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - name: Install the tooling
+        run: bun install --frozen-lockfile
+
+      - name: Install Lua 5.1, LuaJIT and luacheck
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends lua5.1 luajit lua-check
+
+      - name: Biome
+        run: bunx biome ci .
+
+      - name: Markdown (rumdl)
+        run: bunx rumdl check .
+
+      - name: Tooling tests (scripts and tools)
+        run: bun run test
+
+      # The title becomes the squashed commit on main, so it must be a
+      # Conventional Commit. It goes through an environment variable, never
+      # straight into the script: a title is text anyone can write.
+      - name: Pull request title
+        if: github.event_name == 'pull_request'
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: bun scripts/validate-commit-msg.ts --subject "$TITLE"
+
+      - name: StyLua (tests)
+        run: bunx stylua --check tests
+
+      - name: luacheck (tests)
+        run: luacheck tests --no-color
+
+      - name: Lua 5.1 parse (tests)
+        run: bun scripts/lua-parse.ts tests
+
+      - name: Every AddOn's .toc
+        run: bun run check:addons
+
+      - name: The generated V2 palette matches its sources (ADR-0023)
+        run: bun run check:palette
+
+      # No catalog in CI: this checks sampler.json, picks.json, the Lua and the folder's
+      # allow-list without the full packs (ADR-0037).
+      - name: The generated V2 gradients match sampler.json and picks.json (ADR-0037)
+        run: bun run check:gradients
+
+      - name: The generated textures match scripts/textures.ts
+        run: bun run check:textures
+
+      - name: Every AddOn has its list entry, workflow, release-please entry and tests
+        run: bun run check:repo

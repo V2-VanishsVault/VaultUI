@@ -1,0 +1,78 @@
+{
+  "$schema": "https://design-tokens.org/schemas/2025.10/format/format.json",
+  "fluid": {
+    "$description": "Utopia-style fluid type scale — Minor Third (1.2) at min viewport → Major Third (1.25) at max",
+    "viewportMin": {
+      "$type": "dimension",
+      "$value": { "value": 360, "unit": "px" }
+    },
+    "viewportMax": {
+      "$type": "dimension",
+      "$value": { "value": 1280, "unit": "px" }
+    },
+    "baseMin": {
+      "$type": "dimension",
+      "$value": { "value": 1, "unit": "rem" },
+      "$description": "Step 0 size at min viewport"
+    },
+    "baseMax": {
+      "$type": "dimension",
+      "$value": { "value": 1.125, "unit": "rem" },
+      "$description": "Step 0 size at max viewport"
+    },
+    "scaleMin": {
+      "$type": "number",
+      "$value": 1.2,
+      "$description": "Minor Third"
+    },
+    "scaleMax": {
+      "$type": "number",
+      "$value": 1.25,
+      "$description": "Major Third"
+    },
+    "stepMin": { "$type": "number", "$value": -2 },
+    "stepMax": { "$type": "number", "$value": 5 },
+    "remRoot": {
+      "$type": "dimension",
+      "$value": { "value": 16, "unit": "px" },
+      "$description": "Browser default for px → rem in clamp output"
+    }
+  },
+  "step": {
+    "-2": { "lineHeight": { "$type": "number", "$value": 1.4 } },
+    "-1": { "lineHeight": { "$type": "number", "$value": 1.45 } },
+    "0": { "lineHeight": { "$type": "number", "$value": 1.5 } },
+    "1": { "lineHeight": { "$type": "number", "$value": 1.5 } },
+    "2": { "lineHeight": { "$type": "number", "$value": 1.4 } },
+    "3": {
+      "lineHeight": { "$type": "number", "$value": 1.25 },
+      "letterSpacingEm": { "$type": "number", "$value": -0.015 }
+    },
+    "4": {
+      "lineHeight": { "$type": "number", "$value": 1.15 },
+      "letterSpacingEm": { "$type": "number", "$value": -0.02 }
+    },
+    "5": {
+      "lineHeight": { "$type": "number", "$value": 1.1 },
+      "letterSpacingEm": { "$type": "number", "$value": -0.025 }
+    }
+  },
+  "tailwind": {
+    "$description": "Tailwind text-* utilities → Utopia step index",
+    "xs": { "$type": "number", "$value": -2 },
+    "sm": { "$type": "number", "$value": -1 },
+    "base": { "$type": "number", "$value": 0 },
+    "lg": { "$type": "number", "$value": 1 },
+    "xl": { "$type": "number", "$value": 2 },
+    "2xl": { "$type": "number", "$value": 3 },
+    "3xl": { "$type": "number", "$value": 4 },
+    "4xl": { "$type": "number", "$value": 5 }
+  },
+  "tracking": {
+    "tight": {
+      "$type": "number",
+      "$value": -0.025,
+      "$description": "em letter-spacing for utility tracking-tight"
+    }
+  }
+}

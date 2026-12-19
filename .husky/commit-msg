@@ -1,0 +1,1 @@
+bun scripts/validate-commit-msg.ts "$1"

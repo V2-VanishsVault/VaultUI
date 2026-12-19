@@ -1,0 +1,205 @@
+-- /vui. Loads last.
+--
+--   /vui                          open or close the VaultUI window (Core/Window.lua)
+--   /vui help                     version, plugin API version and the list of commands
+--   /vui version                  version and plugin API version, then VaultComponentsLib's
+--                                 version, active style and mode
+--   /vui plugins                  modules and plugins with their state
+--   /vui profile [name]           show or switch the profile
+--   /vui accent [color]           show or set the accent color (a V2 family, a hex color or "default")
+--   /vui surface [color]          show or set the surface color
+--   /vui colors                   list the V2 color families
+--   /vui mode [dark|light|default] show or set the color mode, saved in the profile
+--   /vui gallery                  open the window at the Components page (a developer page)
+--
+-- VaultComponentsLib has no slash command of its own (ADR-0044): /vui is the one command.
+-- An unknown word prints what /vui help prints. After a successful accent, surface, mode or
+-- profile change, the window (when it exists) reads its values again.
+local _, ns = ...
+local L = ns.L
+local say = ns.Say
+
+local handlers = {}
+
+-- The window and its current page read their values again.
+local function refreshWindow()
+    if ns.Window then
+        ns.Window.Refresh()
+    end
+end
+
+function handlers.version()
+    say(string.format(L["version %s, plugin API %d.%d"], ns.VERSION, ns.API_MAJOR, ns.API_MINOR))
+    local VCL = ns.VCL
+    say(
+        string.format(
+            L["VaultComponentsLib %s, style: %s, mode: %s"],
+            tostring(VCL.VERSION),
+            VCL.GetGlobalStyle() or "Base",
+            tostring(VCL.GetMode())
+        )
+    )
+end
+
+function handlers.plugins()
+    for _, info in ipairs(ns.Kernel.List()) do
+        local kind = info.internal and L["module"] or L["plugin"]
+        local line = string.format("%s (%s): %s", info.name, kind, info.state)
+        if info.reason then
+            line = line .. " - " .. info.reason
+        end
+        say(line)
+    end
+end
+
+function handlers.profile(arg)
+    if arg == "" then
+        say(string.format(L["profile: %s (all: %s)"], ns.DB.current, table.concat(ns.DB.Profiles(), ", ")))
+        return
+    end
+    local ok, err = pcall(ns.Kernel.SetProfile, arg)
+    if not ok then
+        say(tostring(err))
+    else
+        say(string.format(L["profile: %s"], arg))
+        refreshWindow()
+    end
+end
+
+-- The line that shows a color setting's value.
+local SHOW = {
+    accent = function(value)
+        return string.format(L["accent: %s"], value)
+    end,
+    surface = function(value)
+        return string.format(L["surface: %s"], value)
+    end,
+}
+
+-- After a hex color: the color the player will really see. The hex sets the hue only, so a
+-- very light or dark hex looks different on buttons.
+local SWATCH = {
+    accent = function(hex)
+        return string.format(
+            L["Buttons use %s in this mode. A hex color sets the hue; the palette sets each shade's lightness."],
+            hex
+        )
+    end,
+    surface = function(hex)
+        return string.format(
+            L["Backgrounds use %s in this mode. A hex color sets the hue; the palette sets each shade's lightness."],
+            hex
+        )
+    end,
+}
+
+local function colorSetting(key, arg)
+    local Style = ns.Modules and ns.Modules.Style
+    if not Style then
+        say(L["The Style module is not loaded."])
+        return
+    end
+    if arg == "" then
+        say(SHOW[key](Style.Get(key)))
+        say(string.format(L["usage: /vui %s <color family, #hex or default>; /vui colors lists the families"], key))
+        return
+    end
+    local ok, result = Style.Set(key, arg)
+    if ok then
+        say(SHOW[key](result))
+        if string.sub(result, 1, 1) == "#" then
+            say(SWATCH[key](Style.Swatch(key)))
+        end
+        refreshWindow()
+    elseif result == "off" then
+        say(L["The Style module is turned off, so its colors cannot change."])
+    else
+        say(Style.UnknownColorText(arg))
+    end
+end
+
+function handlers.accent(arg)
+    colorSetting("accent", arg)
+end
+
+function handlers.surface(arg)
+    colorSetting("surface", arg)
+end
+
+function handlers.colors()
+    local names = {}
+    for i, family in ipairs(ns.VCL.Palette.Families()) do
+        names[i] = family.name
+    end
+    say(string.format(L["color families: %s"], table.concat(names, ", ")))
+    say(L["Or use any hex color, such as #ff8800."])
+end
+
+-- The color mode, saved in the active profile through the Style module (unlike the old,
+-- session-only /vcl mode).
+function handlers.mode(arg)
+    local Style = ns.Modules and ns.Modules.Style
+    if not Style then
+        say(L["The Style module is not loaded."])
+        return
+    end
+    if arg == "" then
+        say(string.format(L["mode: %s"], Style.Get("mode")))
+        say(L["usage: /vui mode dark, light or default"])
+        return
+    end
+    local ok, result = Style.Set("mode", arg)
+    if ok then
+        say(string.format(L["mode: %s"], result))
+        refreshWindow()
+    elseif result == "off" then
+        say(L["The Style module is turned off, so the mode cannot change."])
+    else
+        say(string.format(L['Unknown mode "%s". Use dark, light or default.'], arg))
+    end
+end
+
+-- The gallery is the window's Components page. While developer pages are off, Window.Open shows
+-- About instead, which says how to turn them on (section 3.6 of the window spec).
+function handlers.gallery()
+    local Window = ns.Window
+    if Window then
+        Window.Open("components")
+    end
+    if not (Window ~= nil and Window.IsShown()) and not ns.VCL_TOO_OLD then
+        say(L["The VaultUI window could not open. /vui help lists the commands."])
+    end
+end
+
+-- The help line's locale key, split only to fit the line length.
+local HELP = "/vui opens the window. Commands: /vui help, /vui version, /vui plugins, /vui profile [name], "
+    .. "/vui accent [color], /vui surface [color], /vui colors, /vui mode [dark|light|default], /vui gallery"
+
+function handlers.help()
+    handlers.version()
+    say(L[HELP])
+end
+
+--- Runs a /vui command line ("", "plugins", "accent azure"). The launcher (Core/Launcher.lua) uses
+--- it too, so the minimap and broker entries do exactly what the slash command does: "" opens or
+--- closes the window.
+function ns.RunSlash(input)
+    local command, arg = string.match(input or "", "^%s*(%S*)%s*(.-)%s*$")
+    command = string.lower(command or "")
+    if command == "" then
+        local Window = ns.Window
+        local wasShown = Window ~= nil and Window.IsShown()
+        if Window then
+            Window.Toggle()
+        end
+        if not wasShown and not (Window ~= nil and Window.IsShown()) and not ns.VCL_TOO_OLD then
+            say(L["The VaultUI window could not open. /vui help lists the commands."])
+        end
+        return
+    end
+    local handler = handlers[command] or handlers.help
+    handler(arg or "")
+end
+
+SLASH_VAULTUI1 = "/vui"
+SlashCmdList.VAULTUI = ns.RunSlash

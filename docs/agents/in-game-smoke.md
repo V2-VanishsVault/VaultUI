@@ -1,0 +1,466 @@
+# In-game smoke tests
+
+Some things only the game can show: how frames look, taint, combat lockdown, real secret values, load order and SavedVariables. Agents cannot start the game (the sandbox blocks it), so the owner runs a short session in game, and agents write the checklist beforehand and read the results afterwards ([ADR-0017](../decisions/ADR-0017-testing-and-verification-strategy.md)). A module is not enabled by default until its checklist has passed ([ADR-0005](../decisions/ADR-0005-replace-the-core-hud-with-vaultui-frames.md)).
+
+Agents: the `in-game-smoke-test` skill writes checklists from the template below and reads the results back.
+
+## Set up once
+
+The game is installed at `/Volumes/FTL/Gaming/World of Warcraft/_forever_`, on the FTL drive, which must be mounted.
+
+Link this checkout's AddOns into the game, so `/reload` loads what is on disk. In fish, from the repository root:
+
+```fish
+bun run dev:link --addons "/Volumes/FTL/Gaming/World of Warcraft/_forever_/Interface/AddOns"
+```
+
+Or set the folder once and leave out `--addons` from then on (`-U` keeps it across fish sessions):
+
+```fish
+set -Ux WOW_ADDONS "/Volumes/FTL/Gaming/World of Warcraft/_forever_/Interface/AddOns"
+bun run dev:link
+```
+
+- The owner runs this, not an agent: it writes outside the repository.
+- The game loads whatever branch is checked out. Note the branch and commit at the top of the results: `git rev-parse --abbrev-ref HEAD; and git rev-parse --short HEAD`.
+- `bun run dev:unlink` removes the links again. A real folder of the same name in `AddOns` is never touched.
+
+## Run a session
+
+1. Start the game, or `/reload` if it is running. Log in to the character the checklist names.
+2. **Load check.** No glowing Lightning Bug button, no error in chat. At the character select screen, the AddOns list shows our AddOns enabled and not "out of date".
+3. **The checklist.** Do each step and note pass or fail, with a few words on anything odd.
+4. **Combat pass,** when the checklist asks for one: fight a target dummy and repeat the steps in combat. Watch for "Interface action failed because of an AddOn" and for the bug button lighting up.
+5. **Restricted content pass,** when secret values are involved: repeat inside a dungeon or raid, where combat data becomes secret.
+6. **Taint log,** only when taint is suspected: `/console taintLog 1`, then `/reload` and repeat the steps. Turn it off afterwards with `/console taintLog 0`; the log grows fast.
+7. **Finish with `/reload`.** The game writes SavedVariables only on `/reload` and logout, so this is what makes the results readable.
+8. Tell the agent the session is done, with your pass or fail per step.
+
+## Where results land
+
+| What | Where | Who reads it |
+| --- | --- | --- |
+| Lua errors, blocked and forbidden actions, Lua warnings | `LightningBugDB`, in `WTF/Account/<account folder>/SavedVariables/!LightningBug.lua` under the game folder | The agent, through the `in-game-smoke-test` skill |
+| `.toc` and XML load problems | `Logs/FrameXML.log` under the game folder | The agent |
+| Taint events, when `taintLog` is on | `Logs/taint.log` under the game folder | The agent |
+| Pass or fail per step | Your reply in chat | The agent, who records it in [`../WORKLOG.md`](../WORKLOG.md) and in the table at the end of this page |
+
+**Privacy:** the account folder name, realm names and character names never appear in commands, output, docs or commits. Agents reach the SavedVariables file through a shell glob, so the folder name is never typed or printed. `LightningBugDB` itself never stores account names ([ADR-0014](../decisions/ADR-0014-lightning-bug-architecture.md)).
+
+## Checklist template
+
+Copy this for each feature. Keep it to 5 to 15 steps, each with the exact action and the result to expect.
+
+```markdown
+### <Feature> (<AddOn>)
+
+- Branch and commit: <branch> @ <short commit>
+- Setup: <AddOns enabled, character, where to stand, settings to change first>
+
+| # | Do | Expect | Result |
+| --- | --- | --- | --- |
+| 1 | `/reload` | No glowing bug button, no chat errors | |
+| 2 | <action or slash command> | <what you should see> | |
+| 3 | <...> | <...> | |
+| 4 | Fight a target dummy and repeat steps 2 to 3 | Same results; no "Interface action failed" | |
+| 5 | `/reload` | Settings kept; still no errors | |
+
+Notes: <anything odd, even when every step passed>
+```
+
+## Checklists
+
+Each feature with a checklist that will be re-run gets a section here, and a row in this table. "Last passed" is the date and commit of the last full pass.
+
+A step with a page in its "Window page" column can now also be checked on that page of the VaultUI window (`/vui`; developer pages need "Show developer pages" on its About page). "Partly" means the page covers only part of the step. The "Do" column holds only what to do: copy a command from it exactly as shown, without the text around it. Keep doing the step as written until the window's own checklist has passed; the mapping is in section 4.0 of [the window spec](../plan/vaultui-window.md).
+
+| Feature | AddOn | Checklist | Last passed |
+| --- | --- | --- | --- |
+| Foundation: first load of all three AddOns | All | [Foundation load](#foundation-load-all-three-addons) | Not run yet |
+| BugGrabber blocked, turned off, back-fill | Lightning Bug | [Lightning Bug replaces BugGrabber](#lightning-bug-replaces-buggrabber-lightning-bug) | Not run yet |
+| Another AddOn's wrapper in the error handler slot, `/lbug test` | Lightning Bug | [Another AddOn holds the error handler](#another-addon-holds-the-error-handler-lightning-bug) | Not run yet |
+| Accent and surface from any family | VaultComponentsLib, VaultUI | [Colors from the V2 palette](#colors-from-the-v2-palette-vaultcomponentslib-vaultui) | Not run yet |
+| Textures, blend modes, masks, shadows, gradients, class colors, animation, LSM, LDB, compartment, token sizes | VaultComponentsLib, VaultUI | [Textures, gradients, class colors and libraries](#textures-gradients-class-colors-and-libraries-vaultcomponentslib-vaultui) | Not run yet |
+| The VaultUI window, its pages, Escape, the new components and icons, Lightning Bug's close icon | VaultComponentsLib, VaultUI, Lightning Bug | [The VaultUI window](#the-vaultui-window-vaultcomponentslib-vaultui-lightning-bug) | Not run yet |
+| Fonts and the Fonts page, bar effects and presets, bar textures, glows, texture packs, the Probes section | VaultComponentsLib, VaultUI, VaultUI Media | [Fonts, bar effects, textures and glows](#fonts-bar-effects-textures-and-glows-vaultcomponentslib-vaultui-vaultui-media) | Not run yet |
+| The Select dropdowns (Fonts page, gallery), the Appearance swatch pickers, the font list's status lines, the four AddOn-list icons | All four | [Dropdowns, swatch pickers and AddOn-list icons](#dropdowns-swatch-pickers-and-addon-list-icons-all-four-addons) | Not run yet |
+| Lightning Bug's Report link and Clear all, reduced motion following Motion Sickness, the Motion page's scroll fix | Lightning Bug, VaultUI, VaultComponentsLib | [Report link, Clear all and Motion Sickness](#report-link-clear-all-and-motion-sickness-lightning-bug-vaultui-vaultcomponentslib) | Not run yet |
+| The web look: button faces, hover, press and ripple, fields, switch, select, frames, the title bar swatch, probes W-P1 to W-P4 | VaultComponentsLib, VaultUI | [Web look](#web-look-vaultcomponentslib-vaultui) | Not run yet |
+
+### Foundation load (all three AddOns)
+
+- Branch and commit: the first commit on `main` (or the branch the agent names).
+- Setup: `bun run dev:link` once (see "Set up once"). Enable VaultComponentsLib, VaultUI and Lightning Bug. Turn BugGrabber and BugSack off first, if they are installed; the next checklist covers them.
+
+| # | Do | Expect | Window page | Result |
+| --- | --- | --- | --- | --- |
+| 1 | `/reload` | No chat errors. No bug button (no errors yet). The AddOn list shows the three AddOns, not out of date, Lightning Bug with its bug icon | | |
+| 2 | `/lbug status` | "catching errors itself" and session 1 or higher | | |
+| 3 | `/run error("lightning bug test")` | The bug button fades in near the top right, glows and pulses, and plays a sound. Note which sound: the buzz, or the game's raid-warning sound | Testing | |
+| 4 | Click the bug | The window opens: one problem, the plain-words line, the AddOn and place, the report below. The glow stops | | |
+| 5 | Click Copy, press Ctrl+C (Command+C on a Mac), paste into the chat box (don't send) | The report text pastes, with `\|` shown as typed | | |
+| 6 | Drag the bug somewhere else, right-click it, try to drag again | It moves, then says "button locked" and no longer moves | | |
+| 7 | `/vui` and `/vui plugins` | `/vui` opens the VaultUI window, its title showing the version and plugin API 0.2 (About lists them too); `/vui plugins` prints "Style (module): enabled" | About | |
+| 8 | `/vui version` and `/vui mode light`, then `/vui mode dark` | The VaultUI version, then a VaultComponentsLib line with its version, style and mode; Lightning Bug's window buttons change look with the mode | The theme bar or Appearance | |
+| 9 | Fight a target dummy; during the fight, `/run error("in combat")` | The button updates; no "Interface action failed because of an AddOn" | | |
+| 10 | `/reload`, open the window, click "Session / all" | The bug stays where you put it, locked; both test errors are listed with their counts | | |
+| 11 | `/reload` once more | Done: the agent reads `LightningBugDB` and `VaultUIDB` | | |
+
+Notes: also report whether the bug and its glow ring look right (both PNG), and whether anything printed in chat at login.
+
+### Lightning Bug replaces BugGrabber (Lightning Bug)
+
+- Branch and commit: the commit that adds `Replace.lua` (ADR-0022).
+- Setup: install BugGrabber and BugSack and enable them, with Lightning Bug. Keep VaultComponentsLib and VaultUI enabled. For steps 9 to 11, make a test AddOn folder named `!!ErrTest` whose one Lua file calls `error("errtest at load")`; its name sorts before `!LightningBug`, so it loads first.
+
+| # | Do | Expect | Result |
+| --- | --- | --- | --- |
+| 1 | `/reload` | One chat line: "BugGrabber is blocking Lightning Bug, so Lua errors aren't caught. Type /lbug replace to turn off BugGrabber and BugSack for every character and reload, or click the bug." The bug shows with a red "!" even with no errors | |
+| 2 | `/lbug status` | One line: the version, "blocked:", why, and what to do | |
+| 3 | Hover the bug, then click it | The tooltip explains the block. The window shows a notice band at the top with a "Turn off BugGrabber and reload" button. The text fits beside the button | |
+| 4 | `/lbug warnings on`, then `/run TargetNearestEnemy()` near an enemy, then open the window | The blocked action is listed, and the notice still shows: blocked actions are caught even while BugGrabber blocks Lua errors | |
+| 5 | Click the button once and wait about 4 seconds | The label changes to "Click again to confirm", then goes back by itself | |
+| 6 | Click it twice | Chat: BugGrabber and BugSack turned off for every character. Record whether the UI reloads by itself. If it does not: chat says "the game didn't let Lightning Bug reload the UI. Type /reload to finish switching.", no new problem appears, the bug does not buzz, and the notice says to type /reload, with no button. Type `/reload` | |
+| 7 | Open the AddOn list. Set its character dropdown to another character, then to "All" | BugGrabber and BugSack are off for every character | |
+| 8 | `/lbug status` | "catching errors itself" | |
+| 9 | Turn BugGrabber back on, `/reload`, then `/lbug replace` | It turns BugGrabber off and reloads in one step. Record whether the slash command reloads by itself | |
+| 10 | With BugGrabber off and `!!ErrTest` enabled, `/reload` | The test error is listed once, with "First caught by the game's own error list, before Lightning Bug loaded." `/lbug status` says "1 read from the game's own error list at load." If it says the list "could not be read", AddOn code cannot read Blizzard's error frame here: report it | |
+| 11 | `/run error("errtest at load")`, then open the window | A second problem appears with count 1: it comes from `/run`, not from `ErrTest.lua`, so it is a different place. The back-filled problem still shows 1: the game's own list was read once, at load, and is never read again | |
+| 12 | Remove BugSack, enable BugGrabber, `/reload` | The chat line and `/lbug status` name only BugGrabber | |
+
+Notes: report the exact chat lines, and for steps 6 and 9 whether the reload happened by itself. If the game blocks it, Blizzard may also show its own popup: report that too. Remove `!!ErrTest` afterwards.
+
+### Another AddOn holds the error handler (Lightning Bug)
+
+- Branch and commit: the commit that adds the `chained` mode and `/lbug test` (ADR-0038).
+- Setup: BugGrabber and BugSack off. Lightning Bug enabled, with both Talents Forever and Macro Vault Pro enabled (step 5 needs both). Both load after Lightning Bug and put their own handler in the slot. Turn locals on first: `/lbug locals on`.
+
+| # | Do | Expect | Result |
+| --- | --- | --- | --- |
+| 1 | `/reload` | No Lightning Bug chat line about the error handler. The old line "another AddOn replaced the error handler, so new errors may not reach Lightning Bug" must not appear | |
+| 2 | `/lbug status` | The version, then "Another AddOn took over the error handler (first noticed when Forever Pixels: Macro Vault Pro and Talents Forever loaded)" (the AddOns' titles, as the AddOn list shows them, not their folder names), "Most AddOns that do this pass errors on", and the hint to type /lbug test | |
+| 3 | `/lbug test` | First a line warning that the game's error window and other AddOns that log errors will see a test error. About a second later: "the test error arrived. Errors reach Lightning Bug through ...". If the game's error window is on, it shows the test error too: that is expected | |
+| 4 | Open the window and select the test error | The plain-words line says it is a test error from /lbug test, not a bug. The status line under the title says "errors reach Lightning Bug through ...", in plain colour, not red | |
+| 5 | Copy the test error (full). Read the first lines of its stack and its locals | The first line names Lightning Bug's `Slash.lua`, and the locals are not empty. Both AddOns pass errors on with a tail call, two in a row, and Lightning Bug adds two levels for that (ADR-0038). Report any line above Slash.lua, such as `(tail call): ?` or `[C]: ?` (the correction is too small), or a missing Slash.lua line (too big). Then turn one of the two AddOns off, `/reload`, and repeat steps 3 and 5: the same result is expected with one tail call | |
+| 6 | `/run error("chain check")`, then `/lbug status` | The new problem appears. The status says "catching errors" and "through ..." | |
+| 7 | Hover the bug | The tooltip says errors reach Lightning Bug through ..., in white | |
+| 8 | Turn both AddOns off, `/reload`, `/lbug status` | "catching errors itself". `/lbug test` then says "the test error arrived: Lightning Bug catches errors itself" | |
+
+Notes: report the exact names shown in steps 2 and 3. If step 3 says the error did not arrive with Talents Forever or Macro Vault Pro on, report which AddOns were enabled. Clear the test errors afterwards with `/lbug clear` if you like.
+
+### Colors from the V2 palette (VaultComponentsLib, VaultUI)
+
+- Branch and commit: the commit that adds `Palettes/V2/Palette.lua` (ADR-0023, ADR-0025, ADR-0039).
+- Setup: the three AddOns enabled. This checklist uses Lightning Bug's window, the first window built from VaultComponentsLib widgets; the VaultUI window's Appearance page now shows the same examples. Force one error first with `/run error("palette test")`, then open the window and leave it open.
+
+| # | Do | Expect | Window page | Result |
+| --- | --- | --- | --- | --- |
+| 1 | `/vui accent` | "accent: amber" | Appearance | |
+| 2 | `/vui colors` | The 30 V2 families in V2's order, crimson to neutral, and a line about hex colors | Palette | |
+| 3 | `/vui accent forest` | The Copy button (the primary button) turns green at once, without a reload. The gray buttons (Full / short, Session / all: the `neutral` variant, ADR-0039; the X at the top right is `neutral` too) and Clear all (destructive) keep their colors | Appearance | |
+| 4 | Hover and press each kind of button in the window | Every button's fill visibly changes on hover and again on press, to a solid, darker or lighter shade (no see-through blend). Labels are crisp, with no dark smudge around the letters, and stay readable | Appearance | |
+| 5 | `/vui accent #ffff00` | A second chat line names the color primary buttons use in this mode. The Copy button matches it, and its label is readable | Appearance | |
+| 6 | `/vui surface slate`, then `/vui surface #123456` | Chat confirms each color. Lightning Bug's window does not change: it draws its own background and border, and none of its buttons uses the surface colors. No Lua error | Appearance, partly | |
+| 7 | `/vui mode light`, then try `/vui accent amber` and `/vui surface amber` | Labels stay readable. Amber buttons have dark text in light mode | Appearance | |
+| 8 | `/vui mode dark` | Back to dark mode (the mode is saved in the profile) | Appearance | |
+| 9 | `/vui accent zinc` and `/vui accent amber-400` | An "Unknown color" line each time; nothing changes | Appearance | |
+| 10 | `/reload` | Your accent and surface stay | | |
+| 11 | `/vui accent default` and `/vui surface default` | Back to amber and neutral | Appearance | |
+
+Notes: report any label that was hard to read, with the accent, surface and mode, and any family that looks wrong by eye even though it passes (try a pale one such as wheat, a dark one such as mahogany, and `#ffffff`). Also say whether `/reload` felt slower.
+
+### Textures, gradients, class colors and libraries (VaultComponentsLib, VaultUI)
+
+- Branch and commit: the commit that adds `Core/Textures.lua`, `Core/Region.lua`, `Core/Gradient.lua` and the `Libs/` folders (ADR-0027 to ADR-0032).
+- Setup:
+  - **Fully quit and restart the client** (not `/reload`), so the game knows the new TGA files.
+  - Enable only VaultComponentsLib and VaultUI for steps 1 to 30, plus Lightning Bug to catch errors.
+  - For step 7 install a broker display AddOn (a minimap-button or broker-bar AddOn). For step 8, another AddOn that embeds LibSharedMedia. For step 24, a class-color AddOn that sets `CUSTOM_CLASS_COLORS`.
+  - Most steps paint one test texture. Make it once with this line (it creates a test global `VT`, which is fine in a test session):
+
+```text
+/run local f=CreateFrame("Frame",nil,UIParent) f:SetSize(200,50) f:SetPoint("CENTER") VT=f:CreateTexture() VT:SetAllPoints() VF=f V=LibStub("VaultComponentsLib-1.0")
+```
+
+The line also sets the test global `V` to the library, which the commands below use. After a `/reload`, run it again.
+
+| # | Do | Expect | Window page | Result |
+| --- | --- | --- | --- | --- |
+| 1 | Log in after the full restart | No Lua errors from `Libs/` (CallbackHandler, LibSharedMedia, LibDataBroker), `Core/Media.lua`, `Core/Textures.lua`, `Core/Paint.lua`, `Core/Animate.lua`, `Core/Gradient.lua`, `Core/Region.lua`, `Core/ClassColor.lua` or `Core/Launcher.lua` | | |
+| 2 | `/dump LibStub("LibSharedMedia-3.0"):Fetch("statusbar","Blizzard")` and `/dump V.Media.HasShared()` | A texture path; `true` | Media | |
+| 3 | `/dump LibStub("LibSharedMedia-3.0"):Fetch("statusbar","Vault Gloss")` | The path to `gloss.tga` | Media | |
+| 4 | Open another AddOn's LibSharedMedia texture picker, if you have one | Vault White, Vault Gloss, Vault Noise and Vault Stripes are listed and draw (not green or black: that means an unknown file) | Media and Textures | |
+| 5 | Click the minimap's AddOns (compartment) button | A "VaultUI" entry with its icon. Hover: three tooltip lines, the second "Left-click: open or close the window". Left-click opens or closes the VaultUI window; right-click lists modules and plugins | About, partly | |
+| 6 | Open and close the compartment menu, then fight a target dummy using your action bars | No "Interface action failed because of an AddOn" blaming VaultUI | | |
+| 7 | With the broker display AddOn | A "VaultUI" launcher appears; clicks behave as in step 5 | Testing, partly | |
+| 8 | With the other LibSharedMedia AddOn enabled, `/reload`, then `/dump V.Media.List("statusbar")` | No errors; the list includes that AddOn's textures | Testing and Media | |
+| 9 | `/run V.Paint(VT,{gradient={kind="linear",angle=0,stops={"white","black"}}})` | Black at the **top**, white at the bottom (confirms `SetGradient`'s vertical orientation). Note if it is the other way | Gradients | |
+| 10 | `/run V.Paint(VT,{gradient={kind="linear",angle=90,stops={"white","black"}}})` | Black on the **right** | Gradients | |
+| 11 | `/run V.Paint(VT,"$primary")`, then `/run V.Unpaint(VT)` | The amber primary color, then plain white again, with no gradient tint left | Gradients | |
+| 12 | `/run V.Paint(VT,"pop/carnival")` | Smooth bands left to right, no gaps between segments | Gradients | |
+| 13 | `/run V.Paint(VT,"rare-earth/weathered-dirt")` | Diagonal stripes, clipped exactly to the 200 x 50 box, nothing drawn outside it (tests masks on skewed quads) | Gradients | |
+| 14 | `/run V.Paint(VT,"synthwave/black-hole")` | A roughly elliptical radial gradient, no seams. Say how visible the polygon edges are | Gradients | |
+| 15 | `/run V.Paint(VT,"synthwave/coral-whirl-vortex")` | A conic sweep. Look for a seam or pinch near the center | Gradients | |
+| 16 | `/run V.Paint(VT,"cyberpunk/digital-cluster")` | Three soft color blobs (right of centre, left, bottom right), the first CSS layer on top | Gradients | |
+| 17 | `/run VF:SetSize(300,120)` with step 16 still painted | The pieces follow the new size (tests `OnSizeChanged` on the sizer) | Gradients | |
+| 18 | `/run VT:SetDrawLayer("ARTWORK",6) V.Paint(VT,"synthwave/black-hole")`, then `/run VT:SetDrawLayer("ARTWORK",0) V.Paint(VT,"synthwave/black-hole")` | A two-color stand-in, no pieces (not enough sublevels left). Then, at sublevel 0, the full gradient returns | Gradients | |
+| 19 | `/run V.Paint(VT,"$primary")`, then `/vui mode light`, `/vui mode dark`, `/vui accent forest`, `/vui accent default` | The texture follows each change within a frame | Gradients and the theme bar | |
+| 20 | `/run V.Paint(VT,{texture="Vault Gloss",color="azure-50",blend="ADD"})`, then the same with `blend="MOD"` and the texture `"Vault Bevel Shade"` | `ADD` lightens what is behind; `MOD` darkens it. Note whether the layer's `alpha` changes the `MOD` result (it may be ignored) | Textures | |
+| 21 | Snippets A, B, then C (below the table): a test style with gloss (ADD, 0.25), bevel-highlight and bevel-shade layers over a blue fill, then a red one | The same textures give a lit, bevelled look in both colors, with no colored art | Textures | |
+| 22 | Snippets D, E, then F | Round corners of the same size at 120 x 32 and at 300 x 80 (tests nine-slice on a mask); then a pill shape | Textures | |
+| 23 | Snippets G, H, then I (the button is 32 tall) | A soft falloff on all four sides, offset downward, no seams between corner and edge pieces, no darker band in the middle of the small button; gone with I. Then `/reload` to put VaultUI's own style back | Textures | |
+| 24 | With the class-color AddOn: `/run V.Paint(VT,"class:player")`, then `/run V.Paint(VT,"class/player")`, then change your class color in that AddOn | Your class color, then a derived class gradient; both update after the change | Class colors, first half | |
+| 25 | `/dump V.ClassColor("MAGE")` and `/dump V.ClassFiles()` | A color, and this client's class list | Class colors | |
+| 26 | `/run V.Animate.Fade(VF,0,1,{duration="emphasis"})` | The frame fades in over about a third of a second and stays visible | Motion | |
+| 27 | `/run V.Animate.Scale(VF,1,1.25)`, `/run V.Animate.Slide(VF,240,0)`, `/run V.Animate.Rotate(VT,360)` and `/run V.Animate.Color(VT,"white","crimson-50")` | Each plays. The color one tests the `VertexColor` animation type: if nothing happens and the texture just ends crimson, report it | Motion | |
+| 28 | `/run V.Animate.SetReducedMotion(true) V.Animate.Fade(VF,1,0)`, then `/run V.Animate.Fade(VF,0)` | Alpha jumps to 0 at once, then to 1; no animation | Motion | |
+| 29 | In combat: `V.Animate.Fade` on `VF` (it plays) and on a frame built from a secure template (nothing happens); then use your action bars | No "Interface action failed" | | |
+| 30 | Paint a Blizzard texture (for example the player frame's portrait ring) with `"$primary"`, then `V.Unpaint` it, then fight a target dummy | The original color returns. No taint report in combat | | |
+| 31 | In combat, paint a texture whose frame is protected with a multi-stop gradient, then resize that frame in combat if you can | A two-color stand-in in combat; the full gradient after combat; no "Interface action failed" | | |
+| 32 | Look at Lightning Bug's window buttons and any VaultUI text | Button labels are 12 (small 10, large 14) and read comfortably; line spacing in wrapped text looks right (`SetSpacing`). Say if labels look too big or too small | Appearance | |
+| 33 | `/reload` | Done; still no errors | | |
+
+Snippets for steps 21 to 23, one chat line each. They make a test button below the centre of the screen and switch every VaultComponentsLib widget to a test style "T" until you `/reload`. Each was run headlessly first (2026-12-18).
+
+A:
+
+```text
+/run V=LibStub("VaultComponentsLib-1.0") VB=V.Button(UIParent,{label="Test",width=120}) VB:SetPoint("CENTER",0,-80)
+```
+
+B:
+
+```text
+/run V.RegisterStyle("T",{components={Button={base={root={bg="azure-50",layers={{texture="gloss",blend="ADD",alpha=0.25},{texture="bevel-highlight"},{texture="bevel-shade"}}}}}}}) V.SetGlobalStyle("T")
+```
+
+C:
+
+```text
+/run V.RegisterStyle("T",{components={Button={base={root={bg="crimson-50",layers={{texture="gloss",blend="ADD",alpha=0.25},{texture="bevel-highlight"},{texture="bevel-shade"}}}}}}})
+```
+
+D:
+
+```text
+/run V.RegisterStyle("T",{components={Button={base={root={radius="md",mask=true}}}}}) VB:SetSize(120,32)
+```
+
+E:
+
+```text
+/run VB:SetSize(300,80)
+```
+
+F:
+
+```text
+/run V.RegisterStyle("T",{components={Button={base={root={radius="md",mask="full"}}}}})
+```
+
+G:
+
+```text
+/run V.RegisterStyle("T",{components={Button={base={root={shadow="surface"}}}}}) VB:SetSize(120,32)
+```
+
+H:
+
+```text
+/run V.RegisterStyle("T",{components={Button={base={root={shadow="floating"}}}}})
+```
+
+I:
+
+```text
+/run V.RegisterStyle("T",{components={Button={base={root={shadow=false}}}}})
+```
+
+Run A once per session before the others.
+
+Notes: for steps 9, 10, 13 to 16, 20 and 22 to 23, a screenshot helps more than words. Report frame-rate drops while the gradients from steps 14 to 16 are on screen.
+
+### The VaultUI window (VaultComponentsLib, VaultUI, Lightning Bug)
+
+- Branch and commit: the commit that adds `Core/Window.lua`.
+- Setup: **fully quit and restart the client once**: this change adds Lua files, and whether `/reload` picks up new files on Forever is unverified (research 08). No new texture files. Enable VaultComponentsLib, VaultUI and Lightning Bug only. Know a spell with a cast time and one with a targeting circle. Have a target dummy nearby.
+
+| # | Do | Expect | Result |
+| --- | --- | --- | --- |
+| 1 | Log in | No Lua errors | |
+| 2 | `/vui` | The window opens in the middle of the screen at Appearance: "VaultUI" with the version and plugin API 0.2, the theme bar, and the navigation with Appearance, Motion and About only | |
+| 3 | About: turn on "Show developer pages"; `/reload`; `/vui` | The navigation gains Developer: Palette, Textures, Gradients, Class colors, Media, Components, Testing. After the reload it is still on | |
+| 4 | Hover the X at the top right, then click it | A "Close" tooltip and a hover fill; the X is crisp (P5); the window closes | |
+| 5 | Click the minimap's AddOns button, then VaultUI: left-click, then right-click | Left-click opens or closes the window; right-click lists modules and plugins in chat; the hover tooltip says "Left-click: open or close the window" | |
+| 6 | Drag the title bar near a corner, switch to Palette, `/reload`, `/vui` | It moves and stays on screen; after the reload it opens in the same place, at Palette | |
+| 7 | Press Escape with the window open (P1) | The window closes and the game menu does **not** open. A second Escape opens the game menu | |
+| 8 | With the window open, walk and turn with your movement keys (P1) | The character moves: keys still reach the game | |
+| 9 | Start a cast, press Escape (P2) | The cast is cancelled; the window stays | |
+| 10 | Pick a spell with a targeting circle, press Escape (P2) | Targeting is cancelled; the window stays | |
+| 11 | Right-click your own portrait to open its menu, press Escape (P2) | The menu closes; the window stays. A second Escape closes the window | |
+| 12 | Click in the accent field, press Escape twice | The first gives up the field's focus; the second closes the window | |
+| 13 | `/reload`, start combat on a target dummy, then `/vui` (P3) | The window builds and opens in combat. Change the accent and switch pages: all works. Escape opens the game menu and the window stays. Close it with the X. No "Interface action failed because of an AddOn" | |
+| 14 | After combat, `/vui`, walk, then Escape (P14) | Movement keys work at once; Escape closes the window again | |
+| 15 | Open Components; click the theme bar's swatch, pick another accent on Appearance, go back to Components; switch Dark and Light | The swatch opens Appearance (the theme bar's arrows were removed by ADR-0057); the examples follow each change; the mode tabs show the current mode | |
+| 16 | Appearance: type `forest` in Accent | The examples turn green as you type the last letter; neutral and destructive Buttons keep their colors; the hover and pressed columns differ clearly from rest | |
+| 17 | Type `zinc`, press Enter; then `#ffff00` and Enter; then Reset | "Unknown color" under the controls, the field outlined in red, and nothing changes; then "Custom #..." under Accent names the yellow the buttons really get (the hex sets the hue only) and no swatch is outlined; Reset gives amber | |
+| 18 | Click a few swatches in the Accent and Surface grids (ADR-0054) | The outline and the family name follow each click, and the examples follow | |
+| 19 | Mode: Light; open `/lbug`; `/reload` | The window and Lightning Bug's buttons switch; after the reload the mode is still Light | |
+| 20 | Look at the Text section | Sizes read 8 to 30 units as listed; the paragraph's line spacing reads comfortably; the error text is readable in both modes | |
+| 21 | Motion: play each effect with each duration. Turn on Reduce motion; Fade out, Fade in, Scale; `/reload` | Each plays as chosen. Rotate played once turns a calm quarter turn; with Repeat it turns about once every 1.6 s at Standard, around the tile's centre. With reduced motion, Fade out makes the tile vanish at once, Fade in brings it back at once, Scale does nothing. The switch is still on after the reload | |
+| 22 | Palette: click a few swatches; "Use as accent" | The outline moves to the clicked cell and the inspector line fills in; the accent changes; the role table's hover and pressed swatches differ visibly from their fills | |
+| 23 | Textures: drag Layer alpha in Blend modes | ADD lightens and MOD darkens; note whether alpha changes MOD | |
+| 24 | Textures: Lighting, Masks (each corner choice, drag Width and Height), Shadows (each choice) | The blue and red boxes are lit the same way; corners keep their size as the box grows and Full is a pill, with no square corners and no seam where its two end caps meet; the shadows stand on a light backdrop in both modes, None, Surface and Floating are clearly different, and they fall off softly with no seams or dark band | |
+| 25 | Gradients: each check tile; drag Width and Height; Unpaint | Each tile matches its caption, the sublevel-6 tile shows the stand-in; the pieces follow the size; Unpaint leaves plain white | |
+| 26 | Gradients: Theme gradients, then step the accent and switch the mode with the theme bar | They follow the accent and the mode | |
+| 27 | Class colors | Every class of this client with its localized name, color and gradient; yours marked "You"; the source line | |
+| 28 | Media: each type | Entries draw (no green or black boxes); fonts show sample text or "missing"; borders draw or say "could not draw" (P12); Play plays a sound, or nothing: note which (P13) | |
+| 29 | Testing: "Register a test entry", then Media, Status bars | "VaultUI Test Stripes" is listed and draws stripes | |
+| 30 | Testing: "Send a test error"; "Broker right-click"; hover a broker button | Lightning Bug catches "VaultUI test error from the Testing page"; chat lists modules and plugins; the tooltip shows the launcher's lines | |
+| 31 | Components: every section | Switch tracks are pills with round thumbs (not egg shapes); record whether the unchecked track stays visible on hover (headless contrast says it matches the card on hover); switches toggle, sliders drag, inputs take text and Enter, tabs select, the small scroll area scrolls on its own (P11); the event line updates; "Open About" goes to About | |
+| 32 | Hover several icon buttons during combat, then use your action bars | No "Interface action failed because of an AddOn" (P7) | |
+| 33 | With every page visited once, click ten Accent swatches on Appearance quickly | No visible hitch (P9) | |
+| 34 | `/vui gallery`; then turn developer pages off on About and `/vui gallery` again | The window opens at Components; then at About, with "Turn on developer pages to see the Components page." | |
+| 35 | About: "Reset window position" | The window returns to the middle | |
+| 36 | `/lbug` | Lightning Bug's window has an X at the top right with a "Close" tooltip; it closes the window; Copy sits at the bottom right; no Close button at the bottom | |
+| 37 | Disable VaultComponentsLib at the character select AddOn list, log in, `/lbug` | A gold X at the top right with a hover fill and a "Close" tooltip; it closes the window. Turn the library back on | |
+| 38 | `/reload` | Done; no errors | |
+
+Notes: say whether the icons look crisp at each size, diagonals included (P5), whether round thumbs and pills look round (P6), and how long the first open took (P9). The probe numbers (P1 to P14) are in section 13 of [the window spec](../plan/vaultui-window.md), with what to do if one fails. Report each probe's result, even when the step passed.
+
+### Fonts, bar effects, textures and glows (VaultComponentsLib, VaultUI, VaultUI Media)
+
+- Branch and commit: the commit that adds `addons/VaultUI_Media/` and `Core/Fonts.lua`.
+- Spec: [vcl-media.md](../plan/vcl-media.md), section 12 (this list; its import steps were removed by [ADR-0052](../decisions/ADR-0052-remove-font-import-from-the-font-manager.md), so the numbers differ) and section 11 (the probes, with what each decides).
+- Setup:
+  - **Fully quit and restart the client.** This change adds font, texture and Lua files, and a new AddOn; the game only learns new files at start-up (probe F2 asks whether `/reload` is enough).
+  - Enable VaultComponentsLib, VaultUI, Lightning Bug and VaultUI Media. Turn on "Show developer pages" on VaultUI's About page.
+  - Have a target dummy nearby.
+
+| # | Do | Expect | Result |
+| --- | --- | --- | --- |
+| 1 | Log in; look at the character select AddOn list too | No Lua errors. VaultUI Media is listed with its own icon (teal bars) | |
+| 2 | `/vui`, open Fonts | Groups Clean to Fantasy; every sample drawn in its own font; no row says "Not loaded yet" (if one does, the client was not fully restarted); Cinzel tagged "Headings only"; the "Has ⌘" tag readable (the page's own font may draw ⌘ as a box: note it) | |
+| 3 | Type in the preview box; move Size; pick each Outline (None, Outline, Thick) | Every sample and numbers line follows within the same frame; Thick draws a visibly thicker outline than Outline | |
+| 4 | Body → Source Sans 3 | The window's body text and its bold text both change at once, and stay about the same apparent size | |
+| 5 | Body → Game default | Friz Quadrata again | |
+| 6 | Open the Monospace dropdown | Lists only mono families until "Show all" is on | |
+| 7 | Turn Exo 2 off | The reload line and a Reload button | |
+| 8 | Press the page's Reload button; open the Media page, Fonts | The UI reloads; Vault Exo 2 is gone from the font list | |
+| 9 | Turn Exo 2 back on | Listed again on the Fonts page without a reload | |
+| 10 | Disable VaultUI Media at the character select screen, restart | Fonts shows the three core families (Atkinson Next, Atkinson Mono, IBM Plex Sans Condensed Bold only); on Motion, media-only effects say "Needs the media AddOn"; the Textures page says no texture pack is loaded. Turn the media AddOn back on and restart | |
+| 11 | Motion → Bars, Level at 100, 50, 30 and 10 | `redline` invisible at 50 and visible at 30 and 10; `brim` visible only at 100; `spectrum` changes color between 50 and 10; every looping effect visibly moves and none loops faster than once a second; no preset shows "Not shown: too many effects are running" | |
+| 12 | Bars: bar textures at 1x and with the UI scale at its largest | No visible seam in any strip; each shows its LibSharedMedia name | |
+| 13 | Bars: "Use my health", fight a dummy | `wake` shows a draining loss chunk after each hit; no Lightning Bug errors | |
+| 14 | Motion → Glows; then drag Intensity and Speed from end to end | Every glow plays; world effects sit on the ground scene; `double-thump`, `star-scatter`, `pulse-ring` and `ground-rings` are invisible during their pauses and before their staggered start; Gate off hides all, on shows all; no hitch while dragging; the glow on the accent-coloured icon tiles is still visible | |
+| 15 | Motion: turn Reduce motion on | Loops stop and stay still; glows become a still border glow | |
+| 16 | Turn Reduce motion off; then paste `/run local A=LibStub("VaultComponentsLib-1.0").Animate local t=UIParent:CreateTexture() t:SetSize(64,64) t:SetPoint("CENTER") t:SetColorTexture(1,1,1) A.Fade(t,0,.8,{startDelay=2}) A.SetReducedMotion(true) C_Timer.After(3,function()print(t:GetAlpha())end)` | A white square appears in the middle at once, without fading, and chat prints about 0.8 (a delayed fade lands at its end when reduced motion turns on during its wait). Then turn Reduce motion off again on the Motion page and `/reload` to remove the square | |
+| 17 | Textures page | The library's textures, then a "VaultUI Media" section with the pack's textures; bar strips show "LSM: Vault Bar …", masks and sprites "Not in LibSharedMedia"; the four text lines of each tile fit without clipping | |
+| 18 | Testing → Probes → "Run probes" | Every probe prints pass, fail or "not run" with one line; G3's line is about the ring texture; F8 says "not run" (no public read yet). Copy the list into the work log | |
+| 19 | Run the probes again in combat, on the first run after a `/reload` | The A4 line does not change the G3 and G4 results; no "Interface action failed" | |
+| 20 | Paste `/run print("\226\140\152 C")` in chat; look at a "⌘ + C" hint where VaultUI shows one | Note whether the game font draws ⌘ (session 13's question); the `command` icon is crisp at each size | |
+| 21 | The Hand probes (F2, F4 to F6, A2, A3, A5 to A8, G1, G2, G6, G7) when their feature is next | Write each result in the work log | |
+| 22 | `/reload` | Done; no errors | |
+
+Notes: say how the fonts read at the smallest sizes, whether a font change keeps text about the same size (`fontNormalize`), and whether the restart line ("Restart the game to load new files") ever showed in chat, and for which file. A Russian client is not needed; if you have one, note which fonts the Fonts page marks "No Russian letters" and that IBM Plex Sans Condensed stays usable.
+
+### Dropdowns, swatch pickers and AddOn-list icons (all four AddOns)
+
+- Branch and commit: the commit that adds `Components/Select.lua`, `Core/Popup.lua` and `Kit.SwatchPicker`, and the new `Media/icon.png` files.
+- Spec: [select-and-swatch-picker.md](../plan/select-and-swatch-picker.md), section 13 (this list) and [research 22](../research/22-select-dropdowns.md) (probes S1 to S4). Decisions: [ADR-0053](../decisions/ADR-0053-addon-list-icons-at-32-pixels-with-a-margin-and-new-glyphs.md) (icons) and [ADR-0054](../decisions/ADR-0054-a-select-component-and-a-palette-swatch-picker.md) (Select and swatch picker).
+- Setup:
+  - **Fully quit and restart the client.** The icons are changed files and the game reads files only at start-up.
+  - Enable VaultComponentsLib, VaultUI, Lightning Bug and VaultUI Media. Turn on "Show developer pages" on VaultUI's About page.
+  - Have a target dummy nearby.
+
+| # | Do | Expect | Window page | Result |
+| --- | --- | --- | --- | --- |
+| 1 | At character select, open the AddOn list | All four icons look smooth: round rings, no jagged steps, no ring cut off at the top or any edge (VaultComponentsLib's especially). Lightning Bug's bug sits on a green glow with a warm tail light, so it looks lit. VaultUI shows a vault door handle (a hub with three spokes) in a blue ring, not a shield. VaultComponentsLib shows a two-layer stack in purple; VaultUI Media three bars in teal | | |
+| 2 | Log in | No Lua errors; no bug button | | |
+| 3 | `/vui`, open Fonts, click the Body dropdown | A list below it in the window's colors; every font name drawn in its own font; a check by the current one; fonts the game has not loaded show "(not loaded)" | Fonts | |
+| 4 | Pick another font | The list closes; the dropdown shows the new font's name in that font; every VaultUI text changes at once | Fonts | |
+| 5 | Open Headings, Monospace and Condensed in turn | Each lists its fonts in groups, each drawn in itself; opening one closes the one before | Fonts | |
+| 6 | Open a dropdown, then click the game world; open it again and click the minimap (probe S2) | The list closes each time | Fonts | |
+| 7 | Open a dropdown and press Escape (probe S1) | The list closes and the window stays; Escape again closes the window | Fonts | |
+| 8 | Scroll so a dropdown sits low in the window, open it; then change the UI scale and repeat (probe S3) | The list opens above, not cut by the page edge, and draws above the window | Fonts | |
+| 9 | Fight a target dummy; during the fight, open a dropdown, pick a font, open it again, click outside | It opens, picks and closes; no "Interface action failed"; no Lightning Bug error. Escape opens the game menu in combat (expected); the list stays until a click outside | Fonts | |
+| 10 | After combat, open a dropdown, pick a font, open it again and press Escape | All work again as in steps 4 and 7 | Fonts | |
+| 11 | Open a dropdown, then type `/vui mode light` in chat and press Enter; open it again and type `/vui mode dark` (a click on the theme bar is a click outside, which closes the list first) | The list repaints in the new mode and keeps each font | Fonts | |
+| 12 | With "Show all" off, open the Body dropdown (a short list with no scroll bar) and turn the mouse wheel over the list | The list and the page behind it stay still; the list stays under its dropdown | Fonts | |
+| 13 | Read the font list | No "Could not load". A font that is not loaded shows two lines that say why, such as "Not loaded yet: quit and restart the game" and "The game finds new font files only when it starts." | Fonts | |
+| 14 | Open Appearance; click several swatches in the Accent grid; hover a few | The buttons below change at once; the outline moves to the clicked swatch and the name beside the grid follows; each tooltip names its family | Appearance | |
+| 15 | Click several swatches in the Surface grid | Backgrounds change at once; the outline and the name follow; text stays readable | Appearance | |
+| 16 | Type `#ff8800` in the Accent field, press Enter; then Reset | "Custom #..." under Accent and no outline; Reset brings back Amber, outlined | Appearance | |
+| 17 | `/vui accent forest`, with Appearance open | The Accent outline moves to Forest | Appearance | |
+| 18 | Open Components, the Select section; open each example; pick in each | The event line shows "Select: value = ..."; the disabled Select does not open; "Missing font" shows "(not loaded)"; "Disable all" disables the Selects too | Components | |
+| 19 | Paste `/run local f=UIParent:CreateFontString() print(pcall(f.SetFont,f,"Interface\\AddOns\\nope.ttf",12,""))` (probe S4) | Prints whether an unknown file raises an error or returns false: copy the line into the work log | | |
+| 20 | `/lbug` | No Lightning Bug errors from any step above | | |
+| 21 | `/reload` | The fonts, accent and surface you picked are kept; no errors | | |
+
+Notes: report probes S1 to S4 by number, even when the step passed. Say how the icons look at the AddOn list's size, and whether any font's name is hard to read in its own font in the dropdown.
+
+### Report link, Clear all and Motion Sickness (Lightning Bug, VaultUI, VaultComponentsLib)
+
+- Branch and commit: the commit that adds `addons/!LightningBug/Report.lua` and `tests/LightningBug/clear_spec.lua`.
+- Decisions: [ADR-0055](../decisions/ADR-0055-a-report-link-in-lightning-bug-for-a-prefilled-github-issue.md) (Report link) and [ADR-0056](../decisions/ADR-0056-reduced-motion-follows-the-games-motion-sickness-setting.md) (Motion Sickness).
+- Setup:
+  - `/reload` is enough: no new texture or font files. `Report.lua` is a new Lua file; if `/reload` does not load it (the window has no Report button), fully quit and restart the client.
+  - Enable VaultComponentsLib, VaultUI, Lightning Bug and VaultUI Media. Turn on "Show developer pages" on VaultUI's About page. Leave `/lbug button` at its default, `errors`.
+  - Untick Options > Accessibility > Motion Sickness before you start, and have a browser open on a computer where you can sign in to GitHub. Steps 9 and 10 need a second character on the same account.
+
+| # | Do | Expect | Window page | Result |
+| --- | --- | --- | --- | --- |
+| 1 | `/reload`, `/vui`, open Motion and look at the Bars stage, then `/lbug` | No Lightning Bug error from the Motion page (before this fix, the scroll effects raised one). The scrolling bar effects (`current`, `undertow`, `wavefront`, `barber`) still move, through their tiled fallback. In Glows, `marching-ants` and `light-pillar` have no fallback: note whether their dashes and noise stand still | Motion | |
+| 2 | Testing → Probes → "Run probes" | A1 says fail: the game makes a `TextureCoordTranslation` but setting it up fails (no `SetOffset` on build 71542). It prints one line and raises no Lightning Bug error. Copy the A1 line into the work log | Testing | |
+| 3 | Testing: "Send a test error"; open `/lbug` and select it | A Report button left of Copy; "Full / short" moves left of it; the copy hint does not overlap the buttons. `/run error("report test")` and select that problem (blamed on another AddOn or none): no Report button | Testing | |
+| 4 | Select the test error again and click Report | The box shows one GitHub link, highlighted; the heading says it opens a bug report; the hint says Ctrl+C (Command+C on a Mac). Typing does not change it; selecting another problem, or Full / short, brings the report back | | |
+| 5 | Press Ctrl+C (Command+C on a Mac) and paste the link into the browser's address bar | GitHub opens the Bug report form with the title, version, client and Lightning Bug output filled in. Record: did the AddOn dropdown take "VaultUI"? Was the Lightning Bug output textarea filled? If GitHub asked you to sign in, were the fields still filled after it? Do not submit | | |
+| 6 | Read the pasted Lightning Bug output | No character or realm name (they show as `<me>`), no local variables, no counts or dates | | |
+| 7 | In Lightning Bug's window, click Clear all | The list empties and the bug button hides | | |
+| 8 | `/run error("after clear")` | The bug button shows again, glowing. `/lbug status` still counts every error this session | | |
+| 9 | Log in on a second character of the same account; `/lbug`, "Session / all", and Report a VaultUI problem caught on the first character whose text names it, if there is one | The link shows `<me>`, not the first character's name | | |
+| 10 | `/vui`, open Motion with Motion Sickness unticked | The Reduce motion Switch is off, its caption reads "Following the game's Motion Sickness setting.", no "Follow the game" button, glows move | Motion | |
+| 11 | With the Motion page open, tick Options > Accessibility > Motion Sickness | The Switch turns on and the glows go still, with no `/reload`; no Lightning Bug error | Motion | |
+| 12 | `/reload`; before opening the Motion page, look at a glow or an animation; then open Motion | Animations are already still; the Switch is on with the "Following the game" caption | Motion | |
+| 13 | Click the Switch yourself (off), then untick and tick Motion Sickness again | Your choice stays; the caption reads "Animations end at once instead of playing." and "Follow the game" shows | Motion | |
+| 14 | Click "Follow the game" | The Switch matches the game again (on) and the button hides. Record whether the Switch followed live in step 11 (`CVAR_UPDATE` passes the CVar's name) and whether both CVars exist: `/dump C_CVar.GetCVar("CameraKeepCharacterCentered")` and `/dump C_CVar.GetCVar("CameraReduceUnexpectedMovement")` | Motion | |
+| 15 | Untick Motion Sickness; `/reload` | Animations play; no errors | | |
+
+Notes: say how the three buttons at the bottom right of Lightning Bug's window look together, and copy the A1 line and the two `/dump` lines into the work log. Report the three GitHub answers from step 5 even when the step passed.
+
+### Web look (VaultComponentsLib, VaultUI)
+
+- Branch and commit: the commit that adds `addons/VaultComponentsLib/Core/ButtonFace.lua` and the new face, thumb, well and ring textures.
+- Spec: [web-look.md](../plan/web-look.md), section 10 (this list and probes W-P1 to W-P4). Decision: [ADR-0057](../decisions/ADR-0057-vaultcomponentslibs-default-look-follows-the-vanishs-vault-web-components.md).
+- Setup:
+  - **Fully quit and restart the client.** This change adds 13 texture files and a Lua file; the game reads new files only at start-up.
+  - Enable VaultComponentsLib and VaultUI (Lightning Bug too, to catch errors). Turn on "Show developer pages" on VaultUI's About page. Dark mode.
+  - VaultUI's accent defaults to amber, so the faces are amber in the window; the library's own default is azure. Have a target dummy nearby.
+
+| # | Do | Expect | Window page | Result |
+| --- | --- | --- | --- | --- |
+| 1 | `/vui gallery`, dark mode, look at the Button rows | Gradient faces with a bright glow at the bottom centre, a 2 px frame in a brighter shade of the tone, white labels | Components | |
+| 2 | Move the mouse onto and off a primary (Default) button | A brighter face fades in over about a third of a second, and out again | Components | |
+| 3 | Hold the mouse down on a primary button | It darkens slightly and shrinks a little; a light ripple spreads from the pointer, clipped to the rounded shape | Components | |
+| 4 | Release | It returns to full size | Components | |
+| 5 | Hover outline, outline-neutral, ghost and link buttons | Outline: a deeper primary tint; neutral: a lighter field; ghost: a primary tint with primary text; link: an underline. No purple anywhere | Components | |
+| 6 | Click into an Input, type, then click elsewhere | A 2 px frame turns to the ring color with a soft 3 px ring around it; it returns when the Input loses focus | Components | |
+| 7 | Toggle a Switch | A dark well in the accent color with a silver dome thumb that slides; the on well is brighter with a brighter frame. No flicker when the thumb stops | Components | |
+| 8 | Open a Select | The trigger looks like the Input, with the soft ring flush around it while open, not touching the list; the list has a hairline ring and a shadow; rows hover in purple | Components | |
+| 9 | Look at the window corners, the title and navigation separators, and a card | Rounded corners with a 2 px frame; separators as thick as the frames; the nav Tabs' selected item has a bar on its left edge and bold text, with no purple | any | |
+| 10 | Look at the title bar | No `< >` arrows; a 20 x 20 swatch left of Dark and Light. Hover it: the tooltip "Change colors" below it, and a ring-colored frame around the swatch | any | |
+| 11 | Click the swatch | The Appearance page opens | Appearance | |
+| 12 | Pick another accent (teal) | Every gradient face, tint, switch well and focus ring follows | Appearance | |
+| 13 | `/vui mode light` and repeat steps 1, 5 and 7 | The same shapes; light tints and fields | Components | |
+| 14 | Turn on Reduce motion (Motion page), repeat steps 2, 3 and 7 | The hover face switches at once; no shrink, no ripple; the thumb jumps | Motion, Components | |
+| 15 | Turn Reduce motion off. Testing → Web look probes → "Run web look probes"; during W-P3 keep your eyes on "Press and hold"; then `/console uiscale 0.64`, run them again, and `/console uiscale 1.0` | Four pass lines each time (copy them into the work log). By eye: W-P1's focus ring has round 12-unit corners and no stretched corners; W-P2's card frame is even on every side at both scales; "Press and hold" stays small for the 3 seconds; W-P4's ripple is cut to the pill | Testing | |
+| 16 | In combat (training dummy), hover and click window buttons | Faces, dim and ripple work; no "Interface action failed"; no Lightning Bug errors | any | |
+| 17 | Scroll the gallery quickly | No visible stutter compared to before | Components | |
+| 18 | Look at the Warning button next to the Default one, in dark and in light mode | A deep gold face with a muted gold glow, the same in both modes (the website's amber-40), not a bright yellow one | Components | |
+| 19 | Look at an invalid Input (or set one invalid) without clicking into it | A destructive frame and a soft destructive ring around it even while it is not focused; clicking into it keeps the destructive ring | Components | |
+| 20 | Look at a segmented Tabs row (Appearance or the gallery) | Labels in the normal text color, not grey; the selected segment a clearly visible blue (or accent) fill, deeper than the outline buttons' tint | Components, Appearance | |
+| 21 | Hover W-P4's pill "Ripple" button on the Testing page | The brighter hover face is a pill too: no square corners past the round ends | Testing | |
+| 22 | In dark mode with the accent set to gold (Appearance), press and hold an `outline-neutral` button | The label stays easy to read on the pressed field. In light mode, a pressed `outline-neutral` is a little darker than its hover, not lighter | Components, Appearance | |
+| 23 | Open a Select inside a scaled frame (for example with `/console uiscale 0.64`, then open the Fonts page's Select) | The list's hairline frame and the lines between groups are one crisp pixel, the first time it opens | Fonts | |
+
+Notes: report probes W-P1 to W-P4 by number at both UI scales, even when the step passed. Say whether the faces look like the website's, whether the Switch's on and off states are easy to tell apart (the old 3:1 track rule no longer holds, ADR-0057). Link buttons use a slightly moved primary that keeps 4.5:1 on every page (ADR-0059): say if one is hard to read.

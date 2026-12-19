@@ -1,0 +1,85 @@
+# VaultComponentsLib: its checks, on its own Actions page.
+#
+#   - Pull requests and pushes to main run the checks when the change reaches
+#     VaultComponentsLib: addons/VaultComponentsLib, tests/VaultComponentsLib, this file, or a shared path
+#     (SHARED_PATHS in scripts/addons.ts), or one of its extraPaths there (scripts/affected.ts decides).
+#   - Actions > VaultComponentsLib > Run workflow runs them whatever changed.
+#   - The "VaultComponentsLib CI" job always reports, so the branch rules can require it:
+#     it passes when the checks passed or were not needed.
+#
+# Releases are not made here: release-please.yml makes them (docs/RELEASING.md).
+name: VaultComponentsLib
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: vault-components-lib-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  changes:
+    name: Did VaultComponentsLib change?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      affected: ${{ steps.affected.outputs.affected }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      # Pull requests compare the base branch with the merge commit CI tests;
+      # pushes compare the commit before the push with the one after. A
+      # first push (all-zero "before") counts as affected.
+      - id: affected
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            affected=true
+          else
+            affected=$(bun scripts/affected.ts VaultComponentsLib "$BASE" "$HEAD_SHA")
+          fi
+          echo "VaultComponentsLib affected: $affected"
+          echo "affected=$affected" >> "$GITHUB_OUTPUT"
+
+  check:
+    name: Check
+    needs: changes
+    if: needs.changes.outputs.affected == 'true'
+    uses: ./.github/workflows/_check.yml
+    with:
+      addon: VaultComponentsLib
+
+  ci:
+    name: VaultComponentsLib CI
+    needs: [changes, check]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Pass when the checks passed or were not needed
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          CHECK: ${{ needs.check.result }}
+        run: |
+          echo "changes: $CHANGES, check: $CHECK"
+          [ "$CHANGES" = "success" ] && { [ "$CHECK" = "success" ] || [ "$CHECK" = "skipped" ]; }

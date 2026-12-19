@@ -1,0 +1,47 @@
+## Interface: 16001
+## Title: VaultUI
+## Notes: A complete UI suite: replaced unit frames, bars and nameplates, restyled windows, movable frames, plugins.
+## Author: DreamScape Visionery, LLC
+## Category: User Interface
+## IconTexture: Interface\AddOns\VaultUI\Media\icon.png
+# x-release-please-start-version
+## Version: 0.0.0
+# x-release-please-end
+## Dependencies: VaultComponentsLib
+## SavedVariables: VaultUIDB
+## X-License: MIT, except Libs\LibDataBroker-1.1 (no license stated upstream, see its NOTICE.md)
+## X-Website: https://github.com/V2-VanishsVault/VaultUI
+
+Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua
+
+Core\Version.lua
+Core\Locale.lua
+Core\Errors.lua
+Core\Events.lua
+Core\HookPoints.lua
+Core\Hooks.lua
+Core\DB.lua
+Core\Kernel.lua
+Core\Public.lua
+
+Modules\Style.lua
+Modules\Fonts.lua
+
+Core\WindowKit.lua
+Core\Window.lua
+Core\WindowKeys.lua
+
+Pages\Appearance.lua
+Pages\Fonts.lua
+Pages\Motion.lua
+Pages\About.lua
+Pages\Palette.lua
+Pages\Textures.lua
+Pages\Gradients.lua
+Pages\ClassColors.lua
+Pages\Media.lua
+Pages\Components.lua
+Pages\Testing.lua
+
+Core\Slash.lua
+Core\Launcher.lua

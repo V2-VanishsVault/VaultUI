@@ -1,0 +1,12 @@
+# <type>(<scope>): <short subject>
+# │         │       │
+# │         │       └─ lower-case first word, no period, ≤100 chars
+# │         └─ one of the scopes in scripts/commit-scopes.ts (vaultui, components, ...)
+# └─ feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert
+#
+# Breaking change: feat(components)!: subject   OR   a body line "BREAKING CHANGE: ..."
+#
+# Body (optional): why this change exists.
+#
+# Enable this template (once per clone):
+#   git config commit.template .gitmessage

@@ -1,0 +1,62 @@
+# ============================================================================
+# VaultUI rumdl configuration
+# ============================================================================
+# rumdl lints every Markdown file: docs, ADRs, READMEs, changelogs, skills and
+# store pages. The pre-commit hook fixes what it can on the files being
+# committed; CI checks them all.
+# ============================================================================
+
+[global]
+respect-gitignore = true
+
+exclude = [
+  "node_modules",
+  "dist",
+  ".cache",
+  "reference",
+  "addons/*/Libs",
+  # The V2 Color Palette's license, copied unchanged (ADR-0024).
+  "tools/v2-palette/LICENSE.md",
+  "addons/VaultComponentsLib/Palettes/V2/LICENSE.md",
+  # The V2 gradient packs' licenses, copied unchanged.
+  "tools/v2-gradients/LICENSE.*.md",
+  "addons/VaultComponentsLib/Palettes/V2/Gradients/LICENSE.*.md",
+  # Font licences and upstream notices, copied unchanged (ADR-0045).
+  "addons/*/Fonts/*/",
+  "addons/*/Media/Fonts/*/"
+]
+
+# MD013: prose is wrapped by the editor, not at a column.
+# MD041: skills and store pages open with front matter or an HTML comment.
+disable = [
+  "MD013",
+  "MD041"
+]
+
+# Changelogs repeat "### Features", "### Bug Fixes" under each version.
+[MD024]
+siblings-only = true
+
+[MD025]
+level = 1
+front-matter-title = ""
+
+[MD033]
+allowed-elements = [
+  "div",
+  "span",
+  "img",
+  "a",
+  "p",
+  "br",
+  "strong",
+  "em",
+  "kbd",
+  "details",
+  "summary"
+]
+
+# release-please writes two blank lines after each version heading, and its
+# changelogs are never edited by hand.
+[per-file-ignores]
+"addons/*/CHANGELOG.md" = ["MD012"]

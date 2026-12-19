@@ -1,0 +1,95 @@
+# Packages one released AddOn at its tag and attaches the zip to that tag's
+# GitHub release (docs/RELEASING.md).
+#
+#   - release-please.yml calls it for every AddOn it has just released.
+#   - Actions > Publish an AddOn > Run workflow publishes an existing tag again,
+#     for example after a failed upload. It never makes a new version.
+name: Publish an AddOn
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: The release tag, for example VaultUI/v0.1.0
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release tag to publish again, for example VaultUI/v0.1.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  publish:
+    name: Publish ${{ inputs.tag }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # gh release upload
+    # Never cancel a half-finished upload; a second run for the same tag waits.
+    concurrency:
+      group: publish-${{ inputs.tag }}
+      cancel-in-progress: false
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      - name: Read the tag
+        id: tag
+        run: |
+          if [[ ! "$TAG" =~ ^([A-Za-z0-9]+)/v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            echo "::error::\"$TAG\" is not a release tag like VaultUI/v0.1.0"
+            exit 1
+          fi
+          echo "component=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+          echo "version=${BASH_REMATCH[2]}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+
+      # Packaging uses only Bun's built-ins and zip, so no `bun install` here.
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - name: Check the tagged .toc says the tag's version
+        env:
+          COMPONENT: ${{ steps.tag.outputs.component }}
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: |
+          toc=$(bun scripts/build.ts version "$COMPONENT")
+          if [ "$toc" != "$VERSION" ]; then
+            echo "::error::$TAG is on a commit whose .toc says $toc, not $VERSION"
+            exit 1
+          fi
+
+      - name: Package
+        id: package
+        env:
+          COMPONENT: ${{ steps.tag.outputs.component }}
+        run: |
+          zip=$(bun scripts/build.ts package "$COMPONENT")
+          test -f "$zip"
+          echo "Packaged $zip"
+          echo "zip=$zip" >> "$GITHUB_OUTPUT"
+
+      - name: Attach the zip to the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ZIP: ${{ steps.package.outputs.zip }}
+        run: gh release upload "$TAG" "$ZIP" --clobber
+
+      # Store uploads (CurseForge, Wago, WoWInterface) are a later phase: the
+      # BigWigs packager run on a staged copy of the packaged AddOn, with the
+      # store tokens in a "stores" environment (docs/RELEASING.md, "Store
+      # uploads"). The step will go here.

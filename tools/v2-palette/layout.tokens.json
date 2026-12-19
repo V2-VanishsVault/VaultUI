@@ -1,0 +1,10 @@
+{
+  "$schema": "https://design-tokens.org/schemas/2025.10/format/format.json",
+  "layout": {
+    "$type": "dimension",
+    "radius": {
+      "$value": { "value": 0.625, "unit": "rem" },
+      "$description": "Default border radius for cards, inputs, and buttons"
+    }
+  }
+}

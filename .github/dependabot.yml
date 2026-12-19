@@ -1,0 +1,28 @@
+# Weekly updates for the pinned GitHub Actions (their commit SHAs and the
+# "# vX.Y.Z" comments) and for the Bun tooling in package.json and bun.lock.
+# One grouped pull request per ecosystem, titled as a Conventional Commit.
+# Neither kind of change touches an AddOn folder, so neither releases anything.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # The "bun" ecosystem reads package.json and updates bun.lock with it; the
+  # "npm" ecosystem would leave bun.lock behind and break
+  # `bun install --frozen-lockfile` in CI.
+  - package-ecosystem: bun
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: build(deps)
+    groups:
+      tooling:
+        patterns: ["*"]

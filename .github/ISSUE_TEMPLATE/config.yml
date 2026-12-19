@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Contributing code
+    url: https://github.com/V2-VanishsVault/VaultUI/blob/main/CONTRIBUTING.md
+    about: How to set up the repository, the checks a pull request must pass, and the commit format.

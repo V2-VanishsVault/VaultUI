@@ -1,0 +1,78 @@
+## Interface: 16001
+## Title: Vault Components Lib
+## Notes: Styled UI components (buttons, inputs, windows) for VaultUI and any AddOn that wants them.
+## Author: DreamScape Visionery, LLC
+## Category: Libraries
+## IconTexture: Interface\AddOns\VaultComponentsLib\Media\icon.png
+# x-release-please-start-version
+## Version: 0.0.0
+# x-release-please-end
+## X-License: MIT, except Palettes\V2 (V2 Color Palette license, see Palettes\V2\NOTICE.md; the gradient packs in Palettes\V2\Gradients keep their own licenses, see Palettes\V2\Gradients\NOTICE.md), Libs (each library's own license, see the files beside it) and Media\Fonts (each font's own licence, see the files beside it)
+## SavedVariables: VaultComponentsLibDB
+## LoadSavedVariablesFirst: 1
+## X-Website: https://github.com/V2-VanishsVault/VaultUI
+
+Libs\LibStub\LibStub.lua
+Libs\CallbackHandler-1.0\CallbackHandler-1.0.xml
+Libs\LibSharedMedia-3.0\lib.xml
+
+Core\Version.lua
+Core\Client.lua
+Core\Safe.lua
+Core\Secrets.lua
+Core\Combat.lua
+Core\Commands.lua
+Core\Color.lua
+Core\ClassColor.lua
+Palettes\V2\Palette.lua
+Palettes\V2\Primitives.lua
+Palettes\V2\Gradients\Color.lua
+Palettes\V2\Gradients\Synthwave.lua
+Palettes\V2\Gradients\Cyberpunk.lua
+Palettes\V2\Gradients\Pastel.lua
+Palettes\V2\Gradients\Pop.lua
+Palettes\V2\Gradients\RareEarth.lua
+Core\Palette.lua
+Core\Theme.lua
+Core\Tokens.lua
+Core\Style.lua
+Core\Media.lua
+Media\Fonts\Catalog.lua
+Core\Fonts.lua
+Media\Textures\Manifest.lua
+Core\Textures.lua
+Core\Gradient.lua
+Core\Widget.lua
+Core\Paint.lua
+Core\Region.lua
+Core\Animate.lua
+Core\BarEffects.lua
+Core\Glow.lua
+Core\Icons.lua
+Core\Popup.lua
+Core\ButtonFace.lua
+
+Styles\Base\Button.lua
+Styles\Base\Surface.lua
+Styles\Base\Text.lua
+Styles\Base\Separator.lua
+Styles\Base\IconButton.lua
+Styles\Base\Switch.lua
+Styles\Base\Slider.lua
+Styles\Base\Input.lua
+Styles\Base\Tabs.lua
+Styles\Base\ScrollArea.lua
+Styles\Base\Select.lua
+Styles\Base.lua
+
+Components\Button.lua
+Components\Surface.lua
+Components\Text.lua
+Components\Separator.lua
+Components\IconButton.lua
+Components\Switch.lua
+Components\Slider.lua
+Components\Input.lua
+Components\Tabs.lua
+Components\ScrollArea.lua
+Components\Select.lua

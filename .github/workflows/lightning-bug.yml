@@ -1,0 +1,85 @@
+# Lightning Bug: its checks, on its own Actions page.
+#
+#   - Pull requests and pushes to main run the checks when the change reaches
+#     Lightning Bug: addons/!LightningBug, tests/LightningBug, this file, or a shared path
+#     (SHARED_PATHS in scripts/addons.ts), or one of its extraPaths there (scripts/affected.ts decides).
+#   - Actions > Lightning Bug > Run workflow runs them whatever changed.
+#   - The "LightningBug CI" job always reports, so the branch rules can require it:
+#     it passes when the checks passed or were not needed.
+#
+# Releases are not made here: release-please.yml makes them (docs/RELEASING.md).
+name: Lightning Bug
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: lightning-bug-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  changes:
+    name: Did Lightning Bug change?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      affected: ${{ steps.affected.outputs.affected }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      # Pull requests compare the base branch with the merge commit CI tests;
+      # pushes compare the commit before the push with the one after. A
+      # first push (all-zero "before") counts as affected.
+      - id: affected
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            affected=true
+          else
+            affected=$(bun scripts/affected.ts LightningBug "$BASE" "$HEAD_SHA")
+          fi
+          echo "Lightning Bug affected: $affected"
+          echo "affected=$affected" >> "$GITHUB_OUTPUT"
+
+  check:
+    name: Check
+    needs: changes
+    if: needs.changes.outputs.affected == 'true'
+    uses: ./.github/workflows/_check.yml
+    with:
+      addon: LightningBug
+
+  ci:
+    name: LightningBug CI
+    needs: [changes, check]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Pass when the checks passed or were not needed
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          CHECK: ${{ needs.check.result }}
+        run: |
+          echo "changes: $CHANGES, check: $CHECK"
+          [ "$CHANGES" = "success" ] && { [ "$CHECK" = "success" ] || [ "$CHECK" = "skipped" ]; }

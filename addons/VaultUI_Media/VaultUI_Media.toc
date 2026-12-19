@@ -1,0 +1,18 @@
+## Interface: 16001
+## Title: VaultUI Media
+## Notes: Optional fonts, textures and bar strips for VaultUI and any AddOn that reads LibSharedMedia. Data only.
+## Author: DreamScape Visionery, LLC
+## Category: Libraries
+## IconTexture: Interface\AddOns\VaultUI_Media\Media\icon.png
+## Dependencies: VaultComponentsLib
+# x-release-please-start-version
+## Version: 0.0.0
+# x-release-please-end
+## X-License: MIT (code); Fonts keep their own licences (see Fonts\*\)
+## X-Website: https://github.com/V2-VanishsVault/VaultUI
+
+# Version first; the generated catalog and manifest before Media.lua, which hands them to VaultComponentsLib.
+Core\Version.lua
+Fonts\Catalog.lua
+Textures\Manifest.lua
+Media.lua
