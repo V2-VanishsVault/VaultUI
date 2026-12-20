@@ -247,6 +247,22 @@ for _, role in ipairs({
     "switch-thumb-dark",
     "switch-thumb",
     "switch-thumb-light",
+    "switch-thumb-sheen",
+    "switch-thumb-bevel-light",
+    "switch-thumb-bevel-shade",
+    -- The icon switch (since contract 0.8): the secondary tone's well, the icon in the well for
+    -- each tone, and the dome thumb with its icon.
+    "switch-well-secondary",
+    "switch-well-secondary-border",
+    "switch-well-secondary-on",
+    "switch-well-secondary-on-border",
+    "switch-well-icon",
+    "switch-well-icon-on",
+    "switch-well-icon-secondary",
+    "switch-well-icon-secondary-on",
+    "switch-icon-thumb",
+    "switch-icon-thumb-border",
+    "switch-thumb-icon",
 }) do
     DERIVED[#DERIVED + 1] = role
 end
@@ -820,10 +836,11 @@ local WEB_ROLES = {
         ["switch-well-border"] = "#063f97",
         ["switch-well-on"] = "#043c90",
         ["switch-well-on-border"] = "#084fc0",
-        ["switch-thumb-border"] = "#f1f1f2",
-        ["switch-thumb-dark"] = "#cfcfd1",
-        ["switch-thumb"] = "#eaeaeb",
-        ["switch-thumb-light"] = "#f8f8f8",
+        -- The aluminium thumb (neutral-55, -65, -80, -85): mid-light metal, not the web's white.
+        ["switch-thumb-border"] = "#8a8a90",
+        ["switch-thumb-dark"] = "#a5a5aa",
+        ["switch-thumb"] = "#cfcfd1",
+        ["switch-thumb-light"] = "#ddddde",
     },
     light = {
         ["primary-tint"] = "#e0e8f5",
@@ -858,10 +875,11 @@ local WEB_ROLES = {
         ["switch-well-border"] = "#0747ac",
         ["switch-well-on"] = "#0644a5",
         ["switch-well-on-border"] = "#0958d7",
-        ["switch-thumb-border"] = "#f1f1f2",
-        ["switch-thumb-dark"] = "#cfcfd1",
-        ["switch-thumb"] = "#eaeaeb",
-        ["switch-thumb-light"] = "#f8f8f8",
+        -- A step lighter on a light page (neutral-60, -70, -80, -90).
+        ["switch-thumb-border"] = "#98989d",
+        ["switch-thumb-dark"] = "#b3b3b7",
+        ["switch-thumb"] = "#cfcfd1",
+        ["switch-thumb-light"] = "#eaeaeb",
     },
 }
 
@@ -917,6 +935,157 @@ describe("the web look's derived roles (ADR-0057, since contract 0.8)", function
                 local lh = VCL.Color.Luminance(rgbOf(VCL, values["field-hover"]))
                 local lp = VCL.Color.Luminance(rgbOf(VCL, values["field-pressed"]))
                 assert.is_true(lp < lh, "light field-pressed must be darker than field-hover")
+            end
+        end
+    end)
+
+    it("builds the aluminium thumb from V2 neutral steps in both modes: a mid-light face, two rims", function()
+        local _, VCL = boot()
+        local C = VCL.Color
+        local function lum(value)
+            return C.Luminance(value[1], value[2], value[3])
+        end
+        local function step(n)
+            return { VCL.Palette.Get("neutral-" .. n) }
+        end
+        -- Every thumb role is a step of V2's neutral family: the lit rim a light tone of the metal
+        -- (neutral-90), never white; the shaded rim a darker tone (neutral-45, -50), never black.
+        local want = {
+            dark = {
+                ["switch-thumb-border"] = step(55),
+                ["switch-thumb-dark"] = step(65),
+                ["switch-thumb"] = step(80),
+                ["switch-thumb-light"] = step(85),
+                ["switch-thumb-sheen"] = step(85),
+                ["switch-thumb-bevel-light"] = step(90),
+                ["switch-thumb-bevel-shade"] = step(45),
+            },
+            light = {
+                ["switch-thumb-border"] = step(60),
+                ["switch-thumb-dark"] = step(70),
+                ["switch-thumb"] = step(80),
+                ["switch-thumb-light"] = step(90),
+                ["switch-thumb-sheen"] = step(85),
+                ["switch-thumb-bevel-light"] = step(90),
+                ["switch-thumb-bevel-shade"] = step(50),
+            },
+        }
+        local function L(value)
+            return (C.ToOKLCH(value[1], value[2], value[3]))
+        end
+        VCL.RegisterColorFamily("brand", "#ff0000")
+        for _, theme in ipairs({ VCL.Theme(), VCL.Theme({ primary = "brand", surface = "brand" }) }) do
+            for _, mode in ipairs({ "dark", "light" }) do
+                local values = theme[mode]
+                for role, rgb in pairs(want[mode]) do
+                    local got = values[role]
+                    assert.are.equal(1, got[4], mode .. " " .. role .. " is opaque")
+                    for i = 1, 3 do
+                        assert.near(rgb[i], got[i], 1e-9, mode .. " " .. role)
+                    end
+                end
+                -- Metal, lit from the top left: the shaded rim is darker than the base, the
+                -- brushed rings lighter, and the lit rim lighter still, but never pure white.
+                local shade, base = values["switch-thumb-bevel-shade"], values["switch-thumb-dark"]
+                local rings, rim = values["switch-thumb"], values["switch-thumb-bevel-light"]
+                assert.is_true(lum(shade) < lum(base), mode)
+                assert.is_true(lum(base) < lum(rings), mode)
+                assert.is_true(lum(rings) < lum(rim), mode)
+                assert.is_true(lum(rim) < 1, mode .. " lit rim is not white")
+                assert.is_true(lum(values["switch-thumb-sheen"]) < 1, mode .. " sheen is not white")
+                -- Brushed aluminium, a mid-light gray: the face (base and rings) between OKLCH
+                -- lightness 0.70 and 0.86, not the near-white of the web's thumb.
+                for _, role in ipairs({ "switch-thumb-dark", "switch-thumb" }) do
+                    local l = L(values[role])
+                    assert.is_true(l >= 0.70 and l <= 0.86, mode .. " " .. role .. " L " .. l)
+                end
+                -- The lit rim is clearly lighter than the rings and the sheen, but not near white.
+                assert.is_true(L(rim) - L(rings) >= 0.075, mode .. " lit rim reads against the rings")
+                assert.is_true(L(rim) > L(values["switch-thumb-sheen"]), mode .. " lit rim above the sheen")
+                assert.is_true(L(rim) <= 0.94, mode .. " lit rim is not near white")
+                -- The shaded rim is a darker tone of the metal, not black.
+                assert.is_true(L(shade) >= 0.5 and L(shade) <= 0.65, mode .. " shaded rim L " .. L(shade))
+                -- The frame is darker than the rings, so the lit rim inside it shows.
+                assert.is_true(L(values["switch-thumb-border"]) < L(rings), mode .. " frame below the rings")
+            end
+        end
+    end)
+
+    it("builds the icon switch's roles from the secondary and primary families, in both modes", function()
+        local _, VCL = boot()
+        local C = VCL.Color
+        local function rgbOfRef(ref)
+            if type(ref) == "table" then
+                return ref[1], ref[2], ref[3]
+            end
+            return VCL.Palette.Get(ref)
+        end
+        local function oklch(a, b, p)
+            local r1, g1, b1 = rgbOfRef(a)
+            local r2, g2, b2 = rgbOfRef(b)
+            return { C.MixOKLCH(r1, g1, b1, r2, g2, b2, p) }
+        end
+        local function srgb(a, b, p)
+            local r1, g1, b1 = rgbOfRef(a)
+            local r2, g2, b2 = rgbOfRef(b)
+            return { C.MixSRGB(r1, g1, b1, r2, g2, b2, p) }
+        end
+        local function same(want, got, label)
+            assert.are.equal(1, got[4], label .. " is opaque")
+            for i = 1, 3 do
+                assert.near(want[i], got[i], 1e-9, label .. " channel " .. i)
+            end
+        end
+        VCL.RegisterColorFamily("brand", "#ff0000")
+        local cases = {
+            { VCL.Theme(), "strawberry", "azure" },
+            { VCL.Theme({ secondary = "forest", primary = "brand" }), "forest", "brand" },
+        }
+        for _, case in ipairs(cases) do
+            local theme, S, P = case[1], case[2], case[3]
+            for _, mode in ipairs({ "dark", "light" }) do
+                local values = theme[mode]
+                local where = S .. " " .. mode
+                -- The vanishs-vault icon switch's well, the same in both modes.
+                local wells = {
+                    ["switch-well-secondary"] = oklch(S .. "-45", S .. "-25", 0.55),
+                    ["switch-well-secondary-on"] = oklch(S .. "-40", S .. "-20", 0.60),
+                    ["switch-well-secondary-border"] = oklch(S .. "-50", S .. "-40", 0.55),
+                    ["switch-well-secondary-on-border"] = oklch(S .. "-45", S .. "-35", 0.60),
+                }
+                for role, want in pairs(wells) do
+                    same(want, values[role], where .. " " .. role)
+                end
+                -- The well's icon: neutral-95 at 58% over the well it sits on.
+                same(
+                    srgb("neutral-95", values["switch-well-secondary"], 0.58),
+                    values["switch-well-icon-secondary"],
+                    where
+                )
+                same(
+                    srgb("neutral-95", values["switch-well-secondary-on"], 0.58),
+                    values["switch-well-icon-secondary-on"],
+                    where
+                )
+                same(srgb("neutral-95", values["switch-well"], 0.58), values["switch-well-icon"], P .. " " .. mode)
+                same(
+                    srgb("neutral-95", values["switch-well-on"], 0.58),
+                    values["switch-well-icon-on"],
+                    P .. " " .. mode
+                )
+                -- The dome: neutral-90, its border white 72% over the dome darkened 8%, its icon
+                -- neutral-35.
+                same({ VCL.Palette.Get("neutral-90") }, values["switch-icon-thumb"], where)
+                same(
+                    oklch("white", oklch("neutral-90", "black", 0.92), 0.72),
+                    values["switch-icon-thumb-border"],
+                    where
+                )
+                same({ VCL.Palette.Get("neutral-35") }, values["switch-thumb-icon"], where)
+                -- The thumb's icon reads on the dome (3:1, a non-text graphic).
+                local r1, g1, b1 = rgbOfRef(values["switch-thumb-icon"])
+                local r2, g2, b2 = rgbOfRef(values["switch-icon-thumb"])
+                assert.is_true(C.Contrast(r1, g1, b1, r2, g2, b2) >= 3, where .. " thumb icon")
             end
         end
     end)

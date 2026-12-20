@@ -1,6 +1,7 @@
 -- Icons drawn as line strokes (since contract 0.7). No texture files: each icon is a few line
 -- regions (Frame:CreateLine), so it costs nothing from the texture budget, shows after /reload, and
--- follows the theme like text.
+-- follows the theme like text. Since contract 0.8 there are twelve: `command` (the ⌘ key), and
+-- `sun` and `moon` for the light and dark mode switch.
 --
 --   ns.Icons.Create(parent)                             a holder frame, mouse off, no lines yet
 --   ns.Icons.Apply(holder, name, part, tokens, inherited) draws `name`; false for an unknown name
@@ -64,6 +65,63 @@ local function commandStroke()
 end
 
 Icons.STROKES["command"] = { commandStroke() }
+
+-- A point on a circle (centre cx, cy, radius r, angle in degrees, y down, 0 = +x) added to `points`.
+local function onCircle(points, cx, cy, r, degrees)
+    local rad = math.rad(degrees)
+    points[#points + 1] = cx + r * math.cos(rad)
+    points[#points + 1] = cy + r * math.sin(rad)
+end
+
+-- A closed ring of `sides` equal sides around (12, 12), starting at 0 degrees.
+local function ring(r, sides)
+    local points = {}
+    for i = 0, sides do
+        onCircle(points, 12, 12, r, 360 * i / sides)
+    end
+    return points
+end
+
+-- "sun" (since contract 0.8, for the light and dark mode switch): a disc that reads as filled at
+-- 12 to 14 units (a 12-sided ring of radius 4, an 8-sided ring of radius 2 inside it and a short
+-- centre line, which together cover the disc), then 8 rays from radius 7.5 to 10.5 at 0, 45, ...,
+-- 315 degrees.
+local function sunStrokes()
+    local strokes = { ring(4, 12), ring(2, 8), { 11, 12, 13, 12 } }
+    for i = 0, 7 do
+        local ray = {}
+        onCircle(ray, 12, 12, 7.5, 45 * i)
+        onCircle(ray, 12, 12, 10.5, 45 * i)
+        strokes[#strokes + 1] = ray
+    end
+    return strokes
+end
+
+-- "moon" (since contract 0.8): one closed crescent, a disc (centre (12, 12), radius 8) with a bite
+-- (centre (18, 6), radius 7) out of its top right. The circles cross at the disc's angles t - a and
+-- t + a (t the direction to the bite's centre); the outer arc runs from t + a the long way round
+-- to t - a in 13 steps, then the bite's arc runs back between the same points in 6 steps, curving
+-- into the disc.
+local function moonStroke()
+    local dx, dy = 6, -6
+    local d = sqrt(dx * dx + dy * dy)
+    local t = math.deg(math.atan2(dy, dx))
+    local a = math.deg(math.acos((d * d + 64 - 49) / (2 * d * 8)))
+    local b = math.deg(math.acos((d * d + 49 - 64) / (2 * d * 7)))
+    local points = {}
+    local from, to = t + a, t - a + 360
+    for i = 0, 13 do
+        onCircle(points, 12, 12, 8, from + (to - from) * i / 13)
+    end
+    local bFrom, bTo = t + 180 + b, t + 180 - b
+    for i = 1, 6 do
+        onCircle(points, 18, 6, 7, bFrom + (bTo - bFrom) * i / 6)
+    end
+    return points
+end
+
+Icons.STROKES["sun"] = sunStrokes()
+Icons.STROKES["moon"] = { moonStroke() }
 
 local names = {}
 for name in pairs(Icons.STROKES) do

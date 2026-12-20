@@ -3,7 +3,9 @@
 --   VCL.Switch(parent, {
 --       checked = false,                               -- the switch's current state (it owns it)
 --       label = "Show minimap",                        -- optional; to the right, clicking it toggles
---       size = "sm" | "md",                            -- track 28 x 16 or 36 x 20
+--       size = "sm" | "md" | "lg",                     -- track 28 x 16, 36 x 20 or 37 x 21
+--       tone = "primary" | "secondary",                -- the well's family (since contract 0.8)
+--       onIcon = "moon", offIcon = "sun",              -- icon names (since contract 0.8)
 --       disabled = false,
 --       onCheckedChange = function(switch, details) end, -- or { command = "owner.name", args = {...} }
 --   })
@@ -19,6 +21,16 @@
 -- Geometry (since contract 0.8, ADR-0057, docs/plan/web-look.md section 5.4): the track is
 -- floor(height * 1.8) wide; the thumb is a circle floor(height * 0.87 + 0.5) across (md 17, sm 14),
 -- centred vertically, as far from the track's left (off) or right (on) end as from its top.
+--
+-- The icon switch (since contract 0.8, the vanishs-vault icon switch): with onIcon or offIcon
+-- (VCL.IconNames), the well is twice as wide as it is high and the thumb is the `iconThumb` part,
+-- a dome 2 units taller than the well, flush with the well's left end (off) or right end (on). The
+-- thumb carries the current state's icon (onIcon while checked, else offIcon; the `thumbIcon`
+-- part), centred on it, so the icon slides with it; the well shows the other icon (the
+-- `wellIcon` part) at its empty end, height * 3 / 14 in from it (the web's 0.2143). The thumb
+-- draws above the well's icon. An unknown icon name is reported and that icon is not drawn;
+-- `false` or nil turns an icon off. `tone` picks the well's family: "primary" (the default) or
+-- "secondary" (Styles/Base/Switch.lua). Size "lg" is a 21-unit well (1.75 rem).
 --
 -- Motion (since contract 0.8): when the player toggles it, the thumb slides to its new point
 -- (VCL.Animate.Slide, `fast`, IN_OUT) and is anchored there when the slide ends. SetChecked,
@@ -38,6 +50,24 @@ local floor = math.floor
 local LABEL_GAP = 8
 -- The animation key of the thumb's slide.
 local SLIDE_KEY = "vclSwitchSlide"
+-- The icon switch: the dome is this much taller than the well, and the well's icon sits
+-- height * WELL_ICON_INSET in from the well's end.
+local DOME_EXTRA = 2
+local WELL_ICON_INSET = 3 / 14
+
+-- An icon prop's name, or nil when it is off (nil or false).
+local function iconName(value)
+    if value == nil or value == false then
+        return nil
+    end
+    return value
+end
+
+local function hasIcons(props)
+    return iconName(props.onIcon) ~= nil or iconName(props.offIcon) ~= nil
+end
+
+local applyIcons
 
 local function isDisabled(switch)
     local state = switch.vcl
@@ -154,6 +184,65 @@ local function moveThumb(switch, target)
     end
 end
 
+-- Reports an unknown icon name once per name and switch.
+local function reportIcon(state, name)
+    state.reportedIcons = state.reportedIcons or {}
+    if not state.reportedIcons[name] then
+        state.reportedIcons[name] = true
+        ns.Report('VCL.Switch: unknown icon "' .. tostring(name) .. '"')
+    end
+end
+
+-- Draws `name` on `holder` with `part`, or hides it (no name, or an unknown one).
+local function drawIcon(state, holder, name, part, tokens)
+    if name == nil then
+        holder:Hide()
+        return
+    end
+    if not ns.Icons.Apply(holder, name, part, tokens) then
+        reportIcon(state, name)
+    end
+end
+
+-- The icon switch's icons: the current state's on the thumb, the other at the well's empty end.
+-- The holders are made on first use, so a switch without icons has none.
+applyIcons = function(switch, icons, checked, height, parts, tokens)
+    local state = switch.vcl
+    if not icons then
+        if state.thumbIcon then
+            state.thumbIcon:Hide()
+            state.wellIcon:Hide()
+        end
+        return
+    end
+    if not state.thumbIcon then
+        state.wellIcon = ns.Icons.Create(state.track)
+        state.thumbIcon = ns.Icons.Create(state.thumb)
+        state.thumbIcon:SetPoint("CENTER", state.thumb, "CENTER", 0, 0)
+    end
+    -- The thumb above the well's icon, and its own icon above it.
+    local level = state.track:GetFrameLevel()
+    state.wellIcon:SetFrameLevel(level + 1)
+    state.thumb:SetFrameLevel(level + 2)
+    state.thumbIcon:SetFrameLevel(level + 3)
+
+    local onIcon, offIcon = iconName(state.props.onIcon), iconName(state.props.offIcon)
+    local onThumb, inWell = offIcon, onIcon
+    if checked then
+        onThumb, inWell = onIcon, offIcon
+    end
+    drawIcon(state, state.thumbIcon, onThumb, parts.thumbIcon or {}, tokens)
+    local well = state.wellIcon
+    well:ClearAllPoints()
+    local inset = height * WELL_ICON_INSET
+    if checked then
+        well:SetPoint("LEFT", state.track, "LEFT", inset, 0)
+    else
+        well:SetPoint("RIGHT", state.track, "RIGHT", -inset, 0)
+    end
+    drawIcon(state, well, inWell, parts.wellIcon or {}, tokens)
+end
+
 local function apply(switch, resolved)
     local state = switch.vcl
     local tokens, parts = resolved.tokens, resolved.parts
@@ -162,19 +251,27 @@ local function apply(switch, resolved)
 
     local trackPart = parts.track or {}
     local height = Style.Scale(tokens, "size", trackPart.height) or 20
-    local width = floor(height * 1.8)
+    local icons = hasIcons(state.props)
+    local width = icons and height * 2 or floor(height * 1.8)
     state.track:SetSize(width, height)
     Paint.ApplyBox(state.trackBox, trackPart, tokens)
 
-    local thumbSize = floor(height * 0.87 + 0.5)
-    local inset = (height - thumbSize) / 2
+    local checked = showsChecked(switch)
+    local thumbSize, inset
+    if icons then
+        thumbSize, inset = height + DOME_EXTRA, 0
+    else
+        thumbSize = floor(height * 0.87 + 0.5)
+        inset = (height - thumbSize) / 2
+    end
     state.thumb:SetSize(thumbSize, thumbSize)
     local target = inset
-    if showsChecked(switch) then
+    if checked then
         target = width - thumbSize - inset
     end
     moveThumb(switch, target)
-    Paint.ApplyBox(state.thumbBox, parts.thumb or {}, tokens)
+    Paint.ApplyBox(state.thumbBox, (icons and parts.iconThumb or parts.thumb) or {}, tokens)
+    applyIcons(switch, icons, checked, height, parts, tokens)
 
     local total = width
     local label = state.label

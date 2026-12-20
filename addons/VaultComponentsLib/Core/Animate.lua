@@ -30,6 +30,18 @@
 -- probe A1), Play and Group return nil without an error, and from then on every scroll returns nil
 -- at once so the caller uses its fallback.
 --
+-- The ticked scroll (internal, ns.Animate.PlayScroll; 2026-12-19): for a caller of ours that wants a
+-- scroll to move even where the client refuses one, PlayScroll tries Play first and, when the
+-- scroll is refused, moves the texture's coordinates from the library's one shared ticker (a
+-- single hidden frame whose OnUpdate is set only while a ticked scroll runs; never one per widget).
+-- It keeps Play's meaning: duration, delay, startDelay, speed, u, v, loop (NONE ends at the start
+-- coordinates and calls onFinished), ambient, Stop (puts the coordinates back), reduced motion (no
+-- movement), the forbidden and combat rules. It pauses while the region is not visible, adds to
+-- the coordinates the texture had when it started (eight values, so a transposed strip scrolls
+-- along its own u), allocates nothing per tick, and runs at most MAX_TICKED scrolls at once.
+-- VCL.Animate.Play itself still returns nil for a refused scroll, so callers with their own
+-- fallback (VCL.BarEffects) keep it.
+--
 -- Group plays several specs in one AnimationGroup (a flipbook at most once); the group-wide fields
 -- (key, default "group"; loop; ambient; rest; startDelay; speed; onFinished) come from its opts.
 --
@@ -115,11 +127,173 @@ local function setFromAlpha(region, entry)
     end
 end
 
+-- ---------------------------------------------------------------------------------------------
+-- The shared ticker: ticked scrolls (see the header)
+-- ---------------------------------------------------------------------------------------------
+
+Animate.MAX_TICKED = 256
+
+-- ticked[i] = entry; tickedBy[region][key] = entry. An entry: region, key, u, v, period, delay,
+-- wait (startDelay left), t (seconds into the cycle), cycles, loop, ambient, onFinished, paused,
+-- base (the eight coordinates it started from).
+local ticked = {}
+local tickedBy = setmetatable({}, { __mode = "k" })
+-- Entries that ended during a tick, kept here (reused) so their onFinished runs after the loop.
+local ended, endedCount = {}, 0
+
+local function setCoords(region, base, du, dv)
+    region:SetTexCoord(
+        base[1] + du,
+        base[2] + dv,
+        base[3] + du,
+        base[4] + dv,
+        base[5] + du,
+        base[6] + dv,
+        base[7] + du,
+        base[8] + dv
+    )
+end
+
+-- The coordinates the region shows now (UL, LL, UR, LR), or the whole texture when it cannot say.
+local function readCoords(region, base)
+    local ok, a, b, c, d, e, f, g, h = false, nil, nil, nil, nil, nil, nil, nil, nil
+    if type(region.GetTexCoord) == "function" then
+        ok, a, b, c, d, e, f, g, h = pcall(region.GetTexCoord, region)
+    end
+    if ok and plainNumber(a) and plainNumber(b) and plainNumber(c) and plainNumber(d) then
+        if plainNumber(h) then
+            base[1], base[2], base[3], base[4], base[5], base[6], base[7], base[8] = a, b, c, d, e, f, g, h
+        else
+            -- A four-value answer: left, right, top, bottom.
+            base[1], base[2], base[3], base[4], base[5], base[6], base[7], base[8] = a, c, a, d, b, c, b, d
+        end
+    else
+        base[1], base[2], base[3], base[4], base[5], base[6], base[7], base[8] = 0, 0, 0, 1, 1, 0, 1, 1
+    end
+end
+
+local onTick
+
+local function syncTicker()
+    if #ticked > 0 then
+        if not Animate.ticker then
+            Animate.ticker = CreateFrame("Frame")
+        end
+        if not Animate.ticker:GetScript("OnUpdate") then
+            Animate.ticker:SetScript("OnUpdate", onTick)
+        end
+    elseif Animate.ticker and Animate.ticker:GetScript("OnUpdate") then
+        Animate.ticker:SetScript("OnUpdate", nil)
+    end
+end
+
+-- Removes an entry from both lists and puts the region's coordinates back.
+local function untick(entry)
+    for i = #ticked, 1, -1 do
+        if ticked[i] == entry then
+            ticked[i] = ticked[#ticked]
+            ticked[#ticked] = nil
+            break
+        end
+    end
+    local byKey = tickedBy[entry.region]
+    if byKey and byKey[entry.key] == entry then
+        byKey[entry.key] = nil
+    end
+    setCoords(entry.region, entry.base, 0, 0)
+    syncTicker()
+end
+
+local function stopTicked(region, key)
+    local byKey = tickedBy[region]
+    if not byKey then
+        return
+    end
+    for k, entry in pairs(byKey) do
+        if key == nil or k == key then
+            untick(entry)
+        end
+    end
+end
+
+-- Moves one entry on by `elapsed` seconds. True when a one-shot reached its end.
+local function advance(entry, elapsed)
+    if entry.paused or not entry.region:IsVisible() then
+        return false
+    end
+    if entry.wait > 0 then
+        entry.wait = entry.wait - elapsed
+        if entry.wait > 0 then
+            return false
+        end
+        elapsed = -entry.wait
+        entry.wait = 0
+    end
+    local cycle = entry.delay + entry.period
+    local t = entry.t + elapsed
+    if t >= cycle then
+        if entry.loop == "NONE" then
+            return true
+        end
+        local passed = math.floor(t / cycle)
+        entry.cycles = (entry.cycles + passed) % 2
+        t = t - passed * cycle
+    end
+    entry.t = t
+    local phase = t - entry.delay
+    phase = phase > 0 and phase / entry.period or 0
+    if entry.loop == "BOUNCE" and entry.cycles == 1 then
+        phase = 1 - phase
+    end
+    setCoords(entry.region, entry.base, entry.u * phase, entry.v * phase)
+    return false
+end
+
+function onTick(_, elapsed)
+    if not plainNumber(elapsed) or elapsed <= 0 then
+        return
+    end
+    for i = #ticked, 1, -1 do
+        local entry = ticked[i]
+        if entry and advance(entry, elapsed) then
+            endedCount = endedCount + 1
+            ended[endedCount] = entry
+        end
+    end
+    while endedCount > 0 do
+        local entry = ended[endedCount]
+        ended[endedCount] = nil
+        endedCount = endedCount - 1
+        untick(entry)
+        if entry.onFinished then
+            ns.Safe.Call(entry.onFinished, entry.region)
+        end
+    end
+end
+
 --- Turns reduced motion on or off for every animation the library plays. Turning it on stops
 --- every running ambient group and leaves its region at its rest alpha; turning it off plays
 --- those groups again.
 function Animate.SetReducedMotion(on)
     reducedMotion = on and true or false
+    -- Ticked scrolls: still under reduced motion (a one-shot ends at once), moving again after.
+    for i = #ticked, 1, -1 do
+        local entry = ticked[i]
+        if reducedMotion then
+            if entry.ambient or entry.loop ~= "NONE" then
+                entry.paused = true
+                entry.t, entry.cycles = 0, 0
+                setCoords(entry.region, entry.base, 0, 0)
+            else
+                untick(entry)
+                if entry.onFinished then
+                    ns.Safe.Call(entry.onFinished, entry.region)
+                end
+            end
+        else
+            entry.paused = nil
+        end
+    end
     for region, byKey in pairs(groups) do
         for _, entry in pairs(byKey) do
             if reducedMotion then
@@ -502,6 +676,7 @@ end
 --- Stops a region's animation for `key` (or every one when key is nil), and cancels a pending
 --- startDelay.
 function Animate.Stop(region, key)
+    stopTicked(region, key)
     local byKey = groups[region]
     if not byKey then
         return
@@ -511,6 +686,62 @@ function Animate.Stop(region, key)
             stopEntry(entry)
         end
     end
+end
+
+-- A positive plain number of seconds, else 0.
+local function seconds(value)
+    return plainNumber(value) and value > 0 and value or 0
+end
+
+--- Internal (ns only): plays a scroll spec with the engine, or, when the client refuses a scroll,
+--- on the shared ticker. Returns the AnimationGroup, true for a ticked scroll, or nil (reduced
+--- motion, forbidden, protected in combat, a bad spec, or MAX_TICKED reached).
+function Animate.PlayScroll(region, spec)
+    local group = Animate.Play(region, spec)
+    if group or not scrollRefused or type(spec) ~= "table" or spec.kind ~= "scroll" then
+        return group
+    end
+    -- Play returned nil for the refusal, or for a rule it already handled (and reported).
+    if reducedMotion or isForbidden(region) or (InCombatLockdown() and isProtected(region)) then
+        return nil
+    end
+    if type(region.SetTexCoord) ~= "function" or type(region.IsVisible) ~= "function" then
+        return nil
+    end
+    local key = spec.key or spec.kind
+    stopTicked(region, key)
+    if #ticked >= Animate.MAX_TICKED then
+        return nil
+    end
+    local speed = speedOf(spec.speed)
+    local period = Animate.Duration(spec.duration, spec.host)
+    period = (plainNumber(period) and period > 0 and period or 1) / speed
+    local loop = LOOPS[spec.loop] and spec.loop or "REPEAT"
+    local entry = {
+        region = region,
+        key = key,
+        u = plainNumber(spec.u) and spec.u or 1,
+        v = plainNumber(spec.v) and spec.v or 0,
+        period = period,
+        delay = seconds(spec.delay) / speed,
+        wait = seconds(spec.startDelay) / speed,
+        t = 0,
+        cycles = 0,
+        loop = loop,
+        ambient = spec.ambient and true or false,
+        onFinished = spec.onFinished,
+        base = {},
+    }
+    readCoords(region, entry.base)
+    local byKey = tickedBy[region]
+    if not byKey then
+        byKey = {}
+        tickedBy[region] = byKey
+    end
+    byKey[key] = entry
+    ticked[#ticked + 1] = entry
+    syncTicker()
+    return true
 end
 
 -- Copies opts into a new spec with the kind's own fields set.

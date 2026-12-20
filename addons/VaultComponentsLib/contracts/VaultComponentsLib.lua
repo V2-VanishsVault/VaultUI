@@ -426,7 +426,18 @@ function VCL.RegisterColorFamily(name, color) end
 ---                                       # hover-wash, press-wash, ripple; switch-well,
 ---                                       # switch-well-border, switch-well-on,
 ---                                       # switch-well-on-border, switch-thumb-border,
----                                       # switch-thumb-dark, switch-thumb, switch-thumb-light.
+---                                       # switch-thumb-dark, switch-thumb, switch-thumb-light,
+---                                       # switch-thumb-sheen, switch-thumb-bevel-light,
+---                                       # switch-thumb-bevel-shade (the aluminium thumb: steps
+---                                       # of V2's neutral family, a mid-light face, a lit rim
+---                                       # lighter than the face but not white, a darker rim);
+---                                       # the icon switch (since contract 0.8):
+---                                       # switch-well-secondary, -border, -on, -on-border (the
+---                                       # secondary slot's family, the same in both modes),
+---                                       # switch-well-icon, -on, switch-well-icon-secondary, -on
+---                                       # (neutral-95 at 58% over that well), switch-icon-thumb
+---                                       # (neutral-90), switch-icon-thumb-border,
+---                                       # switch-thumb-icon (neutral-35).
 ---                                       # Do not assume every value is a string
 ---@field light table<string, string|number[]>
 ---@field slots table<VCL.ThemeSlot, string>
@@ -575,7 +586,9 @@ VCL.Textures = TexturesApi
 -- ===========================================================================================
 
 ---"command" (the macOS ⌘ key) since contract 0.8, so text can show "⌘ + C" whatever the font.
----@alias VCL.IconName "x"|"check"|"minus"|"plus"|"chevron-up"|"chevron-down"|"chevron-left"|"chevron-right"|"command"
+---"sun" (a disc that reads as filled, and 8 rays) and "moon" (a crescent) since contract 0.8, for
+---the light and dark mode switch; drawn to read at 12 to 14 units.
+---@alias VCL.IconName "x"|"check"|"minus"|"plus"|"chevron-up"|"chevron-down"|"chevron-left"|"chevron-right"|"command"|"sun"|"moon"
 
 ---The icon names, sorted, in a new table each call. Since contract 0.7.
 ---@return VCL.IconName[]
@@ -790,6 +803,14 @@ function AnimateApi.IsReducedMotion() end
 ---@field justifyH? "LEFT"|"CENTER"|"RIGHT"
 ---@field size? number|string            # icon parts: an iconSize token or UI units (since contract 0.7)
 ---@field thickness? number|string       # Separator: a borderWidth token or physical pixels (since 0.7)
+---@field texture? string|false          # Separator's halo: the glow texture, "edge-glow" in Base;
+---                                       # false or nil draws no halo (since contract 0.8)
+---@field spread? number|string           # Separator's halo: how far it reaches past each side of
+---                                       # the line, a space token or UI units (since contract 0.8)
+---@field alpha? number|string            # Separator's halo: its strength, a number or an opacity
+---                                       # token, times the root's opacity (since contract 0.8)
+---@field blend? "BLEND"|"ADD"|"MOD"|"ALPHAKEY"|"DISABLE" # Separator's halo: a blend mode; nil
+---                                       # is ADD in dark mode, BLEND in light (since contract 0.8)
 ---@field inset? number|string           # container parts: a space token or UI units (since 0.7)
 ---@field gap? number|string             # container parts: a space token or UI units (since 0.7)
 
@@ -980,7 +1001,8 @@ function VCL.ClassFiles() end
 ---inner-shadow, soft-radial, radial-cone, soft-shadow, noise, stripes, round-2/4/6/8/10/12/16,
 ---round-full (a disc), pill-left/right/top/bottom (the pill caps a "full" mask uses). Since
 ---contract 0.8 (ADR-0057): face-a/b/c and face-hover-a/b/c (a gradient button's radial face
----ramps), thumb-body-inner, thumb-body-outer and thumb-dome (the switch thumb), well-shade (the
+---ramps), thumb-brushed, thumb-sheen, thumb-bevel-light and thumb-bevel-shade (the switch's
+---spun-aluminium thumb: its rings, sheen, lit rim and shaded rim), well-shade (the
 ---switch well's inset shade), focus-ring and field-ring (ring outlines), round-10. VCL.TextureList
 ---lists them all.
 ---@class VCL.Layer

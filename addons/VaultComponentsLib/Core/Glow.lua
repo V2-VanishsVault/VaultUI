@@ -19,6 +19,10 @@
 -- sit inside the gate container. A plain false gate also stops the animations; a secret gate keeps
 -- them running behind alpha 0, because AnimationGroup:Play refuses secrets from AddOn code.
 --
+-- A scroll (marching-ants, light-pillar's noise) goes through ns.Animate.PlayScroll: the engine's
+-- TextureCoordTranslation, or, where the client refuses it (Forever 1.60.1), the library's one
+-- shared ticker, which pauses while the texture is hidden.
+--
 -- Released roots go back to a pool per built effect and are reused; their animations are stopped
 -- with VCL.Animate.Stop, which also cancels pending startDelay timers, and a one-shot's onFinished
 -- checks that its glow is still the one using the root, so a released glow never plays later.
@@ -495,20 +499,44 @@ Build["double-thump"] = function(h)
     end
 end
 
--- One additive flash over the host, once.
+-- One additive flash over the host: 0.1 s in, 0.15 s out. Once by default; with opts.replay (a
+-- plain number of seconds above the flash's 0.25) it repeats every `replay` seconds while shown,
+-- as an ambient loop, so a gallery or preview shows it more than once.
+local FLASH_IN, FLASH_OUT = 0.1, 0.15
 Build.flash = function(h)
     local tex = h.kit:Texture("flash", "OVERLAY")
     tex:SetTexture(texturePath("white"))
     tex:SetAllPoints(h.host)
     tint(h, tex)
     tex:SetAlpha(0)
+    local specs = {
+        { kind = "fade", from = 0, to = 0.8, duration = FLASH_IN, smoothing = "OUT" },
+        { kind = "fade", from = 0.8, to = 0, duration = FLASH_OUT, delay = FLASH_IN, smoothing = "IN" },
+    }
+    local flash = FLASH_IN + FLASH_OUT
+    if h.replay and h.replay > flash then
+        -- The last fade's end delay (Animate's hold, not divided by speed) fills the rest of the
+        -- cycle, so the next flash comes `replay` seconds on.
+        play(h, {
+            region = tex,
+            key = "vcl-glow-flash",
+            base = 0,
+            specs = specs,
+            opts = {
+                key = "vcl-glow-flash",
+                loop = "REPEAT",
+                ambient = true,
+                rest = 0,
+                speed = h.speed,
+                hold = (h.replay - flash) / h.speed,
+            },
+        })
+        return
+    end
     play(h, {
         region = tex,
         key = "vcl-glow-flash",
-        specs = {
-            { kind = "fade", from = 0, to = 0.8, duration = 0.1, smoothing = "OUT" },
-            { kind = "fade", from = 0.8, to = 0, duration = 0.15, delay = 0.1, smoothing = "IN" },
-        },
+        specs = specs,
         opts = { key = "vcl-glow-flash", speed = h.speed },
         once = true,
     })
@@ -625,26 +653,37 @@ Build.cinders = function(h)
     end
 end
 
--- A beam rising from the host: a white quad fading upwards, with noise scrolled up through it.
+-- A beam rising from the host: an accent quad fading upwards, with noise drifting up through it.
+-- Both layers ADD in dark mode and BLEND in light mode (added light on a light ground turns white;
+-- the glow Separator's rule, ADR-0063), and their alphas stay low enough that added together they
+-- never pass 0.85, so the beam keeps its color instead of clipping to white (the owner's report of
+-- 2026-12-19). VERTICAL's minColor is the bottom.
+local PILLAR_BEAM, PILLAR_NOISE = 0.5, 0.3
 Build["light-pillar"] = function(h)
     local width = h.w * 0.5 * h.size
     local height = h.w * 2.5 * h.size
+    local blend = ns.Style.GetMode() == "light" and "BLEND" or "ADD"
     local beam = h.kit:Texture("pillar", "ARTWORK")
     beam:SetTexture(texturePath("white"))
+    beam:SetBlendMode(blend)
     beam:SetSize(width, height)
     beam:SetPoint("BOTTOM", h.host, "CENTER", 0, 0)
-    beam:SetGradient("VERTICAL", CreateColor(h.r, h.g, h.b, 0.7), CreateColor(h.r, h.g, h.b, 0))
+    beam:SetGradient("VERTICAL", CreateColor(h.r, h.g, h.b, PILLAR_BEAM), CreateColor(h.r, h.g, h.b, 0))
     local noise = h.kit:Texture("pillar-noise", "OVERLAY")
     noise:SetTexture(texturePath("noise"), "REPEAT", "REPEAT")
+    noise:SetBlendMode(blend)
     noise:SetAllPoints(beam)
-    noise:SetGradient("VERTICAL", CreateColor(h.r, h.g, h.b, 0.5), CreateColor(h.r, h.g, h.b, 0))
+    -- One noise tile across the beam's width, repeated up its height.
+    noise:SetTexCoord(0, 1, 0, height / math.max(width, 1))
+    noise:SetGradient("VERTICAL", CreateColor(h.r, h.g, h.b, PILLAR_NOISE), CreateColor(h.r, h.g, h.b, 0))
     play(h, {
         region = noise,
         key = "vcl-glow-pillar-noise",
         spec = {
             kind = "scroll",
             u = 0,
-            v = -1,
+            -- Coordinates growing on v carry the texture's content up the beam.
+            v = 1,
             duration = 4,
             loop = "REPEAT",
             ambient = true,
@@ -853,6 +892,9 @@ end
 local function playOne(p)
     if p.specs then
         ns.Animate.Group(p.region, p.specs, p.opts)
+    elseif p.spec.kind == "scroll" then
+        -- The engine's scroll, or the shared ticker where the client refuses it (Forever 1.60.1).
+        ns.Animate.PlayScroll(p.region, p.spec)
     else
         ns.Animate.Play(p.region, p.spec)
     end
@@ -1003,7 +1045,7 @@ function Glow.Start(host, id, opts)
     root:SetAlpha(intensity)
 
     local w, hh = extentOf(host)
-    local r, g, b = rgba(opts.color or entry.color, "$highlight")
+    local r, g, b = rgba(opts.color or entry.color, "$primary")
     local h = setmetatable({
         id = id,
         built = built,
@@ -1017,6 +1059,7 @@ function Glow.Start(host, id, opts)
         w = w,
         hh = hh,
         speed = plainNumber(opts.speed) and opts.speed > 0 and opts.speed or 1,
+        replay = plainNumber(opts.replay) and opts.replay > 0 and opts.replay or nil,
         r = r,
         g = g,
         b = b,

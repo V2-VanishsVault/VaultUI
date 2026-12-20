@@ -515,4 +515,450 @@ describe("Tabs", function()
         assert.are.equal("ok", tabs:GetValue())
         assert.are.equal(2, #session:errors())
     end)
+
+    -- Sub-items and the mark (since contract 0.8): the sidebar's section links.
+    local function sections()
+        return {
+            { heading = "Settings" },
+            { value = "a", label = "Appearance" },
+            { value = "a.colors", label = "Colors", indent = 1 },
+            { value = "a.fonts", label = "Fonts", indent = 1 },
+            { value = "b", label = "Motion" },
+        }
+    end
+
+    it("indents a sub-item in a vertical list, with a smaller muted label and no indicator of its own", function()
+        local session, VCL, env = boot()
+        local ns = session.ns.VaultComponentsLib
+        local tokens = ns.Style.Tokens("Base")
+        local got = {}
+        local tabs = VCL.Tabs(env.UIParent, {
+            orientation = "vertical",
+            variant = "nav",
+            items = sections(),
+            onValueChange = function(_, details)
+                got[#got + 1] = { details.value, details.previous }
+            end,
+        })
+        local gap, h, sub = tokens.space["1"], tokens.size.md, tokens.size.sm
+        local step = tokens.space["4"]
+        assert.are.equal(12, step)
+        local a, colors, fonts = trigger(tabs, "a"), trigger(tabs, "a.colors"), trigger(tabs, "a.fonts")
+        assert.are.equal(1, colors.vcl.props.indent)
+        assert.are.equal(0, a.vcl.props.indent)
+        -- In by one step, narrower by the same, and a sm-tall row.
+        local _, _, _, ax = a:GetPoint(1)
+        local _, _, _, cx, cy = colors:GetPoint(1)
+        assert.are.equal(0, ax)
+        assert.are.equal(step, cx)
+        assert.are.equal(-(24 + gap + h + gap), cy)
+        assert.are.equal(160 - step, colors:GetWidth())
+        assert.are.equal(160, a:GetWidth())
+        assert.are.equal(sub, colors:GetHeight())
+        assert.are.equal(h, a:GetHeight())
+        assert.are.equal(24 + 2 * h + 2 * sub + 4 * gap, tabs:GetHeight())
+        -- A smaller, muted label; the top-level item keeps its own look.
+        assert.are.equal(tokens.fontSize.sm, select(2, colors.vcl.label:GetFont()))
+        assert.are.equal(tokens.fontSize.base, select(2, a.vcl.label:GetFont()))
+        assert.are.same(fillOf("$muted-foreground", ns), { fonts.vcl.label:GetTextColor() })
+        -- Washes on hover and press, as other items.
+        session:script(fonts, "OnEnter")
+        assert.are.same(fillOf("$hover-wash", ns), fonts.vcl.box.fill._color)
+        session:script(fonts, "OnMouseDown")
+        assert.are.same(fillOf("$press-wash", ns), fonts.vcl.box.fill._color)
+        session:script(fonts, "OnMouseUp")
+        session:script(fonts, "OnLeave")
+        -- A click is a choice like any other, and the selected sub-item draws no indicator.
+        fonts:Click()
+        assert.are.same({ { "a.fonts", "a" } }, got)
+        assert.are.equal("a.fonts", tabs:GetValue())
+        assert.is_true(fonts:HasState("selected"))
+        assert.is_true(fonts.vcl.indicator == nil or not fonts.vcl.indicator:IsShown())
+        local function parts(props, states)
+            props.variant = "nav"
+            return VCL.ResolveStyle("Base", "TabsTrigger", props, states).parts
+        end
+        assert.falsy(parts({ indent = 1 }, { selected = true }).indicator)
+        assert.are.same({ "sm", "$muted-foreground", "4" }, {
+            parts({ indent = 1 }).label.fontSize,
+            parts({ indent = 1 }).root.fg,
+            parts({ indent = 1 }).root.indent,
+        })
+        -- Indent 0 is the unchanged item.
+        assert.are.same(parts({}, { selected = true }), parts({ indent = 0 }, { selected = true }))
+        assert.are.same(parts({}), parts({ indent = 0 }))
+        assert.are.same({}, session:errors())
+    end)
+
+    it("leaves a horizontal list's items unindented and reports a bad indent", function()
+        local session, VCL, env = boot()
+        local row = VCL.Tabs(env.UIParent, {
+            variant = "nav",
+            items = { { value = "a" }, { value = "b", indent = 1 } },
+        })
+        assert.are.equal(0, trigger(row, "b").vcl.props.indent)
+        assert.are.same({}, session:errors())
+        local list = VCL.Tabs(env.UIParent, {
+            orientation = "vertical",
+            variant = "nav",
+            items = { { value = "a", indent = "deep" }, { value = "b", indent = 3 } },
+        })
+        assert.are.equal(0, trigger(list, "a").vcl.props.indent)
+        -- Deeper levels are one level in this version.
+        assert.are.equal(1, trigger(list, "b").vcl.props.indent)
+        assert.are.equal(1, #session:errors())
+        assert.matches("item 1 indent must be a number", session:errors()[1])
+    end)
+
+    it("marks one item, apart from the selection, with a quieter look", function()
+        local session, VCL, env = boot()
+        local ns = session.ns.VaultComponentsLib
+        local calls = 0
+        local tabs = VCL.Tabs(env.UIParent, {
+            orientation = "vertical",
+            variant = "nav",
+            items = sections(),
+            onValueChange = function()
+                calls = calls + 1
+            end,
+        })
+        assert.is_nil(tabs:GetMarked())
+        local a, colors, fonts = trigger(tabs, "a"), trigger(tabs, "a.colors"), trigger(tabs, "a.fonts")
+        tabs:SetMarked("a.colors")
+        assert.are.equal("a.colors", tabs:GetMarked())
+        assert.are.equal("a", tabs:GetValue())
+        assert.are.equal(0, calls)
+        -- Foreground text and a thin indicator in $primary at half alpha; the selection is unchanged.
+        assert.is_true(colors.vcl.props.marked)
+        assert.are.same(fillOf("$foreground", ns), { colors.vcl.label:GetTextColor() })
+        assert.are.same(fillOf("$primary/50", ns), colors.vcl.indicator._color)
+        assert.is_true(colors.vcl.indicator:IsShown())
+        assert.are.equal(1, colors.vcl.indicator:GetWidth())
+        assert.are.same(fillOf("$primary", ns), a.vcl.indicator._color)
+        assert.are.equal(FRAME, a.vcl.indicator:GetWidth())
+        assert.is_false(colors:HasState("selected"))
+        -- Moving the mark clears the old one; an unknown value is ignored; nil clears.
+        tabs:SetMarked("a.fonts")
+        assert.is_false(colors.vcl.props.marked)
+        assert.is_false(colors.vcl.indicator:IsShown())
+        assert.are.same(fillOf("$muted-foreground", ns), { colors.vcl.label:GetTextColor() })
+        assert.is_true(fonts.vcl.indicator:IsShown())
+        tabs:SetMarked("nope")
+        assert.are.equal("a.fonts", tabs:GetMarked())
+        -- A secret value cannot be compared, so it is ignored too (ADR-0016).
+        tabs:SetMarked(Harness.secret("a"))
+        assert.are.equal("a.fonts", tabs:GetMarked())
+        tabs:SetMarked(nil)
+        assert.is_nil(tabs:GetMarked())
+        assert.is_false(fonts.vcl.indicator:IsShown())
+        -- The selected item marked keeps its full indicator; a selected sub-item marked shows the mark.
+        tabs:SetMarked("a")
+        assert.are.same(fillOf("$primary", ns), a.vcl.indicator._color)
+        tabs:SetValue("a.fonts")
+        tabs:SetMarked("a.fonts")
+        assert.is_true(fonts.vcl.indicator:IsShown())
+        assert.are.same(fillOf("$primary/50", ns), fonts.vcl.indicator._color)
+        -- The mark is a prop too, and SetItems drops a mark whose item is gone.
+        local marked =
+            VCL.Tabs(env.UIParent, { orientation = "vertical", variant = "nav", items = sections(), marked = "b" })
+        assert.are.equal("b", marked:GetMarked())
+        assert.is_true(trigger(marked, "b").vcl.props.marked)
+        marked:SetItems({ { value = "a" }, { value = "c" } })
+        assert.is_nil(marked:GetMarked())
+        assert.are.equal(0, calls)
+        -- Without a mark, every item resolves as before.
+        local function parts(props, states)
+            return VCL.ResolveStyle("Base", "TabsTrigger", props, states).parts
+        end
+        assert.are.same(parts({ variant = "nav" }), parts({ variant = "nav", marked = false }))
+        assert.are.same(
+            { color = "$primary/50", thickness = "thin" },
+            parts({ variant = "nav", marked = true }).indicator
+        )
+        assert.are.same({}, session:errors())
+    end)
+
+    it("keeps a sm list's sub-items no taller than its items", function()
+        local session, VCL, env = boot()
+        local tokens = session.ns.VaultComponentsLib.Style.Tokens("Base")
+        local function root(props)
+            props.variant = "nav"
+            return VCL.ResolveStyle("Base", "TabsTrigger", props).parts.root
+        end
+        -- md: a sm-tall sub-item under a md item; sm: the sub-item keeps the sm item's height and padding.
+        assert.are.same({ "sm", "3" }, { root({ indent = 1 }).height, root({ indent = 1 }).paddingX })
+        assert.are.same(
+            { "xs", "2" },
+            { root({ size = "sm", indent = 1 }).height, root({ size = "sm", indent = 1 }).paddingX }
+        )
+        local tabs =
+            VCL.Tabs(env.UIParent, { orientation = "vertical", variant = "nav", size = "sm", items = sections() })
+        assert.are.equal(tokens.size.xs, trigger(tabs, "a"):GetHeight())
+        assert.are.equal(tokens.size.xs, trigger(tabs, "a.colors"):GetHeight())
+        assert.are.same({}, session:errors())
+    end)
+
+    it("lines headings up with the top-level items when a sub-item comes first", function()
+        local session, VCL, env = boot()
+        local tokens = session.ns.VaultComponentsLib.Style.Tokens("Base")
+        local tabs = VCL.Tabs(env.UIParent, {
+            orientation = "vertical",
+            variant = "nav",
+            items = { { heading = "Settings" }, { value = "s", indent = 1 }, { value = "a" } },
+        })
+        local _, _, _, hx = tabs.vcl.headings[1]:GetPoint(1)
+        assert.are.equal(tokens.space["4"], hx)
+        assert.are.same({}, session:errors())
+    end)
+end)
+
+-- A gradient behind the selected item (since contract 0.8, the window's sidebar of 2026-12-19):
+-- `selectedGradient` replaces the selected wash and indicator with a left-to-right gradient that
+-- fills the trigger, and the label takes a color that reads 4.5:1 on every point of it
+-- (VCL.ReadableGradient), unless `selectedForeground` names one.
+describe("Tabs selectedGradient", function()
+    local SIDEBAR = { { "$primary", 0 }, { "$secondary", 0.5 }, { "$tertiary", 0.85 }, { "#000000", 1 } }
+
+    local function nav(VCL, env, extra)
+        local props = {
+            orientation = "vertical",
+            variant = "nav",
+            width = 168,
+            items = { { value = "one", label = "One" }, { value = "two", label = "Two" } },
+            value = "one",
+        }
+        for k, v in pairs(extra or {}) do
+            props[k] = v
+        end
+        return VCL.Tabs(env.UIParent, props)
+    end
+
+    -- The pieces' colors along the gradient, left to right: { { r, g, b }, ... } per piece end.
+    local function pieceColors(t)
+        local canvas = t.vcl.box.gradientCanvas
+        local out = {}
+        for i = 1, canvas.used do
+            local g = canvas.pieces[i]._gradient
+            out[#out + 1] = { g[2][1], g[2][2], g[2][3] }
+            out[#out + 1] = { g[3][1], g[3][2], g[3][3] }
+        end
+        return out
+    end
+
+    -- The lowest contrast of (r, g, b) text over the pieces, sampled as the GPU blends them (sRGB).
+    local function worst(ns, colors, r, g, b)
+        local low = math.huge
+        for i = 1, #colors, 2 do
+            local a, z = colors[i], colors[i + 1]
+            for k = 0, 32 do
+                local p = k / 32
+                local c = ns.Color.Contrast(
+                    r,
+                    g,
+                    b,
+                    a[1] + (z[1] - a[1]) * p,
+                    a[2] + (z[2] - a[2]) * p,
+                    a[3] + (z[3] - a[3]) * p
+                )
+                low = math.min(low, c)
+            end
+        end
+        return low
+    end
+
+    local function shownCanvas(t)
+        local canvas = t.vcl.box.gradientCanvas
+        return canvas ~= nil and canvas.used > 0
+    end
+
+    it("keeps today's look without the prop", function()
+        local session, VCL, env = boot()
+        local tabs = nav(VCL, env)
+        local one = trigger(tabs, "one")
+        assert.is_false(shownCanvas(one))
+        assert.is_true(one.vcl.indicator:IsShown())
+        assert.are.same({}, session:errors())
+    end)
+
+    it("fills the selected trigger with the gradient, without the indicator, in readable text", function()
+        for _, mode in ipairs({ "dark", "light" }) do
+            local session, VCL, env = boot()
+            local ns = session.ns.VaultComponentsLib
+            VCL.SetMode(mode)
+            session:flush()
+            local tabs = nav(VCL, env, { selectedGradient = SIDEBAR })
+            local one, two = trigger(tabs, "one"), trigger(tabs, "two")
+            assert.is_true(shownCanvas(one), mode)
+            assert.are.equal(3, one.vcl.box.gradientCanvas.used)
+            assert.are.equal(90, one.vcl.box.gradientCanvas.model.angle)
+            -- It fills the trigger: the canvas is on the trigger's fill, which covers the trigger.
+            assert.are.equal(one, one.vcl.box.gradientCanvas.frame)
+            assert.is_true(one.vcl.indicator == nil or not one.vcl.indicator:IsShown())
+            assert.is_false(shownCanvas(two))
+            local colors = pieceColors(one)
+            -- The last stop is black.
+            assert.are.same({ 0, 0, 0 }, colors[#colors])
+            local r, g, b = one.vcl.label:GetTextColor()
+            assert.is_true(worst(ns, colors, r, g, b) >= 4.5, mode)
+            -- The other trigger keeps its own text color.
+            local mr, mg, mb = ns.Color.Resolve("$muted-foreground", ns.Widget.Resolve(two).tokens)
+            local tr, tg, tb = two.vcl.label:GetTextColor()
+            assert.are.same({ mr, mg, mb }, { tr, tg, tb })
+            -- Selection moves the gradient.
+            tabs:SetValue("two")
+            assert.is_false(shownCanvas(one))
+            assert.is_true(shownCanvas(two))
+            local fr, fg, fb = ns.Color.Resolve("$muted-foreground", ns.Widget.Resolve(one).tokens)
+            local or_, og, ob = one.vcl.label:GetTextColor()
+            assert.are.same({ fr, fg, fb }, { or_, og, ob })
+            assert.are.same({}, session:errors())
+        end
+    end)
+
+    it("uses the caller's selectedForeground when given", function()
+        local session, VCL, env = boot()
+        local ns = session.ns.VaultComponentsLib
+        local tabs = nav(VCL, env, { selectedGradient = SIDEBAR, selectedForeground = "#ff0000" })
+        local r, g, b = trigger(tabs, "one").vcl.label:GetTextColor()
+        assert.are.same({ 1, 0, 0 }, { r, g, b })
+        -- A caller's color is used as given: the gradient is drawn as given, not darkened for it.
+        local light = VCL.Tabs(env.UIParent, {
+            orientation = "vertical",
+            variant = "nav",
+            items = items(),
+            selectedGradient = { { "#ffdd55", 0 }, { "#ffffff", 1 } },
+            selectedForeground = "$foreground",
+        })
+        local canvas = trigger(light, "one").vcl.box.gradientCanvas
+        local first = canvas and canvas.used > 0 and canvas.pieces[1]._gradient
+            or trigger(light, "one").vcl.box.fill._gradient
+        local yr, yg, yb = ns.Color.Resolve("#ffdd55")
+        assert.are.same({ yr, yg, yb }, { first[2][1], first[2][2], first[2][3] })
+        assert.are.same({}, session:errors())
+    end)
+
+    it("turns off with selectedGradient = false and works in a horizontal list", function()
+        local session, VCL, env = boot()
+        local tabs = nav(VCL, env, { selectedGradient = SIDEBAR })
+        local one = trigger(tabs, "one")
+        tabs:SetProps({ selectedGradient = false })
+        assert.is_false(shownCanvas(one))
+        assert.is_true(one.vcl.indicator:IsShown())
+        local row = VCL.Tabs(env.UIParent, { items = items(), selectedGradient = SIDEBAR })
+        assert.is_true(shownCanvas(trigger(row, "one")))
+        assert.are.same({}, session:errors())
+    end)
+
+    it("darkens a light gradient until white text reads 4.5:1 on it", function()
+        local session, VCL, env = boot()
+        local ns = session.ns.VaultComponentsLib
+        local yellow = { { "#ffdd55", 0 }, { "#ffffff", 0.5 }, { "#000000", 1 } }
+        local tabs = nav(VCL, env, { selectedGradient = yellow })
+        local one = trigger(tabs, "one")
+        local colors = pieceColors(one)
+        local lr, lg, lb = one.vcl.label:GetTextColor()
+        assert.are.same({ 1, 1, 1 }, { lr, lg, lb })
+        assert.is_true(worst(ns, colors, 1, 1, 1) >= 4.5)
+        assert.are.same({}, session:errors())
+    end)
+
+    it("gives the label back its recipe color when the gradient turns off", function()
+        local session, VCL, env = boot()
+        local ns = session.ns.VaultComponentsLib
+        local tabs = nav(VCL, env, { selectedGradient = SIDEBAR, selectedForeground = "#ff0000" })
+        local one = trigger(tabs, "one")
+        tabs:SetProps({ selectedGradient = false })
+        local fr, fg, fb = ns.Color.Resolve("$foreground", ns.Widget.Resolve(one).tokens)
+        local r, g, b = one.vcl.label:GetTextColor()
+        assert.are.same({ fr, fg, fb }, { r, g, b })
+        assert.are.same({}, session:errors())
+    end)
+
+    it("draws the gradient and chooses the label again on a mode change", function()
+        local session, VCL, env = boot()
+        local ns = session.ns.VaultComponentsLib
+        VCL.SetMode("dark")
+        session:flush()
+        local tabs = nav(VCL, env, { selectedGradient = SIDEBAR })
+        local one = trigger(tabs, "one")
+        for _, mode in ipairs({ "light", "dark" }) do
+            VCL.SetMode(mode)
+            session:flush()
+            local tokens = ns.Widget.Resolve(one).tokens
+            local expected = ns.ReadableGradient(SIDEBAR, tokens)
+            local colors = pieceColors(one)
+            local first = expected.stops[1]
+            assert.is_true(math.abs(colors[1][1] - first[1]) < 1e-9, mode)
+            assert.is_true(math.abs(colors[1][3] - first[3]) < 1e-9, mode)
+            local r, g, b = one.vcl.label:GetTextColor()
+            assert.are.same(expected.foreground, { r, g, b })
+            assert.is_true(worst(ns, colors, r, g, b) >= 4.5, mode)
+        end
+        assert.are.same({}, session:errors())
+    end)
+
+    it("reports a selectedGradient that is not a list of { color, position }", function()
+        local session, VCL, env = boot()
+        nav(VCL, env, { selectedGradient = { "$primary" } })
+        assert.matches("selectedGradient must be a list", session:errors()[1])
+    end)
+end)
+
+describe("VCL.ReadableGradient", function()
+    it("picks near-black text on a light gradient and keeps its stops", function()
+        local session, VCL = boot()
+        local result = VCL.ReadableGradient({ { "#ffffff", 0 }, { "#ffff80", 1 } })
+        assert.are.same({ 17 / 255, 17 / 255, 17 / 255 }, result.foreground)
+        assert.is_false(result.darkened)
+        assert.is_true(result.contrast >= 4.5)
+        assert.are.same({ 1, 1, 1, 1, 0 }, result.stops[1])
+        assert.are.same({}, session:errors())
+    end)
+
+    it("picks white on a dark gradient", function()
+        local _, VCL = boot()
+        local result = VCL.ReadableGradient({ { "#202020", 0 }, { "#000000", 1 } })
+        assert.are.same({ 1, 1, 1 }, result.foreground)
+        assert.is_false(result.darkened)
+    end)
+
+    it("darkens the stops white fails on, in OKLCH, and keeps the ones it passes", function()
+        local session, VCL = boot()
+        local ns = session.ns.VaultComponentsLib
+        local result = VCL.ReadableGradient({ { "#ffcc00", 0 }, { "#000000", 1 } })
+        assert.are.same({ 1, 1, 1 }, result.foreground)
+        assert.is_true(result.darkened)
+        assert.is_true(result.contrast >= 4.5)
+        local s = result.stops[1]
+        assert.is_true(ns.Color.Contrast(1, 1, 1, s[1], s[2], s[3]) >= 4.5)
+        -- Hue kept: still a yellow-orange (red above green above blue).
+        assert.is_true(s[1] > s[2] and s[2] > s[3])
+        assert.are.same({ 0, 0, 0, 1, 1 }, result.stops[2])
+    end)
+
+    it("resolves color references in a mode and against a host's style", function()
+        local session, VCL = boot()
+        local ns = session.ns.VaultComponentsLib
+        local stops = { { "$primary", 0 }, { "#000000", 1 } }
+        local dark = VCL.ReadableGradient(stops, { mode = "dark" })
+        local light = VCL.ReadableGradient(stops, { mode = "light" })
+        assert.is_not_nil(dark)
+        assert.is_not_nil(light)
+        local r, g, b = ns.Color.Resolve("$primary", ns.Style.Tokens("Base", "dark"))
+        if not dark.darkened then
+            assert.are.same({ r, g, b }, { dark.stops[1][1], dark.stops[1][2], dark.stops[1][3] })
+        end
+        assert.are.equal(4.5, dark.ratio)
+        local strict = VCL.ReadableGradient(stops, { mode = "dark", ratio = 7 })
+        assert.is_true(strict.contrast >= 7)
+        assert.are.same({}, session:errors())
+    end)
+
+    it("returns nil for stops that are not a list or do not resolve", function()
+        local session, VCL = boot()
+        assert.is_nil(VCL.ReadableGradient("red"))
+        assert.is_nil(VCL.ReadableGradient({ { "$no-such-role", 0 }, { "#000000", 1 } }))
+        assert.is_nil(VCL.ReadableGradient({ { "#000000", 0 } }))
+        assert.are.same({}, session:errors())
+    end)
 end)

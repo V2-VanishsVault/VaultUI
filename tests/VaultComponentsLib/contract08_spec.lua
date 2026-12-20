@@ -270,8 +270,19 @@ describe("The web look in contract 0.8 (ADR-0057)", function()
             "---@field stroke? number",
             "DEFAULT { units = 1.5 }",
             "switch-thumb-light",
+            -- The aluminium thumb's roles and textures (thumb-body-* and thumb-dome are gone).
+            "switch-thumb-sheen",
+            "switch-thumb-bevel-light",
+            "switch-thumb-bevel-shade",
+            "thumb-brushed",
+            "thumb-sheen",
+            "thumb-bevel-light",
+            "thumb-bevel-shade",
         }) do
             assert.truthy(string.find(lib, needle, 1, true), needle)
+        end
+        for _, gone in ipairs({ "thumb-body-inner", "thumb-body-outer", "thumb-dome" }) do
+            assert.falsy(string.find(lib, gone, 1, true), gone)
         end
     end)
 

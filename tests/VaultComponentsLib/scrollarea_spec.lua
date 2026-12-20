@@ -1,5 +1,5 @@
 -- The ScrollArea component (since contract 0.7): the gutter, the range, the thumb, the wheel, the
--- bar's drag, and the highlighted and pressed thumb fills.
+-- bar's drag, and the highlighted and pressed thumb fills. Since contract 0.8: scrollbar "hover".
 
 local function boot()
     local session = Harness.new():boot({ "VaultComponentsLib" })
@@ -226,5 +226,232 @@ describe("ScrollArea", function()
         assert.are.equal(288, area:GetContent():GetWidth())
         session:script(area.vcl.scroll, "OnMouseWheel", -1)
         assert.are.equal(40, area:GetScroll())
+    end)
+    describe('scrollbar "hover" (since contract 0.8)', function()
+        -- A tall hover area: the bar is laid out (shown, the gutter kept) but invisible.
+        local function hoverArea(env, VCL, extra)
+            local props = { width = 300, height = 200, scrollbar = "hover" }
+            for k, v in pairs(extra or {}) do
+                props[k] = v
+            end
+            local area = VCL.ScrollArea(env.UIParent, props)
+            area:SetContentHeight(800)
+            return area
+        end
+
+        -- Ends the running fade, as the game does when its duration has passed.
+        local function finishFade(area)
+            local group = area.vcl.barFade
+            if group and group:IsPlaying() then
+                group:Finish()
+            end
+        end
+
+        it("keeps the gutter and lays the bar out, invisible and not taking the mouse", function()
+            local session, VCL, env = boot()
+            local area = hoverArea(env, VCL)
+            assert.are.equal(288, area:GetContent():GetWidth())
+            local _, _, _, x = area.vcl.scroll:GetPoint(2)
+            assert.are.equal(-12, x)
+            assert.is_true(area.vcl.bar:IsShown())
+            assert.are.equal(0, area.vcl.barLayer:GetAlpha())
+            assert.is_false(area.vcl.native:IsMouseEnabled())
+            assert.is_false(area.vcl.revealed)
+            assert.are.same({}, session:errors())
+        end)
+
+        it("fades the bar in when the pointer enters the area, and takes the mouse", function()
+            local session, VCL, env = boot()
+            local area = hoverArea(env, VCL)
+            area._mouseOver = true
+            session:script(area, "OnEnter")
+            assert.is_true(area.vcl.revealed)
+            assert.is_true(area.vcl.native:IsMouseEnabled())
+            local group = area.vcl.barFade
+            assert.is_true(group:IsPlaying())
+            local fade = group:GetAnimations()
+            assert.are.same({ 0, 1 }, { fade._from, fade._to })
+            finishFade(area)
+            assert.are.equal(1, area.vcl.barLayer:GetAlpha())
+        end)
+
+        it("stays while the pointer is over a child, and fades out about 0.6 s after it leaves", function()
+            local session, VCL, env = boot()
+            local area = hoverArea(env, VCL)
+            area._mouseOver = true
+            session:script(area, "OnEnter")
+            finishFade(area)
+            -- A child (a list trigger) takes the pointer: the area gets OnLeave, but the pointer is
+            -- still inside its rectangle.
+            session:script(area, "OnLeave")
+            session.world.now = session.world.now + 5
+            session:flush()
+            assert.is_true(area.vcl.revealed)
+            assert.are.equal(1, area.vcl.barLayer:GetAlpha())
+            -- The pointer leaves: nothing changes before the delay ...
+            area._mouseOver = false
+            session:flush()
+            session.world.now = session.world.now + 0.3
+            session:flush()
+            assert.is_true(area.vcl.revealed)
+            -- ... then it fades out and lets go of the mouse.
+            session.world.now = session.world.now + 0.4
+            session:flush()
+            assert.is_false(area.vcl.revealed)
+            assert.is_false(area.vcl.native:IsMouseEnabled())
+            local fade = area.vcl.barFade:GetAnimations()
+            assert.are.same({ 1, 0 }, { fade._from, fade._to })
+            finishFade(area)
+            assert.are.equal(0, area.vcl.barLayer:GetAlpha())
+            -- The poll stopped with the bar hidden.
+            assert.are.equal(nil, area.vcl.poll)
+        end)
+
+        it("cancels the fade out when the pointer comes back before the delay", function()
+            local session, VCL, env = boot()
+            local area = hoverArea(env, VCL)
+            area._mouseOver = true
+            session:script(area, "OnEnter")
+            area._mouseOver = false
+            session:flush()
+            session.world.now = session.world.now + 0.4
+            area._mouseOver = true
+            session:flush()
+            session.world.now = session.world.now + 0.4
+            area._mouseOver = false
+            session:flush()
+            assert.is_true(area.vcl.revealed)
+            session.world.now = session.world.now + 0.7
+            session:flush()
+            assert.is_false(area.vcl.revealed)
+        end)
+
+        it("stays while the thumb is dragged with the pointer outside the area", function()
+            local session, VCL, env = boot()
+            local area = hoverArea(env, VCL)
+            area._mouseOver = true
+            session:script(area, "OnEnter")
+            session:script(area.vcl.native, "OnMouseDown")
+            area._mouseOver = false
+            session.world.now = session.world.now + 2
+            session:flush()
+            assert.is_true(area.vcl.revealed)
+            session:script(area.vcl.native, "OnMouseUp")
+            session:flush()
+            session.world.now = session.world.now + 0.7
+            session:flush()
+            assert.is_false(area.vcl.revealed)
+        end)
+
+        it("shows the bar when the wheel scrolls, then hides it once the pointer is away", function()
+            local session, VCL, env = boot()
+            local area = hoverArea(env, VCL)
+            session:script(area.vcl.scroll, "OnMouseWheel", -1)
+            assert.are.equal(40, area:GetScroll())
+            assert.is_true(area.vcl.revealed)
+            session:flush()
+            session.world.now = session.world.now + 0.7
+            session:flush()
+            assert.is_false(area.vcl.revealed)
+            -- The wheel over the bar's gutter shows it too.
+            session:script(area.vcl.native, "OnMouseWheel", -1)
+            assert.is_true(area.vcl.revealed)
+        end)
+
+        it("shows the bar when the pointer enters the scroll frame or the bar", function()
+            local session, VCL, env = boot()
+            local area = hoverArea(env, VCL)
+            session:script(area.vcl.scroll, "OnEnter")
+            assert.is_true(area.vcl.revealed)
+            local other = hoverArea(env, VCL)
+            session:script(other.vcl.native, "OnEnter")
+            assert.is_true(other.vcl.revealed)
+            assert.is_true(other:HasState("highlighted"))
+        end)
+
+        it("does not show the bar for short content", function()
+            local session, VCL, env = boot()
+            local area = VCL.ScrollArea(env.UIParent, { width = 300, height = 200, scrollbar = "hover" })
+            area:SetContentHeight(150)
+            area._mouseOver = true
+            session:script(area, "OnEnter")
+            session:script(area.vcl.scroll, "OnMouseWheel", -1)
+            assert.is_false(area.vcl.bar:IsShown())
+            assert.is_false(area.vcl.revealed)
+            assert.are.equal(nil, area.vcl.poll)
+            -- Shown, then short again: hidden at once.
+            area:SetContentHeight(800)
+            session:script(area, "OnEnter")
+            assert.is_true(area.vcl.revealed)
+            area:SetContentHeight(100)
+            assert.is_false(area.vcl.bar:IsShown())
+            assert.is_false(area.vcl.revealed)
+            assert.are.equal(0, area.vcl.barLayer:GetAlpha())
+            assert.are.equal(nil, area.vcl.poll)
+        end)
+
+        it("shows and hides at once under reduced motion", function()
+            local session, VCL, env = boot()
+            VCL.Animate.SetReducedMotion(true)
+            local area = hoverArea(env, VCL)
+            area._mouseOver = true
+            session:script(area, "OnEnter")
+            assert.are.equal(1, area.vcl.barLayer:GetAlpha())
+            area._mouseOver = false
+            session:flush()
+            session.world.now = session.world.now + 0.7
+            session:flush()
+            assert.is_false(area.vcl.revealed)
+            assert.are.equal(0, area.vcl.barLayer:GetAlpha())
+            VCL.Animate.SetReducedMotion(false)
+        end)
+
+        it("hides at once and stops polling when the area hides", function()
+            local session, VCL, env = boot()
+            local area = hoverArea(env, VCL)
+            area._mouseOver = true
+            session:script(area, "OnEnter")
+            finishFade(area)
+            area:Hide()
+            assert.is_false(area.vcl.revealed)
+            assert.are.equal(0, area.vcl.barLayer:GetAlpha())
+            assert.are.equal(nil, area.vcl.poll)
+            session:flush()
+            assert.are.same({}, session:errors())
+        end)
+
+        it("counts a secret IsMouseOver as over, and keeps the bar", function()
+            local session, VCL, env = boot()
+            local area = hoverArea(env, VCL)
+            session:script(area, "OnEnter")
+            area.IsMouseOver = function()
+                return Harness.secret(false)
+            end
+            session.world.now = session.world.now + 2
+            session:flush()
+            assert.is_true(area.vcl.revealed)
+        end)
+
+        it("switches between hover and auto with SetProps", function()
+            local session, VCL, env = boot()
+            local area = hoverArea(env, VCL)
+            area._mouseOver = true
+            session:script(area, "OnEnter")
+            area:SetProps({ scrollbar = "auto" })
+            assert.are.equal(1, area.vcl.barLayer:GetAlpha())
+            assert.is_true(area.vcl.native:IsMouseEnabled())
+            assert.are.equal(nil, area.vcl.poll)
+            -- auto ignores the pointer.
+            area._mouseOver = false
+            session:script(area, "OnLeave")
+            session.world.now = session.world.now + 2
+            session:flush()
+            assert.are.equal(1, area.vcl.barLayer:GetAlpha())
+            area:SetProps({ scrollbar = "hover" })
+            assert.are.equal(0, area.vcl.barLayer:GetAlpha())
+            assert.is_false(area.vcl.native:IsMouseEnabled())
+            assert.are.equal(288, area:GetContent():GetWidth())
+            assert.are.same({}, session:errors())
+        end)
     end)
 end)

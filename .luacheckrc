@@ -67,6 +67,8 @@ read_globals = {
     "GetRealmName",
     "GetNormalizedRealmName",
     "InCombatLockdown",
+    -- True once PLAYER_LOGIN has fired: VaultComponentsLib's font warm-up runs at once when it is
+    "IsLoggedIn",
     "Enum",
     "C_AddOns",
     "C_CVar",

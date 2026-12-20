@@ -6,12 +6,34 @@
 --          $switch-well-border around $switch-well, with the well-shade texture inside the frame
 --          for the web's inset shadows. Checked: the brighter $switch-well-on and its border.
 --          No hover or pressed change (the web has none).
---   thumb  a silver dome that keeps its colors when checked: $switch-thumb-border frame, a
---          $switch-thumb-dark base, two radial body ramps ($switch-thumb, $switch-thumb-light)
---          and a white dome highlight, all inside the frame, plus a small drop shadow.
+--   thumb  spun (radial brushed) aluminium that keeps its colors when checked: a
+--          $switch-thumb-border frame over a $switch-thumb-dark base, then, inside the frame and in
+--          this order, the machined rings (thumb-brushed in $switch-thumb), the sheen's two
+--          opposite wedges on the light's diagonal (thumb-sheen in $switch-thumb-sheen), and a
+--          narrow bevel: a lit rim at the top left (thumb-bevel-light in $switch-thumb-bevel-light)
+--          and a shaded rim at the bottom right (thumb-bevel-shade in $switch-thumb-bevel-shade),
+--          plus a small drop shadow. Every layer uses BLEND, so the lit rim is never added up to
+--          white. Every role is a V2 neutral step (Core/Theme.lua): a mid-light gray face, a lit
+--          rim a light tone of the metal (not white), a shaded rim a darker one (not black), and
+--          a frame darker than the face so the lit rim shows; light mode is a step lighter.
 --   focused  the focus-ring outline (radius 12) around the track.
 -- Every role is built by Core/Theme.lua (Theme.DERIVED) from the primary slot's family, so a
 -- custom accent changes the well. The thumb uses the fixed V2 neutral family.
+--
+--
+-- The icon switch and the tone (since contract 0.8, the vanishs-vault icon switch):
+--   tone       "primary" (the default, the well above) or "secondary": the well, its border and
+--              their checked colors from the secondary slot's family ($switch-well-secondary,
+--              -border, -on, -on-border), the same in both modes.
+--   iconThumb  the thumb when the switch has onIcon or offIcon: a neutral dome
+--              ($switch-icon-thumb) in a lighter rim ($switch-icon-thumb-border), a soft centre
+--              glow and a top gloss in white (BLEND), and the thumb's drop shadow. Host `parts`
+--              overrides for `thumb` do not reach it: override `iconThumb`.
+--   thumbIcon  the icon on the thumb: $switch-thumb-icon (neutral-35).
+--   wellIcon   the icon in the well: neutral-95 at 58% over the well, premixed per tone and state
+--              ($switch-well-icon, -on, and the -secondary pair), opaque so stroke overlaps never
+--              show.
+--   size "lg"  a 21-unit well (1.75 rem at 12 units per rem); icons 12 units (sm 9, md 11).
 --
 -- `frame` is not merged field by field (Core/Style.lua), so the checked state repeats the width.
 local _, ns = ...
@@ -22,7 +44,7 @@ end
 
 local Switch = {
     surface = "track",
-    variantOrder = { "size" },
+    variantOrder = { "size", "tone" },
     base = {
         root = {},
         track = {
@@ -40,31 +62,76 @@ local Switch = {
             bg = "$switch-thumb-dark",
             shadow = { offsetY = 1, blur = 2, color = "black/32" },
             layers = {
-                { texture = "thumb-body-outer", color = "$switch-thumb", area = "inner" },
-                { texture = "thumb-body-inner", color = "$switch-thumb-light", area = "inner" },
-                { texture = "thumb-dome", color = "white", blend = "BLEND", area = "inner" },
+                { texture = "thumb-brushed", color = "$switch-thumb", area = "inner" },
+                { texture = "thumb-sheen", color = "$switch-thumb-sheen", area = "inner" },
+                {
+                    texture = "thumb-bevel-light",
+                    color = "$switch-thumb-bevel-light",
+                    blend = "BLEND",
+                    area = "inner",
+                },
+                { texture = "thumb-bevel-shade", color = "$switch-thumb-bevel-shade", area = "inner" },
             },
         },
+        iconThumb = {
+            radius = "full",
+            mask = true,
+            frame = { width = "DEFAULT", color = "$switch-icon-thumb-border" },
+            bg = "$switch-icon-thumb",
+            shadow = { offsetY = 1, blur = 2, color = "black/32" },
+            layers = {
+                { texture = "soft-radial", color = "white/35", blend = "BLEND", area = "inner" },
+                { texture = "gloss", color = "white/60", blend = "BLEND", area = "inner" },
+            },
+        },
+        thumbIcon = { size = 11, color = "$switch-thumb-icon" },
+        wellIcon = { size = 11, color = "$switch-well-icon" },
         label = { fontSize = "base", color = "$foreground" },
     },
     variants = {
         size = {
-            sm = { track = { height = 16 }, label = { fontSize = "sm" } },
+            sm = {
+                track = { height = 16 },
+                thumbIcon = { size = 9 },
+                wellIcon = { size = 9 },
+                label = { fontSize = "sm" },
+            },
             md = {},
+            lg = { track = { height = 21 }, thumbIcon = { size = 12 }, wellIcon = { size = 12 } },
+        },
+        tone = {
+            primary = {},
+            secondary = {
+                track = {
+                    frame = { width = "DEFAULT", color = "$switch-well-secondary-border" },
+                    bg = "$switch-well-secondary",
+                },
+                wellIcon = { color = "$switch-well-icon-secondary" },
+            },
         },
     },
-    defaultVariants = { size = "md" },
+    defaultVariants = { size = "md", tone = "primary" },
     states = {
         checked = {
             track = {
                 frame = { width = "DEFAULT", color = "$switch-well-on-border" },
                 bg = "$switch-well-on",
             },
+            wellIcon = { color = "$switch-well-icon-on" },
         },
         focused = { track = { ring = { texture = "focus-ring", color = "$ring", offset = 2.25 } } },
         disabled = { root = { opacity = "disabled" } },
     },
-    compoundVariants = {},
+    compoundVariants = {
+        {
+            when = { tone = "secondary", checked = true },
+            track = {
+                frame = { width = "DEFAULT", color = "$switch-well-secondary-on-border" },
+                bg = "$switch-well-secondary-on",
+            },
+            wellIcon = { color = "$switch-well-icon-secondary-on" },
+        },
+    },
 }
 
 ns.BaseRecipes = ns.BaseRecipes or {}

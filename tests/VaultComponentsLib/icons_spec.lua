@@ -86,6 +86,59 @@ STROKES["command"] = {
     },
 }
 
+-- "sun" and "moon" (since contract 0.8, for the light and dark mode switch), written out from
+-- their documented geometry. A point on a circle: centre (cx, cy), radius r, angle in degrees,
+-- y down, 0 = +x.
+local function onCircle(points, cx, cy, r, degrees)
+    local rad = math.rad(degrees)
+    points[#points + 1] = cx + r * math.cos(rad)
+    points[#points + 1] = cy + r * math.sin(rad)
+end
+
+-- The sun: a 12-sided ring of radius 4 and an 8-sided ring of radius 2 around (12, 12), each
+-- closed, starting at 0 degrees; a short centre line from (11, 12) to (13, 12), so the disc reads
+-- as filled; then 8 rays from radius 7.5 to 10.5, at 0, 45, ..., 315 degrees.
+local sun = {}
+for _, ring in ipairs({ { 4, 12 }, { 2, 8 } }) do
+    local points = {}
+    for i = 0, ring[2] do
+        onCircle(points, 12, 12, ring[1], 360 * i / ring[2])
+    end
+    sun[#sun + 1] = points
+end
+sun[#sun + 1] = { 11, 12, 13, 12 }
+for i = 0, 7 do
+    local ray = {}
+    onCircle(ray, 12, 12, 7.5, 45 * i)
+    onCircle(ray, 12, 12, 10.5, 45 * i)
+    sun[#sun + 1] = ray
+end
+STROKES["sun"] = sun
+
+-- The moon: one closed crescent. The outer circle is centre (12, 12), radius 8; the bite is
+-- centre (18, 6), radius 7. They cross at the outer circle's angles t - a and t + a, where t is
+-- the direction from the outer centre to the bite's (-45 degrees) and
+-- cos a = (d^2 + 8^2 - 7^2) / (2 * d * 8), d the distance between the centres; on the bite they
+-- are at t + 180 + b and t + 180 - b, cos b = (d^2 + 7^2 - 8^2) / (2 * d * 7). The outer arc runs
+-- from t + a the long way round to t - a + 360 in 13 equal steps; the bite's arc runs back from
+-- t + 180 + b to t + 180 - b in 6 equal steps, so it curves into the disc.
+do
+    local d = math.sqrt(6 * 6 + 6 * 6)
+    local t = -45
+    local a = math.deg(math.acos((d * d + 64 - 49) / (2 * d * 8)))
+    local b = math.deg(math.acos((d * d + 49 - 64) / (2 * d * 7)))
+    local points = {}
+    local from, to = t + a, t - a + 360
+    for i = 0, 13 do
+        onCircle(points, 12, 12, 8, from + (to - from) * i / 13)
+    end
+    local bFrom, bTo = t + 180 + b, t + 180 - b
+    for i = 1, 6 do
+        onCircle(points, 18, 6, 7, bFrom + (bTo - bFrom) * i / 6)
+    end
+    STROKES["moon"] = { points }
+end
+
 -- The expected segments at `size` with `thickness`: { x1, y1, x2, y2 } as TOPLEFT offsets.
 local function expectedSegments(name, size, thickness)
     local k, half = size / 24, thickness / 2
@@ -138,6 +191,46 @@ describe("the command icon (since contract 0.8)", function()
             end
         end
         assert.are.equal(28, shown)
+    end)
+end)
+
+describe("the sun and moon icons (since contract 0.8)", function()
+    it("are listed, and the sun draws 29 lines and the moon 19, inside the grid", function()
+        local session, VCL, ns, tokens = boot()
+        local listed = {}
+        for _, name in ipairs(VCL.IconNames()) do
+            listed[name] = true
+        end
+        assert.is_true(listed["sun"])
+        assert.is_true(listed["moon"])
+        for name, count in pairs({ sun = 29, moon = 19 }) do
+            local holder = ns.Icons.Create(session.env.UIParent)
+            assert.is_true(ns.Icons.Apply(holder, name, { size = 12 }, tokens), name)
+            local shown = 0
+            for _, line in ipairs(holder.vcl.lines) do
+                if line:IsShown() then
+                    shown = shown + 1
+                    -- At 12 units the stroke is 1 unit; every end stays inside the 12-unit box.
+                    assert.are.equal(1, line:GetThickness(), name)
+                    local _, _, x1, y1 = line:GetStartPoint()
+                    local _, _, x2, y2 = line:GetEndPoint()
+                    for _, v in ipairs({ x1, -y1, x2, -y2 }) do
+                        assert.is_true(v >= 0.5 and v <= 11.5, name .. " point " .. v)
+                    end
+                end
+            end
+            assert.are.equal(count, shown, name)
+        end
+    end)
+
+    it("closes the moon's crescent where its two arcs meet", function()
+        local first = STROKES["moon"][1]
+        local n = #first
+        assert.is_true(near(first[1], first[n - 1]) and near(first[2], first[n]))
+        -- The tips: on both circles.
+        local x, y = first[1], first[2]
+        assert.is_true(math.abs(math.sqrt((x - 12) ^ 2 + (y - 12) ^ 2) - 8) < 1e-9)
+        assert.is_true(math.abs(math.sqrt((x - 18) ^ 2 + (y - 6) ^ 2) - 7) < 1e-9)
     end)
 end)
 

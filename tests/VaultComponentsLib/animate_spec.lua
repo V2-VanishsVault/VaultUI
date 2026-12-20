@@ -632,3 +632,231 @@ describe("VCL.Animate hold (since contract 0.8, ADR-0057)", function()
         VCL.Animate.SetReducedMotion(false)
     end)
 end)
+
+-- The scroll fallback (2026-12-19): Forever 1.60.1 makes a TextureCoordTranslation without
+-- SetOffset, so ns.Animate.PlayScroll moves the texture coordinates from the library's one shared
+-- ticker instead. Internal (ns only); VCL.Animate.Play still returns nil for a refused scroll.
+describe("ns.Animate.PlayScroll on the shared ticker", function()
+    -- A texture whose client refuses the scroll, with a GetTexCoord (the stub keeps only
+    -- _texCoord) and a SetTexCoord that stores eight plain fields, so a tick allocates nothing.
+    local function refusedTexture(env, parent)
+        local texture = (parent or frameIn(env)):CreateTexture(nil, "ARTWORK")
+        refuseScroll(texture)
+        texture._coords = { 0, 0, 0, 1, 1, 0, 1, 1 }
+        texture.SetTexCoord = function(self, a, b, c, d, e, f, g, h)
+            local t = self._coords
+            if e == nil then
+                -- left, right, top, bottom
+                t[1], t[2], t[3], t[4], t[5], t[6], t[7], t[8] = a, c, a, d, b, c, b, d
+            else
+                t[1], t[2], t[3], t[4], t[5], t[6], t[7], t[8] = a, b, c, d, e, f, g, h
+            end
+        end
+        texture.GetTexCoord = function(self)
+            local t = self._coords
+            return t[1], t[2], t[3], t[4], t[5], t[6], t[7], t[8]
+        end
+        return texture
+    end
+
+    local function tick(ns, seconds)
+        local ticker = ns.Animate.ticker
+        local fn = ticker and ticker:GetScript("OnUpdate")
+        if fn then
+            fn(ticker, seconds)
+        end
+    end
+
+    local function near(expected, actual, message)
+        assert.is_true(math.abs(expected - actual) < 1e-9, (message or "") .. " " .. expected .. " vs " .. actual)
+    end
+
+    -- The upper-left corner's u and v.
+    local function ul(texture)
+        return texture._coords[1], texture._coords[2]
+    end
+
+    it("uses the engine's animation when the client makes one", function()
+        local _, _, ns, env = boot()
+        local texture = frameIn(env):CreateTexture(nil, "ARTWORK")
+        local group = ns.Animate.PlayScroll(texture, { kind = "scroll", duration = 8, ambient = true })
+        assert.are.equal("TextureCoordTranslation", group._animations[1]._kind)
+        assert.is_nil(ns.Animate.ticker)
+    end)
+
+    it("moves a refused scroll's coordinates by u and v per cycle, looping, at the given speed", function()
+        local session, VCL, ns, env = boot()
+        local texture = refusedTexture(env)
+        assert.is_nil(VCL.Animate.Play(texture, { kind = "scroll" }))
+        assert.are.equal(true, ns.Animate.PlayScroll(texture, { kind = "scroll", u = 1, v = 0, duration = 4 }))
+        tick(ns, 1)
+        near(0.25, (ul(texture)))
+        tick(ns, 2)
+        near(0.75, (ul(texture)))
+        tick(ns, 2) -- past the end of the cycle: it wraps, never grows
+        near(0.25, (ul(texture)))
+        -- v, a negative direction and speed 2 (a 2-second cycle).
+        local other = refusedTexture(env)
+        ns.Animate.PlayScroll(other, { kind = "scroll", u = 0, v = -1, duration = 4, speed = 2 })
+        tick(ns, 0.5)
+        local u, v = ul(other)
+        near(0, u)
+        near(-0.25, v)
+        assert.are.same({}, session:errors())
+    end)
+
+    it("moves along the texture's own axes from its current, transposed coordinates", function()
+        local _, _, ns, env = boot()
+        local texture = refusedTexture(env)
+        texture:SetTexCoord(0, 0, 3, 0, 0, 1, 3, 1)
+        ns.Animate.PlayScroll(texture, { kind = "scroll", u = -1, duration = 2 })
+        tick(ns, 0.5)
+        local c = texture._coords
+        near(-0.25, c[1])
+        near(0, c[2])
+        near(2.75, c[3])
+        near(-0.25, c[5])
+        near(2.75, c[7])
+        near(1, c[8])
+    end)
+
+    it("shares one ticker, which runs only while a scroll needs it, and Stop puts the coordinates back", function()
+        local _, VCL, ns, env = boot()
+        local a, b = refusedTexture(env), refusedTexture(env)
+        ns.Animate.PlayScroll(a, { kind = "scroll", key = "a", duration = 4 })
+        local ticker = ns.Animate.ticker
+        ns.Animate.PlayScroll(b, { kind = "scroll", key = "b", duration = 4 })
+        assert.are.equal(ticker, ns.Animate.ticker)
+        assert.are.equal("function", type(ticker:GetScript("OnUpdate")))
+        tick(ns, 1)
+        VCL.Animate.Stop(a, "a")
+        assert.are.same({ 0, 0, 0, 1, 1, 0, 1, 1 }, a._coords)
+        tick(ns, 1)
+        near(0.5, (ul(b)))
+        near(0, (ul(a)))
+        VCL.Animate.Stop(b)
+        assert.is_nil(ticker:GetScript("OnUpdate"))
+        -- Playing the same key again restarts from the coordinates it began with.
+        ns.Animate.PlayScroll(b, { kind = "scroll", key = "b", duration = 4 })
+        tick(ns, 1)
+        ns.Animate.PlayScroll(b, { kind = "scroll", key = "b", duration = 4 })
+        near(0, (ul(b)))
+    end)
+
+    it("pauses while the region is hidden and goes on from there when it shows", function()
+        local _, _, ns, env = boot()
+        local parent = frameIn(env)
+        local texture = refusedTexture(env, parent)
+        ns.Animate.PlayScroll(texture, { kind = "scroll", duration = 4, ambient = true })
+        tick(ns, 1)
+        parent:Hide()
+        tick(ns, 1)
+        near(0.25, (ul(texture)))
+        parent:Show()
+        tick(ns, 1)
+        near(0.5, (ul(texture)))
+    end)
+
+    it("waits startDelay and each cycle's delay", function()
+        local _, _, ns, env = boot()
+        local texture = refusedTexture(env)
+        ns.Animate.PlayScroll(texture, { kind = "scroll", duration = 2, startDelay = 1, delay = 1 })
+        tick(ns, 1)
+        near(0, (ul(texture)))
+        tick(ns, 1) -- the cycle's own delay
+        near(0, (ul(texture)))
+        tick(ns, 1)
+        near(0.5, (ul(texture)))
+    end)
+
+    it("bounces, and a one-shot ends at its start coordinates and calls onFinished", function()
+        local _, _, ns, env = boot()
+        local bounce = refusedTexture(env)
+        ns.Animate.PlayScroll(bounce, { kind = "scroll", duration = 2, loop = "BOUNCE" })
+        tick(ns, 2.5)
+        near(0.75, (ul(bounce)))
+        local once = refusedTexture(env)
+        local done = {}
+        ns.Animate.PlayScroll(once, {
+            kind = "scroll",
+            duration = 2,
+            loop = "NONE",
+            onFinished = function(region)
+                table.insert(done, region)
+            end,
+        })
+        tick(ns, 1)
+        near(0.5, (ul(once)))
+        tick(ns, 1.5)
+        near(0, (ul(once)))
+        assert.are.same({ once }, done)
+        tick(ns, 1)
+        assert.are.equal(1, #done)
+    end)
+
+    it("does not move under reduced motion, and stops and resumes with it", function()
+        local _, VCL, ns, env = boot()
+        VCL.Animate.SetReducedMotion(true)
+        local still = refusedTexture(env)
+        assert.is_nil(ns.Animate.PlayScroll(still, { kind = "scroll", ambient = true }))
+        tick(ns, 1)
+        near(0, (ul(still)))
+        VCL.Animate.SetReducedMotion(false)
+        local texture = refusedTexture(env)
+        ns.Animate.PlayScroll(texture, { kind = "scroll", duration = 4, ambient = true })
+        tick(ns, 1)
+        VCL.Animate.SetReducedMotion(true)
+        near(0, (ul(texture)))
+        tick(ns, 1)
+        near(0, (ul(texture)))
+        VCL.Animate.SetReducedMotion(false)
+        tick(ns, 1)
+        near(0.25, (ul(texture)))
+    end)
+
+    it("refuses forbidden regions, protected ones in combat, and more than the cap", function()
+        local session, _, ns, env = boot()
+        local forbidden = refusedTexture(env)
+        forbidden._forbidden = true
+        assert.is_nil(ns.Animate.PlayScroll(forbidden, { kind = "scroll" }))
+        local guarded = frameIn(env)
+        guarded._protected = true
+        session:setCombat(true)
+        assert.is_nil(ns.Animate.PlayScroll(refusedTexture(env, guarded), { kind = "scroll" }))
+        session:setCombat(false)
+        local parent = frameIn(env)
+        local made = 0
+        for i = 1, ns.Animate.MAX_TICKED + 5 do
+            if ns.Animate.PlayScroll(refusedTexture(env, parent), { kind = "scroll", key = "k" .. i }) then
+                made = made + 1
+            end
+        end
+        assert.are.equal(ns.Animate.MAX_TICKED, made)
+        assert.are.same({}, session:errors())
+    end)
+
+    it("allocates nothing per tick", function()
+        local _, _, ns, env = boot()
+        for _ = 1, 20 do
+            ns.Animate.PlayScroll(refusedTexture(env), { kind = "scroll", duration = 3, loop = "BOUNCE" })
+        end
+        tick(ns, 0.016)
+        -- The JIT compiler allocates its own traces; measure the interpreter.
+        local jit = rawget(_G, "jit")
+        if jit then
+            jit.off()
+        end
+        collectgarbage("collect")
+        collectgarbage("stop")
+        local before = collectgarbage("count")
+        for _ = 1, 500 do
+            tick(ns, 0.016)
+        end
+        local after = collectgarbage("count")
+        collectgarbage("restart")
+        if jit then
+            jit.on()
+        end
+        assert.is_true(after - before < 1, "allocated " .. (after - before) .. " KiB")
+    end)
+end)

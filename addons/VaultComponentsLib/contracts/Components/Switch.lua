@@ -12,8 +12,9 @@ local VCL = {}
 ---callback. These are not React-style controlled props: to refuse a change, set the old value back
 ---in the callback (switch:SetChecked(false)).
 ---
----Parts: root (opacity only), track (a box), thumb (a box), label (text). States: hover, pressed,
----checked, focused, disabled. The surface part (host shape props) is track.
+---Parts: root (opacity only), track (a box), thumb (a box), label (text); since contract 0.8,
+---iconThumb (a box), thumbIcon and wellIcon (icon parts). States: hover, pressed, checked,
+---focused, disabled. The surface part (host shape props) is track.
 ---
 ---Since contract 0.8 (ADR-0057, the web look): the thumb is a circle floor(height * 0.87 + 0.5)
 ---across (md 17, sm 14), as far from the track's end as from its top. Base's track is a framed
@@ -22,11 +23,27 @@ local VCL = {}
 ---the `focus-ring` outline around the track. When the player toggles the switch the thumb slides
 ---to its new point (`fast`, IN_OUT); SetChecked, Toggle, SetProps, forceStates and reduced motion
 ---move it at once.
+---
+---Since contract 0.8, the icon switch (the vanishs-vault icon switch, for a light and dark mode
+---toggle): with onIcon or offIcon the well is twice as wide as it is high, and the thumb is the
+---`iconThumb` part, a neutral dome 2 units taller than the well, flush with the well's left end
+---(off) or right end (on). The thumb carries the current state's icon (`thumbIcon` part: onIcon
+---while checked, else offIcon) and slides with it; the well shows the other icon (`wellIcon`
+---part) at its empty end. An unknown icon name is reported and not drawn. Host `parts` overrides
+---for `thumb` do not reach the dome: override `iconThumb`. `tone` picks the well's family:
+---"primary" (the default) or "secondary" ($switch-well-secondary, -border, -on, -on-border, the
+---same in both modes). Size "lg" is a 21-unit well (1.75 rem); icons are 9, 11 or 12 units at sm,
+---md and lg. Without onIcon, offIcon and tone a Switch looks and moves as before. Example:
+---VCL.Switch(parent, { size = "lg", tone = "secondary", onIcon = "moon", offIcon = "sun",
+---checked = mode == "dark", onCheckedChange = fn }).
 ---@class VCL.SwitchProps: VCL.CommonProps
 ---@field checked? boolean                # default false
 ---@field disabled? boolean               # default false
 ---@field label? string                   # text to the right of the track; clicking it toggles too
----@field size? "sm"|"md"                 # track 28 x 16 or 36 x 20; default "md"
+---@field size? "sm"|"md"|"lg"            # track 28 x 16, 36 x 20 or (lg, since contract 0.8) 37 x 21; with icons twice as wide as high; default "md"
+---@field tone? "primary"|"secondary"     # the well's family; default "primary" (since contract 0.8)
+---@field onIcon? VCL.IconName|false      # the thumb's icon while checked, in the well while not (since contract 0.8)
+---@field offIcon? VCL.IconName|false     # the thumb's icon while not checked, in the well while checked (since contract 0.8)
 ---@field onCheckedChange? VCL.Action     # details = { checked = boolean }; only when the player toggles it
 
 ---An on/off control with a track and a thumb. Since contract 0.7.

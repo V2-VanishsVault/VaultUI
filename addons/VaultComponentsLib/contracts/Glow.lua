@@ -2,7 +2,9 @@
 -- VaultComponentsLib public API: VCL.Glow (since contract 0.8, the Effects surface; ADR-0050).
 -- Read by the Lua language server, never loaded by the game.
 --
--- Glows on a frame or region: engine-only effects from AnimationGroups, no OnUpdate. Effect ids are
+-- Glows on a frame or region: engine effects from AnimationGroups, no OnUpdate per glow. Where the
+-- client refuses a texture scroll (Forever 1.60.1: marching-ants, light-pillar's noise), the
+-- library's one shared ticker moves the texture coordinates instead. Effect ids are
 -- part of the Effects surface. The glow frame is ours, parented to the host frame (a texture host's
 -- parent), anchored around it, one frame level above it; it hides, scales and fades with the host.
 -- A gate shows or hides the glow by a boolean that may be secret, through
@@ -27,11 +29,12 @@ local VCL = {}
 ---@class VCL.GlowOpts
 ---@field owner? string                    # the caller's name, for the per-owner cap; default "?"
 ---@field key? string                      # one glow per host and key; default the effect id
----@field color? VCL.ColorRef
+---@field color? VCL.ColorRef             # default the effect's own color, else $primary
 ---@field intensity? number                # plain 0..1; default 1
 ---@field speed? number                    # plain multiplier, set at start; default 1
 ---@field size? number                     # relative to the host; default 1
 ---@field gate? boolean|any                # a boolean that may be secret; default shown
+---@field replay? number                  # flash only: repeat every `replay` seconds (plain, above 0.25) while shown, for previews; default once
 
 ---What Start returns. Opaque: pass the host and the key to Stop and SetGate. Since contract 0.8.
 ---@class VCL.GlowHandle

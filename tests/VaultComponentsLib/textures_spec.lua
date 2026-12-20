@@ -387,9 +387,10 @@ describe("Textures helpers for the web look (since contract 0.8, ADR-0057)", fun
             "face-hover-a",
             "face-hover-b",
             "face-hover-c",
-            "thumb-body-inner",
-            "thumb-body-outer",
-            "thumb-dome",
+            "thumb-brushed",
+            "thumb-sheen",
+            "thumb-bevel-light",
+            "thumb-bevel-shade",
             "well-shade",
             "focus-ring",
             "field-ring",
@@ -398,5 +399,35 @@ describe("Textures helpers for the web look (since contract 0.8, ADR-0057)", fun
             assert.is_true(ns.Textures.Path(name) ~= nil, name)
         end
         assert.are.equal("shade", ns.Textures.Info("well-shade").kind)
+    end)
+
+    it("ships the aluminium thumb's four textures, and not the old dome", function()
+        local _, ns = bootWeb()
+        local want = {
+            ["thumb-brushed"] = { 64, 64, "fill" },
+            ["thumb-sheen"] = { 32, 32, "fill" },
+            ["thumb-bevel-light"] = { 32, 32, "highlight" },
+            ["thumb-bevel-shade"] = { 32, 32, "shade" },
+        }
+        for name, w in pairs(want) do
+            local info = ns.TextureManifest[name]
+            assert.is_not_nil(info, name)
+            assert.are.same(w, { info.width, info.height, info.kind }, name)
+        end
+        for _, gone in ipairs({ "thumb-body-inner", "thumb-body-outer", "thumb-dome" }) do
+            assert.is_nil(ns.TextureManifest[gone], gone)
+        end
+    end)
+
+    -- Only the hard budget here: the exact total and file count are pinned once, in
+    -- scripts/textures.test.ts's planning check, which sums the same sizes before drawing.
+    it("keeps the library's own textures within 320 KiB (ADR-0057)", function()
+        local _, ns = bootWeb()
+        local bytes = 0
+        for _, info in pairs(ns.TextureManifest) do
+            bytes = bytes + 18 + 4 * info.width * info.height
+        end
+        assert.is_true(bytes > 0, "the manifest lists textures")
+        assert.is_true(bytes <= 327680, bytes .. " bytes")
     end)
 end)
