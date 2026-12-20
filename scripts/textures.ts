@@ -34,7 +34,14 @@
  * Every catalogue texture is drawn from the descriptions in research 20 and spec section 7.2 with
  * the building blocks below; nothing is traced or sampled from another AddOn's art.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { join, resolve } from "node:path";
 import { deflateSync, inflateSync } from "node:zlib";
 
@@ -872,7 +879,7 @@ const CORE_SPRITES: readonly Texture[] = [
 ];
 
 // -------------------------------------------------------------------------------------------------
-// Core: the web look (ADR-0057, spec docs/plan/web-look.md section 7), 51,434 bytes. Our own
+// Core: the web look (ADR-0057, spec docs/plan/web-look.md section 7), 67,836 bytes. Our own
 // drawings of the shapes the vanishs-vault web components describe in CSS; no web code is used.
 // u, v run 0..1 across the texture, v down.
 // -------------------------------------------------------------------------------------------------
@@ -890,31 +897,48 @@ export function ellipseDistance(cu: number, cv: number, ru: number, rv: number) 
 export const faceR = ellipseDistance(0.5, 1.08, 0.9, 0.72);
 /** The button's hover face: an ellipse 94% by 78% centred at 50% 108%. */
 export const faceHoverR = ellipseDistance(0.5, 1.08, 0.94, 0.78);
-/** The switch thumb's body and dome: circles, normalised by the farthest-corner distance. */
-export const thumbBodyR = (u: number, v: number): number => Math.hypot(u - 0.5, v - 0.48) / 0.7214;
-export const thumbDomeR = (u: number, v: number): number => Math.hypot(u - 0.5, v - 0.28) / 0.8766;
-
-/** Linear interpolation through (x, y) stops sorted by x; flat past both ends. */
-export function piecewise(stops: readonly (readonly [number, number])[]) {
-  return (x: number): number => {
-    const first = stops[0];
-    const last = stops[stops.length - 1];
-    if (!first || !last) return 0;
-    if (x <= first[0]) return first[1];
-    for (let i = 1; i < stops.length; i++) {
-      const [x1, y1] = stops[i] ?? last;
-      const [x0, y0] = stops[i - 1] ?? first;
-      if (x <= x1) return y0 + ((y1 - y0) * (x - x0)) / (x1 - x0);
-    }
-    return last[1];
-  };
+/**
+ * The switch thumb's spun-aluminium face (since contract 0.8): (u, v) as a radius, 1 on the circle
+ * inscribed in the texture, and an angle off the top-left to bottom-right diagonal (the light comes
+ * from the top left).
+ */
+export function thumbPolar(u: number, v: number): { r: number; off: number } {
+  const dx = u - 0.5;
+  const dy = v - 0.5;
+  return { r: Math.hypot(dx, dy) / 0.5, off: Math.atan2(dy, dx) + (3 * Math.PI) / 4 };
 }
 
-const domeRamp = piecewise([
-  [0, 0.95],
-  [0.36, 0.2],
-  [0.52, 0],
-]);
+/**
+ * The machined rings: two layers of 1D value noise along the radius, 0..1, the same at every
+ * angle. The face is 11 to 14 px across in game (64 texels, so 4.5 to 6 texels a pixel), so the
+ * rings are coarse: about 2.9 texels a cell for the grooves and 8 for the bands under them, which
+ * still read as two or three bands at 14 px and blur evenly, without shimmer, below that.
+ */
+const fineRings = valueNoise(11, 1, 0x7a11);
+const broadRings = valueNoise(4, 1, 0x51ab);
+export function thumbRings(r: number): number {
+  return clamp01(0.5 * fineRings(r, 0) + 0.5 * broadRings(r, 0));
+}
+
+/**
+ * The bevel's rim on a `size` texture: `band` texels deep inside the edge of the inscribed circle
+ * (and solid past it, where the thumb's mask clips), facing the light or away from it, at most
+ * `peak`.
+ */
+function thumbRim(size: number, band: number, lit: boolean, peak: number): Shape {
+  const c = size / 2;
+  return (x, y) => {
+    const dx = x - c;
+    const dy = y - c;
+    const r = Math.hypot(dx, dy);
+    if (r === 0) return 0;
+    const t = clamp01((r - (c - band)) / band);
+    if (t <= 0) return 0;
+    // Facing the light (top left: -x, -y) or away from it (bottom right).
+    const facing = ((lit ? -1 : 1) * (dx + dy)) / (r * Math.SQRT2);
+    return peak * t ** 1.3 * smoothstep(0, 0.85, facing);
+  };
+}
 
 /**
  * An outline: coverage of a rounded rectangle filling a `size` square with radius `r`, minus the
@@ -1074,30 +1098,52 @@ const CORE_WEB_LOOK: readonly Texture[] = [
     lsm: [],
     alpha: uv(32, 16, (u, v) => clamp01((1 - faceHoverR(u, v)) / 0.52)),
   },
-  // The switch thumb (section 5.4): two body layers over its darkest silver, and a white dome.
+  // The switch thumb (section 5.4, since the aluminium thumb): spun aluminium over its darkest
+  // silver. Brushed rings (lighter metal, its strength in alpha so the base shows between them,
+  // and dimmer across the light's diagonal),
+  // the sheen's two opposite wedges along the light's diagonal, and a narrow bevel: a lit rim at
+  // the top left (highlight) and a shaded rim at the bottom right (shade), 2.75 of 32 texels deep.
   {
-    name: "thumb-body-inner",
-    width: 32,
-    height: 32,
+    name: "thumb-brushed",
+    width: 64,
+    height: 64,
     kind: "fill",
     lsm: [],
-    alpha: uv(32, 32, (u, v) => clamp01(1 - thumbBodyR(u, v) / 0.55)),
+    alpha: uv(64, 64, (u, v) => {
+      // Brighter along the light's diagonal and dimmer across it, so the darker base shows as
+      // the spun metal's two dark wedges between the sheen's bright ones.
+      const { r, off } = thumbPolar(u, v);
+      return (0.25 + 0.6 * thumbRings(r)) * (0.6 + 0.4 * Math.cos(off) ** 2);
+    }),
   },
   {
-    name: "thumb-body-outer",
+    name: "thumb-sheen",
     width: 32,
     height: 32,
     kind: "fill",
     lsm: [],
-    alpha: uv(32, 32, (u, v) => clamp01((1 - thumbBodyR(u, v)) / 0.45)),
+    alpha: uv(32, 32, (u, v) => {
+      const { r, off } = thumbPolar(u, v);
+      const wedge = Math.abs(Math.cos(off)) ** 8;
+      const reach = 0.4 + 0.6 * smoothstep(0.05, 0.7, r);
+      return 0.85 * wedge * reach * (0.8 + 0.2 * thumbRings(r));
+    }),
   },
   {
-    name: "thumb-dome",
+    name: "thumb-bevel-light",
     width: 32,
     height: 32,
-    kind: "fill",
+    kind: "highlight",
     lsm: [],
-    alpha: uv(32, 32, (u, v) => domeRamp(thumbDomeR(u, v))),
+    alpha: thumbRim(32, 2.75, true, 0.85),
+  },
+  {
+    name: "thumb-bevel-shade",
+    width: 32,
+    height: 32,
+    kind: "shade",
+    lsm: [],
+    alpha: thumbRim(32, 2.75, false, 0.9),
   },
   // The switch well's inset shadows (the web's 6% white bottom line is dropped).
   {
@@ -2585,11 +2631,26 @@ export function outputs(
   return out;
 }
 
-/** Writes every texture and the manifest of a target. Returns the paths written and the total bytes. */
+/**
+ * The texture files (.tga, .png) in a folder that a target no longer generates: a texture dropped
+ * from the list leaves its old file behind otherwise. Other files are not ours to judge.
+ */
+function leftovers(outDir: string, data: Map<string, Uint8Array>): string[] {
+  if (!existsSync(outDir)) return [];
+  return readdirSync(outDir)
+    .filter((name) => /\.(tga|png)$/i.test(name) && !data.has(name))
+    .sort()
+    .map((name) => join(outDir, name));
+}
+
+/**
+ * Writes every texture and the manifest of a target, and removes texture files it no longer
+ * generates. Returns the paths written, the total bytes and the paths removed.
+ */
 export function build(
   target: Target = "core",
   outDir: string = TARGETS[target].dir,
-): { files: string[]; bytes: number } {
+): { files: string[]; bytes: number; removed: string[] } {
   const data = outputs(target);
   mkdirSync(outDir, { recursive: true });
   const files: string[] = [];
@@ -2600,7 +2661,9 @@ export function build(
     files.push(path);
     bytes += content.length;
   }
-  return { files, bytes };
+  const removed = leftovers(outDir, data);
+  for (const path of removed) unlinkSync(path);
+  return { files, bytes, removed };
 }
 
 function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
@@ -2625,7 +2688,8 @@ export function check(target: Target = "core", outDir: string = TARGETS[target].
   const { problems } = plan(target);
   if (problems.length > 0) return problems;
   const problemsOut: string[] = [];
-  for (const [name, data] of outputs(target)) {
+  const expected = outputs(target);
+  for (const [name, data] of expected) {
     const path = join(outDir, name);
     if (!existsSync(path))
       problemsOut.push(`textures: ${path} is missing; run bun run textures:build`);
@@ -2635,6 +2699,8 @@ export function check(target: Target = "core", outDir: string = TARGETS[target].
       if (!same) problemsOut.push(`textures: ${path} is stale; run bun run textures:build`);
     }
   }
+  for (const path of leftovers(outDir, expected))
+    problemsOut.push(`textures: ${path} is no longer generated; run bun run textures:build`);
   return problemsOut;
 }
 
@@ -2644,8 +2710,9 @@ if (import.meta.main) {
   switch (command) {
     case "build": {
       for (const target of targets) {
-        const { files, bytes } = build(target);
+        const { files, bytes, removed } = build(target);
         for (const file of files) console.log(`textures: wrote ${file}`);
+        for (const file of removed) console.log(`textures: removed ${file}`);
         console.log(`textures: ${target}: ${files.length} files, ${bytes} bytes`);
       }
       break;

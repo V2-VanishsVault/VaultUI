@@ -9,15 +9,20 @@
  *   bun run check:fonts     hashes, versions, licences (from each file's own name table), licence and
  *                           NOTICE.md files, no unlisted or variable fonts, budgets, catalogs current
  *   bun scripts/fonts.ts pin    after changing a pin: download, and write sha256, licenceSha256,
- *                               version and fetched into fonts.json (nothing is written to addons/)
+ *                               zipSha256, version and fetched into fonts.json (nothing is written
+ *                               to addons/)
  *
  * Every file is a static TTF the designer or foundry itself publishes in its own repository, pinned
- * to a commit. Nothing here changes a font: no renaming, subsetting or instancing (ADR-0045). The
+ * to a commit, or a member of a release zip the family's own repository publishes (Fira Code ships
+ * its TTFs only there). A zip pin records the zip's URL and SHA-256, the member's path and the
+ * member's own SHA-256; fetch checks both hashes. The zip reader below is our own (stored and
+ * deflated members, no zip64), using node:zlib for inflate. Nothing here changes a font: no renaming, subsetting or instancing (ADR-0045). The
  * TrueType reader below is our own and reads only the tables the catalog needs.
  */
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
+import { inflateRawSync } from "node:zlib";
 
 const ROOT = resolve(import.meta.dir, "..");
 export const MANIFEST_PATH = join(ROOT, "tools", "fonts", "fonts.json");
@@ -31,10 +36,15 @@ export const TARGET_DIRS: Record<Target, string> = {
   media: join(ROOT, "addons", "VaultUI_Media", "Fonts"),
 };
 
-/** Font bytes each target may hold (font files only, binary units like the texture budgets). */
+/**
+ * Font bytes each target may hold (font files only, binary units like the texture budgets). Raised
+ * on 2026-12-19 by the owner's choice: core from 400 KiB to 496 KiB to hold Fredoka (473.1 KiB used),
+ * media from 2 MiB to 3 MiB so Overpass, Public Sans and Fira Code keep Regular and Bold
+ * (2,804.9 KiB used).
+ */
 export const BUDGETS: Record<Target, number> = {
-  core: 400 * 1024,
-  media: 2 * 1024 * 1024,
+  core: 496 * 1024,
+  media: 3 * 1024 * 1024,
 };
 
 /**
@@ -82,6 +92,12 @@ export type FontEntry = {
   licenceNote?: string;
   /** The family is meant for headings only (the Fonts page tags it). */
   headingsOnly?: boolean;
+  /**
+   * A release-zip pin: `url` is the zip (a release asset of `repository`), `zipSha256` the zip's
+   * hash, `zipMember` the font's path inside it; `sha256` stays the font file's own hash.
+   */
+  zipSha256?: string;
+  zipMember?: string;
 };
 
 export type Manifest = { $comment?: string; files: FontEntry[] };
@@ -111,8 +127,30 @@ export function validateManifest(manifest: Manifest): string[] {
     if (e.weight !== 400 && e.weight !== 700) problems.push(`${where}: weight must be 400 or 700`);
     if (!/^[A-Za-z0-9]+$/.test(e.folder)) problems.push(`${where}: bad folder`);
     if (!/^[0-9a-f]{40}$/.test(e.commit)) problems.push(`${where}: commit must be a full SHA`);
+    const zipped = e.zipMember !== undefined;
+    if (zipped) {
+      const release = `${e.repository}/releases/download/`;
+      if (!e.repository.startsWith("https://github.com/") || !e.url.startsWith(release)) {
+        problems.push(
+          `${where}: url must be a release asset of the entry's repository (${release})`,
+        );
+      } else if (!e.url.endsWith(".zip")) {
+        problems.push(`${where}: a release-zip url must end in .zip`);
+      }
+      const member = e.zipMember ?? "";
+      if (
+        !member.toLowerCase().endsWith(".ttf") ||
+        member.startsWith("/") ||
+        member.split("/").some((part) => part === ".." || part === "")
+      ) {
+        problems.push(`${where}: zipMember must be a relative .ttf path inside the zip`);
+      }
+      if (e.zipSha256 === undefined) problems.push(`${where}: a release-zip pin needs zipSha256`);
+    } else if (e.zipSha256 !== undefined) {
+      problems.push(`${where}: zipSha256 needs zipMember`);
+    }
     for (const [field, url] of [
-      ["url", e.url],
+      ["url", zipped ? undefined : e.url],
       ["licenceUrl", e.licenceUrl],
       ["noticeUrl", e.noticeUrl],
     ] as const) {
@@ -127,9 +165,10 @@ export function validateManifest(manifest: Manifest): string[] {
         problems.push(`${where}: ${field} is not pinned to the entry's commit`);
       }
     }
-    if (!e.url.toLowerCase().endsWith(".ttf")) problems.push(`${where}: url must be a .ttf file`);
-    if (!/^(OFL\.txt|LICENSE\.txt|LICENSE\.md)$/.test(e.licenceFile)) {
-      problems.push(`${where}: licenceFile must be OFL.txt, LICENSE.txt or LICENSE.md`);
+    if (!zipped && !e.url.toLowerCase().endsWith(".ttf"))
+      problems.push(`${where}: url must be a .ttf file`);
+    if (!/^(OFL\.txt|LICENSE|LICENSE\.txt|LICENSE\.md)$/.test(e.licenceFile)) {
+      problems.push(`${where}: licenceFile must be OFL.txt, LICENSE, LICENSE.txt or LICENSE.md`);
     }
     if (e.licence === "Apache-2.0" && e.licenceFile !== "LICENSE.txt") {
       problems.push(`${where}: Apache-2.0 fonts ship LICENSE.txt`);
@@ -155,7 +194,9 @@ export function readManifest(path: string = MANIFEST_PATH): Manifest {
   return JSON.parse(readFileSync(path, "utf8")) as Manifest;
 }
 
+/** The font's file name: the zip member's for a release-zip pin, else the URL's. */
 export function fileName(entry: FontEntry): string {
+  if (entry.zipMember !== undefined) return basename(entry.zipMember);
   return basename(new URL(entry.url).pathname);
 }
 
@@ -165,6 +206,61 @@ export function fontPath(entry: FontEntry, dirs: Record<Target, string> = TARGET
 
 export function sha256(bytes: Uint8Array): string {
   return createHash("sha256").update(bytes).digest("hex");
+}
+
+// ---------------------------------------------------------------------------------------------
+// Zip reader (our own; one member out of a release archive)
+
+const le16 = (b: DataView, o: number) => b.getUint16(o, true);
+const le32 = (b: DataView, o: number) => b.getUint32(o, true);
+
+/**
+ * The bytes of one member of a zip, found through the central directory. Stored (0) and deflated
+ * (8) members only; refuses zip64, encrypted members and a size that disagrees with the directory.
+ */
+export function unzipMember(zip: Uint8Array, member: string): Uint8Array {
+  const view = new DataView(zip.buffer, zip.byteOffset, zip.byteLength);
+  let end = -1;
+  for (let i = zip.length - 22; i >= Math.max(0, zip.length - 22 - 0xffff); i--) {
+    if (le32(view, i) === 0x06054b50) {
+      end = i;
+      break;
+    }
+  }
+  if (end < 0) throw new Error("not a zip: no end of central directory");
+  const count = le16(view, end + 10);
+  const cdOffset = le32(view, end + 16);
+  if (count === 0xffff || cdOffset === 0xffffffff) throw new Error("zip64 archives are not read");
+  const decoder = new TextDecoder();
+  let at = cdOffset;
+  for (let i = 0; i < count; i++) {
+    if (at + 46 > zip.length || le32(view, at) !== 0x02014b50)
+      throw new Error("not a zip: bad central directory");
+    const flags = le16(view, at + 8);
+    const method = le16(view, at + 10);
+    const compressed = le32(view, at + 20);
+    const size = le32(view, at + 24);
+    const nameLength = le16(view, at + 28);
+    const extraLength = le16(view, at + 30);
+    const commentLength = le16(view, at + 32);
+    const local = le32(view, at + 42);
+    const name = decoder.decode(zip.subarray(at + 46, at + 46 + nameLength));
+    at += 46 + nameLength + extraLength + commentLength;
+    if (name !== member) continue;
+    if (flags & 1) throw new Error(`zip member ${member} is encrypted`);
+    if (local + 30 > zip.length || le32(view, local) !== 0x04034b50)
+      throw new Error(`zip member ${member}: bad local header`);
+    const start = local + 30 + le16(view, local + 26) + le16(view, local + 28);
+    const data = zip.subarray(start, start + compressed);
+    let out: Uint8Array;
+    if (method === 0) out = new Uint8Array(data);
+    else if (method === 8) out = new Uint8Array(inflateRawSync(data));
+    else throw new Error(`zip member ${member}: compression method ${method} is not read`);
+    if (out.length !== size)
+      throw new Error(`zip member ${member}: ${out.length} bytes, the directory says ${size}`);
+    return out;
+  }
+  throw new Error(`zip has no member ${member}`);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -507,6 +603,19 @@ export function notice(entries: readonly FontEntry[]): string {
     `- Licence: ${first.licence}, the text in \`${first.licenceFile}\` (from <${first.licenceUrl}>)`,
   ];
   if (first.noticeUrl) lines.push(`- Notice: \`NOTICE\` (from <${first.noticeUrl}>)`);
+  const zips = new Map<string, FontEntry[]>();
+  for (const e of entries) {
+    if (e.zipMember === undefined) continue;
+    const list = zips.get(e.url) ?? [];
+    list.push(e);
+    zips.set(e.url, list);
+  }
+  for (const [url, members] of zips) {
+    const paths = members.map((e) => `\`${e.zipMember}\``).join(", ");
+    lines.push(
+      `- Release archive: <${url}> (SHA-256 \`${members[0]?.zipSha256 ?? ""}\`); the files are its ${paths}, unmodified`,
+    );
+  }
   if (first.licenceNote) lines.push(`- Note: ${first.licenceNote}`);
   lines.push(
     "",
@@ -567,12 +676,34 @@ export async function fetchAll(
   };
   const problems: string[] = [];
   for (const e of manifest.files) {
-    if (!e.sha256 || !e.licenceSha256 || (e.noticeUrl && !e.noticeSha256)) {
+    if (
+      !e.sha256 ||
+      !e.licenceSha256 ||
+      (e.noticeUrl && !e.noticeSha256) ||
+      (e.zipMember !== undefined && !e.zipSha256)
+    ) {
       problems.push(`${e.key}: not pinned (empty sha256); run bun scripts/fonts.ts pin`);
       continue;
     }
-    const font = await download(e.url);
-    if (sha256(font) !== e.sha256) problems.push(`${e.key}: ${e.url} does not match its sha256`);
+    let font: Uint8Array;
+    let source = e.url;
+    if (e.zipMember !== undefined) {
+      const zip = await download(e.url);
+      if (sha256(zip) !== e.zipSha256) {
+        problems.push(`${e.key}: ${e.url} does not match its zipSha256`);
+        continue;
+      }
+      source = `${e.url} member ${e.zipMember}`;
+      try {
+        font = unzipMember(zip, e.zipMember);
+      } catch (err) {
+        problems.push(`${e.key}: ${(err as Error).message}`);
+        continue;
+      }
+    } else {
+      font = await download(e.url);
+    }
+    if (sha256(font) !== e.sha256) problems.push(`${e.key}: ${source} does not match its sha256`);
     else if (readFont(font).variable) problems.push(`${e.key}: is a variable font (fvar)`);
     writes.set(fontPath(e, dirs), font);
     const lic = await download(e.licenceUrl);
@@ -605,16 +736,29 @@ export async function pin(
   today = isoDate(),
 ): Promise<Manifest> {
   const files: FontEntry[] = [];
+  const cache = new Map<string, Uint8Array>();
+  const download = async (url: string) => {
+    const known = cache.get(url);
+    if (known) return known;
+    const bytes = await get(url);
+    cache.set(url, bytes);
+    return bytes;
+  };
   for (const e of manifest.files) {
-    const font = await get(e.url);
+    const archive = e.zipMember !== undefined ? await download(e.url) : undefined;
+    const font =
+      archive !== undefined && e.zipMember !== undefined
+        ? unzipMember(archive, e.zipMember)
+        : await download(e.url);
     const info = readFont(font);
     if (info.variable)
       throw new Error(`${e.key}: is a variable font (fvar); drop the family (ADR-0045)`);
     const fontSha = sha256(font);
     const next: FontEntry = { ...e, version: info.names.get(5) ?? "", sha256: fontSha };
+    if (archive !== undefined) next.zipSha256 = sha256(archive);
     if (fontSha !== e.sha256 || !e.fetched) next.fetched = today;
-    next.licenceSha256 = sha256(await get(e.licenceUrl));
-    if (e.noticeUrl) next.noticeSha256 = sha256(await get(e.noticeUrl));
+    next.licenceSha256 = sha256(await download(e.licenceUrl));
+    if (e.noticeUrl) next.noticeSha256 = sha256(await download(e.noticeUrl));
     files.push(next);
   }
   return { ...manifest, files };

@@ -4,7 +4,7 @@
  * the shapes of key textures, the building blocks, the manifests and the staleness check.
  */
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -25,7 +25,6 @@ import {
   outputs,
   PILL_CAP,
   PROBE_PNG,
-  piecewise,
   plan,
   plannedBytes,
   polarWarp,
@@ -44,7 +43,6 @@ import {
   TEXTURES,
   type Texture,
   texturesFor,
-  thumbDomeR,
   valueNoise,
   voronoi,
   warp,
@@ -100,9 +98,10 @@ const WEB_LOOK: Record<
   "face-hover-a": { width: 64, height: 32, kind: "fill" },
   "face-hover-b": { width: 32, height: 16, kind: "fill" },
   "face-hover-c": { width: 32, height: 16, kind: "fill" },
-  "thumb-body-inner": { width: 32, height: 32, kind: "fill" },
-  "thumb-body-outer": { width: 32, height: 32, kind: "fill" },
-  "thumb-dome": { width: 32, height: 32, kind: "fill" },
+  "thumb-brushed": { width: 64, height: 64, kind: "fill" },
+  "thumb-sheen": { width: 32, height: 32, kind: "fill" },
+  "thumb-bevel-light": { width: 32, height: 32, kind: "highlight" },
+  "thumb-bevel-shade": { width: 32, height: 32, kind: "shade" },
   "well-shade": { width: 32, height: 16, kind: "shade" },
   "focus-ring": { width: 32, height: 32, kind: "fill", slice: 12, stroke: 1.5 },
   "field-ring": { width: 32, height: 32, kind: "fill", slice: 10, stroke: 2.25 },
@@ -284,14 +283,17 @@ describe("the planning check (ADR-0048)", () => {
     expect(sumBytes(CORE_NEW)).toBe(28_952);
   });
 
-  test("VCL: the web look's 13 textures, 51,434 bytes, 304,508 in all (46 files)", () => {
+  // The one place the library's exact total and file count are pinned (320,910 bytes, 47 files):
+  // textures_spec.lua checks only the hard 320 KiB budget against the manifest.
+  test("VCL: the web look's 14 textures, 67,836 bytes; the library's total is the three groups", () => {
     const names = Object.keys(WEB_LOOK);
     for (const name of names) expect(byName(name).target ?? "core").toBe("core");
-    expect(sumBytes(names)).toBe(51_434);
-    expect(plan("core").bytes).toBe(224_122 + 28_952 + 51_434);
-    expect(plan("core").bytes).toBe(304_508);
-    expect(texturesFor("core").length).toBe(21 + 12 + 13);
-    expect(TARGETS.core.budget - plan("core").bytes).toBe(23_172);
+    expect(sumBytes(names)).toBe(67_836);
+    expect(plan("core").bytes).toBe(224_122 + 28_952 + 67_836);
+    expect(texturesFor("core").length).toBe(21 + 12 + 14);
+    // The old dome thumb is gone: the aluminium thumb supersedes it.
+    for (const gone of ["thumb-body-inner", "thumb-body-outer", "thumb-dome"])
+      expect(TEXTURES.some((t) => t.name === gone)).toBe(false);
   });
 
   test("media: 65 textures in the six groups of section 7.2, 2,277,522 bytes", () => {
@@ -533,33 +535,64 @@ describe("the texture set", () => {
     expect(alphaAt("face-hover-c", 16, 15)).toBe(255);
   });
 
-  test("the switch thumb: a body ramp and a dome peaking near (.5, .28)", () => {
-    expect(thumbDomeR(0.5, 0.28)).toBe(0);
-    const ramp = piecewise([
-      [0, 0.95],
-      [0.36, 0.2],
-      [0.52, 0],
-    ]);
-    expect(ramp(0)).toBeCloseTo(0.95, 6);
-    expect(ramp(0.36)).toBeCloseTo(0.2, 6);
-    expect(ramp(0.44)).toBeCloseTo(0.1, 6);
-    expect(ramp(0.9)).toBe(0);
-    // The texels around (.5, .28) of a 32 x 32 texture: (15..16, 8..9).
-    for (const [x, y] of [
-      [15, 8],
-      [16, 8],
-      [15, 9],
-      [16, 9],
-    ] as const)
-      expect(alphaAt("thumb-dome", x, y)).toBeGreaterThan(0.85 * 255);
-    expect(alphaAt("thumb-dome", 0, 31)).toBe(0);
-    expect(alphaAt("thumb-dome", 16, 31)).toBeLessThan(alphaAt("thumb-dome", 16, 12));
-    // The inner body is solid only near its centre; the outer one fades only toward the corners.
-    expect(alphaAt("thumb-body-inner", 16, 15)).toBeGreaterThan(240);
-    expect(alphaAt("thumb-body-inner", 0, 0)).toBe(0);
-    expect(alphaAt("thumb-body-outer", 16, 15)).toBe(255);
-    expect(alphaAt("thumb-body-outer", 0, 31)).toBeLessThan(30);
-    expect(alphaAt("thumb-body-outer", 0, 0)).toBeLessThan(alphaAt("thumb-body-outer", 4, 4));
+  test("thumb-brushed: concentric rings coarse enough to read at 14 px, dimmer across the light's diagonal", () => {
+    // Along the radius to the right of the centre (row 32 of 64), the rings rise and fall
+    // smoothly: the face is 11 to 14 px in game (4.5 to 6 texels a pixel), so rings a texel or
+    // so apart blur to flat gray or shimmer. The mean second difference measures how much the
+    // alpha changes direction from texel to texel (about 19 for rings 1.2 texels a cell, about 6
+    // at 2.9 texels a cell).
+    const row = Array.from({ length: 28 }, (_, i) => alphaAt("thumb-brushed", 33 + i, 32));
+    let bend = 0;
+    for (let i = 1; i < row.length - 1; i++)
+      bend += Math.abs((row[i - 1] ?? 0) - 2 * (row[i] ?? 0) + (row[i + 1] ?? 0));
+    expect(bend / (row.length - 2)).toBeLessThanOrEqual(9);
+    expect(Math.max(...row) - Math.min(...row)).toBeGreaterThan(40);
+    // Concentric: the same radius reads the same to the left, above and below.
+    for (const d of [5, 11, 17, 23]) {
+      const right = alphaAt("thumb-brushed", 32 + d, 32);
+      expect(Math.abs(alphaAt("thumb-brushed", 31 - d, 32) - right)).toBeLessThan(40);
+    }
+    // Dimmer across the diagonal (top right) than along it (top left), at the same radius.
+    // The same radius, so the same ring: only the angle differs (1 along it, 0.6 across).
+    const along = alphaAt("thumb-brushed", 10, 10);
+    const across = alphaAt("thumb-brushed", 53, 10);
+    expect(across).toBeLessThan(along * 0.65);
+    expect(across).toBeGreaterThan(along * 0.55);
+    // Never clear and never solid, so the base shows between the rings.
+    for (const a of row) {
+      expect(a).toBeGreaterThan(40);
+      expect(a).toBeLessThan(240);
+    }
+  });
+
+  test("thumb-sheen: two opposite bright wedges on the top-left to bottom-right diagonal", () => {
+    const tl = alphaAt("thumb-sheen", 8, 8);
+    const br = alphaAt("thumb-sheen", 23, 23);
+    expect(tl).toBeGreaterThan(150);
+    expect(Math.abs(tl - br)).toBeLessThan(8);
+    // Across the other diagonal it is dark.
+    expect(alphaAt("thumb-sheen", 23, 8)).toBeLessThan(20);
+    expect(alphaAt("thumb-sheen", 8, 23)).toBeLessThan(20);
+    // A wedge: at the same radius it narrows off its axis.
+    expect(alphaAt("thumb-sheen", 5, 12)).toBeLessThan(tl);
+  });
+
+  test("thumb-bevel: a narrow lit rim at the top left and a shaded rim at the bottom right", () => {
+    // On the rim (radius about 16 of 16 texels), along the diagonal.
+    expect(alphaAt("thumb-bevel-light", 4, 4)).toBeGreaterThan(150);
+    expect(alphaAt("thumb-bevel-light", 27, 27)).toBe(0);
+    expect(alphaAt("thumb-bevel-shade", 27, 27)).toBeGreaterThan(150);
+    expect(alphaAt("thumb-bevel-shade", 4, 4)).toBe(0);
+    // Narrow: clear four texels in from the edge, and at the centre.
+    for (const name of ["thumb-bevel-light", "thumb-bevel-shade"]) {
+      expect(alphaAt(name, 16, 16)).toBe(0);
+      expect(alphaAt(name, 16, 4)).toBeLessThan(10);
+      expect(alphaAt(name, 4, 16)).toBeLessThan(10);
+      expect(alphaAt(name, 27, 16)).toBeLessThan(10);
+    }
+    // The top edge's middle is lit, less than the diagonal; the right edge's middle is shaded.
+    expect(alphaAt("thumb-bevel-light", 16, 0)).toBeGreaterThan(60);
+    expect(alphaAt("thumb-bevel-shade", 31, 16)).toBeGreaterThan(60);
   });
 
   test("well-shade: darkest along the top, clear outside the pill, a shade for MOD", () => {
@@ -806,6 +839,23 @@ describe("manifests and check", () => {
   test("the checked-in files of both targets are current", () => {
     expect(check("core")).toEqual([]);
     expect(check("media")).toEqual([]);
+  });
+
+  test("check reports a texture file the list no longer has, and build removes it", () => {
+    const dir = mkdtempSync(join(tmpdir(), "vcl-textures-old-"));
+    dirs.push(dir);
+    build("core", dir);
+    // A texture dropped from the list (the old dome thumb, say) and an unrelated file.
+    writeFileSync(join(dir, "thumb-dome.tga"), new Uint8Array(18));
+    writeFileSync(join(dir, "NOTES.txt"), "kept\n");
+    expect(check("core", dir)).toEqual([
+      `textures: ${join(dir, "thumb-dome.tga")} is no longer generated; run bun run textures:build`,
+    ]);
+    const { removed } = build("core", dir);
+    expect(removed).toEqual([join(dir, "thumb-dome.tga")]);
+    expect(existsSync(join(dir, "thumb-dome.tga"))).toBe(false);
+    expect(existsSync(join(dir, "NOTES.txt"))).toBe(true);
+    expect(check("core", dir)).toEqual([]);
   });
 
   test("check reports missing and stale files, and compares the PNG by its pixels", () => {
