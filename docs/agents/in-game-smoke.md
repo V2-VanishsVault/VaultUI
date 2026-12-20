@@ -88,9 +88,10 @@ A step with a page in its "Window page" column can now also be checked on that p
 | The web look: button faces, hover, press and ripple, fields, switch, select, frames, the title bar swatch, probes W-P1 to W-P4 | VaultComponentsLib, VaultUI | [Web look](#web-look-vaultcomponentslib-vaultui) | Not run yet |
 | First-use font labels, four color settings and their commands, graded nav headings, tinted bevels, the aluminium switch thumb | VaultUI, VaultComponentsLib | [Window and style round](#window-and-style-round-vaultui-vaultcomponentslib) | Not run yet |
 | The window as a card: accent frame, title gradient, glowing dividers, no sidebar divider, body lighter than the sidebar, the dark-glow shadow, Appearance scrolling as one | VaultUI, VaultComponentsLib | [Window as a card](#window-as-a-card-vaultui-vaultcomponentslib) | Not run yet |
-| Nav labels on a fresh client, gradient headings on every page, the title band in the accent's family, the icon mode switch | VaultUI, VaultComponentsLib | [Headings, header and mode switch](#headings-header-and-mode-switch-vaultui-vaultcomponentslib) | Not run yet |
+| Nav labels on a fresh client, headings on every page (plain white or near-black since ADR-0069), the title band in the accent's family, the icon mode switch | VaultUI, VaultComponentsLib | [Headings, header and mode switch](#headings-header-and-mode-switch-vaultui-vaultcomponentslib) | Not run yet |
 | Section links in the sidebar, the section mark while scrolling, Corner Lock on the selected swatches, no title bar swatch, Marching Ants, Light Pillar and Flash on the shared ticker; since ADR-0066 the title band per hue, dark text on bright bands, the selected item's gradient, dividers under every heading, Corner Lock on all four pickers, no Mode row | VaultUI, VaultComponentsLib | [Section links and glows](#section-links-and-glows-vaultui-vaultcomponentslib) | Not run yet |
 | Fredoka SemiBold headings, Overpass, Public Sans and Fira Code on the Fonts page, Fira Code's ligatures, the sidebar scroll bar shown on hover or the wheel and its fade | All four | [Fonts and the hover scroll bar](#fonts-and-the-hover-scroll-bar-all-four-addons) | Not run yet |
+| Plain white or near-black headings with the gradient dividers kept, the title "VaultUI" in Fredoka | VaultUI, VaultComponentsLib | [Plain headings and the Fredoka title](#plain-headings-and-the-fredoka-title-vaultui-vaultcomponentslib) | Not run yet |
 
 ### Foundation load (all three AddOns)
 
@@ -526,16 +527,16 @@ Notes: screenshots of steps 2, 4, 6, 8 and 9 help most. Say how the dark glow re
 ### Headings, header and mode switch (VaultUI, VaultComponentsLib)
 
 - Branch and commit: the commit that adds `VCL.GradientText` (`addons/VaultComponentsLib/Components/Text.lua`), `Window.TitleBand` (`addons/VaultUI/Core/Window.lua`) and the per-size first-use key (`addons/VaultComponentsLib/Core/Paint.lua`).
-- Decision: [ADR-0064](../decisions/ADR-0064-headings-header-gradient-and-mode-switch.md). It changes step 2 of [Window as a card](#window-as-a-card-vaultui-vaultcomponentslib): the title bar now runs top to bottom, and the Dark and Light tabs are a switch.
+- Decision: [ADR-0064](../decisions/ADR-0064-headings-header-gradient-and-mode-switch.md); steps 3 to 5 as changed by [ADR-0069](../decisions/ADR-0069-plain-headings-and-a-fredoka-window-title.md) (plain `$foreground` headings, the title in Fredoka). It changes step 2 of [Window as a card](#window-as-a-card-vaultui-vaultcomponentslib): the title bar now runs top to bottom, and the Dark and Light tabs are a switch.
 - Setup: Enable VaultComponentsLib, VaultUI and Lightning Bug (VaultUI Media too, if you use it). **Quit the game fully and start it again** before step 1: a `/reload` does not clear the client's font cache. Default colors (`/vui accent default`, `/vui secondary default`, `/vui tertiary default`, `/vui background default`) from the session before, dark mode, "Show developer pages" on. Do not open the window, or click anything in it, before step 1.
 
 | # | Do | Expect | Window page | Result |
 | --- | --- | --- | --- | --- |
 | 1 | After the fresh start, type `/vui` once and do not click | Every navigation label is readable at once (or within about a second), the selected one and every other one, "Developer" heading included. Note any label that is empty and whether it shows after a second | any | |
 | 2 | Click Components, Fonts, Media and Motion for the first time (pages not opened yet) | Their tab labels, headings and text show at once or within about a second; nothing stays empty until clicked | Components, Fonts, Media, Motion | |
-| 3 | Look at each page's title and section headings: Appearance, Motion, About, Palette, Textures, Gradients, Class colors, Media, Components, Testing, Fonts (its "Fonts" heading and the list's group headings, Clean to From other AddOns) | Each is large (the size of "Developer"), in the headings font, colored letter by letter from the accent to the secondary to the tertiary color. Nothing overlaps; there is room between a heading and what follows | every page | |
-| 4 | `/vui mode light` and look at the same headings and the "Developer" heading | Still graded, a little darker where needed, and every letter readable on the page | every page | |
-| 5 | Look at the title bar, in dark and light mode | Shaded top to bottom, lighter at the top and darker at the bottom, in the accent's color, darker overall than before. "VaultUI" and the version are solid (not graded) and read clearly. The X still reads | any | |
+| 3 | Look at each page's title and section headings: Appearance, Motion, About, Palette, Textures, Gradients, Class colors, Media, Components, Testing, Fonts (its "Fonts" heading and the list's group headings, Clean to From other AddOns) | Each is large (the size of "Developer"), in the headings font (Fredoka), in plain white (dark mode), with the gradient divider underneath; no letter-by-letter colors (since [ADR-0069](../decisions/ADR-0069-plain-headings-and-a-fredoka-window-title.md)). Nothing overlaps; there is room between a heading and what follows | every page | |
+| 4 | `/vui mode light` and look at the same headings and the "Developer" heading | Plain near-black (since [ADR-0069](../decisions/ADR-0069-plain-headings-and-a-fredoka-window-title.md)), every letter readable on the page, the gradient divider still under each | every page | |
+| 5 | Look at the title bar, in dark and light mode | Shaded top to bottom, lighter at the top and darker at the bottom, in the accent's color, darker overall than before. "VaultUI" and the version are solid (not graded) and read clearly; since [ADR-0069](../decisions/ADR-0069-plain-headings-and-a-fredoka-window-title.md) "VaultUI" is in Fredoka (round letters, heavier than the version), the version in the body font. The X still reads | any | |
 | 6 | `/vui accent royal`, `/vui accent gold`, `/vui accent #ffff00` (yellow), `/vui accent #8040c0` (a hex purple), `/vui accent forest`; each in light and dark mode | The band follows each accent at once and stays in that color's family. Title, version and the swatch's frame read on every one. Gold and the greens may look nearly flat: say whether that is acceptable. Then `/vui accent default` | any | |
 | 7 | Look at the mode switch left of the X, in dark mode, then click it | A wide rounded well in the secondary color (strawberry by default) with a round light thumb a little taller than the well. In dark mode the thumb is at the right with a moon on it and a sun in the well's empty end. The click slides the thumb left; the mode turns light and the thumb shows a sun, the well a moon | any | |
 | 8 | Click the switch again; then `/vui mode light`, then `/vui mode dark` from chat | Back to dark with the moon. After each chat command the switch follows (thumb and icons on the right side), without sliding back and forth | any | |
@@ -592,7 +593,7 @@ Notes: screenshots of steps 2, 4, 5, 7 and 11 help most. If the mark in step 4 d
 
 | # | Do | Expect | Window page | Result |
 | --- | --- | --- | --- | --- |
-| 1 | `/vui` and look at every page title, section heading and the navigation's "Developer" heading (developer pages on) | Headings are in Fredoka: round, friendly letters, clearly heavier than the body text (SemiBold, not a thin Medium). Still graded from accent to tertiary, with the divider under them. Nothing overlaps or is cut off | every page | |
+| 1 | `/vui` and look at every page title, section heading and the navigation's "Developer" heading (developer pages on) | Headings are in Fredoka: round, friendly letters, clearly heavier than the body text (SemiBold, not a thin Medium). Plain white, not graded (since [ADR-0069](../decisions/ADR-0069-plain-headings-and-a-fredoka-window-title.md)), with the gradient divider under them. Nothing overlaps or is cut off | every page | |
 | 2 | Fonts page: open the Headings dropdown | Fredoka is listed (drawn in itself) and selected. "Game default" is offered | Fonts | |
 | 3 | Pick "Game default" under Headings, look at a page, then pick Fredoka again; `/reload` | The headings switch to the game font and back at once. After the reload Fredoka is still chosen | Fonts, any | |
 | 4 | Fonts page: look at the font list | Overpass and Public Sans under Clean, Fira Code under Mono, each drawn in itself with a readable sample. Fredoka under Clean tagged "Headings only" and "No Russian letters". JetBrains Mono is not listed | Fonts | |
@@ -610,3 +611,21 @@ Notes: screenshots of steps 2, 4, 5, 7 and 11 help most. If the mark in step 4 d
 | 16 | Fight a target dummy with the window open; hover and scroll the navigation, change fonts | All works; no "Interface action failed"; no Lightning Bug errors | any | |
 
 Notes: screenshots of steps 1, 4 and 7 help most. On a Russian client, also check that headings draw in the game font and that the Headings dropdown lists Fredoka under "Not available"; Overpass and Fira Code are offered for Body and Monospace.
+
+### Plain headings and the Fredoka title (VaultUI, VaultComponentsLib)
+
+- Branch and commit: the commit that adds `COMPONENTS` (`addons/VaultUI/Modules/Style.lua`), `titleParts` (`addons/VaultUI/Core/Window.lua`) and the plain text part in `Kit.Heading` (`addons/VaultUI/Core/WindowKit.lua`).
+- Decision: [ADR-0069](../decisions/ADR-0069-plain-headings-and-a-fredoka-window-title.md). It changes steps 3 to 5 of [Headings, header and mode switch](#headings-header-and-mode-switch-vaultui-vaultcomponentslib) and step 1 of [Fonts and the hover scroll bar](#fonts-and-the-hover-scroll-bar-all-four-addons).
+- Setup: Enable VaultComponentsLib and VaultUI (VaultUI Media and Lightning Bug too, if you use them). No new files, so a `/reload` is enough. Default colors, dark mode, Fredoka under Headings on the Fonts page, "Show developer pages" on. An English (or other Western) client.
+
+| # | Do | Expect | Window page | Result |
+| --- | --- | --- | --- | --- |
+| 1 | `/vui` and look at every page title, section heading, the Fonts list's group headings and the navigation's "Developer" heading | Plain white, one color, no letter-by-letter accent colors. Large, in Fredoka. The gradient divider is still under each heading and under "Developer" | every page | |
+| 2 | Look at the selected page's row in the navigation | Still filled with the accent, secondary and tertiary gradient, fading to black, with a white label | any | |
+| 3 | `/vui mode light` and repeat step 1 | Plain near-black, readable on the page; the dividers still graded | every page | |
+| 4 | Look at the title bar in both modes | "VaultUI" is in Fredoka (round letters), in the same color and size as before; the version beside it stays in the body font | any | |
+| 5 | `/vui accent gold`, then `/vui accent royal`, in both modes | "VaultUI" stays in Fredoka after each change (the band's repaint keeps the font) and reads on the band | any | |
+| 6 | Fonts page: pick "Game default" under Headings, look at the title bar and a page; then pick Fredoka again | The title and the headings switch to the game font and back together; the headings stay plain | Fonts, any | |
+| 7 | If you have a way to turn VaultUI's Style module off (none from chat today; skip otherwise), turn it off and look at page titles | Still plain, not graded | any | |
+
+Notes: a screenshot of step 1 and one of step 3 help most. On a Russian, Korean or Chinese client Fredoka is not registered, so the title and the headings draw in the game font; they should still be plain white or near-black.

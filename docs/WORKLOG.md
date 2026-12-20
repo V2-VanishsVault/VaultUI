@@ -2,6 +2,26 @@
 
 A running record of where the work stands, newest first, so a paused session (human or agent) can pick up without losing anything. Decisions are not recorded here: they live in [`decisions/`](decisions/). Findings live in [`research/`](research/).
 
+## 2026-12-20
+
+### Session 26: plain headings and a Fredoka window title
+
+- The owner's request of 2026-12-20: the window title in Fredoka; headings without the gradient, in white or black, since the gradient dividers are enough. Built test first (11 new assertions failed before the code) and reviewed. Decision: [ADR-0069](decisions/ADR-0069-plain-headings-and-a-fredoka-window-title.md) (amends ADR-0062, ADR-0064, ADR-0066, ADR-0067).
+- Built (VaultUI only; VaultComponentsLib unchanged, its Base heading keeps the gradient for third-party styles):
+  - `Modules/Style.lua`: the VaultUI style passes `components = COMPONENTS`, overriding the Text heading variant's text part with `stops = false` and `color = "$foreground"`.
+  - `Core/WindowKit.lua`: `Kit.Heading` passes the same text part, so headings stay plain with the Style module off.
+  - `Core/Window.lua`: `titleParts(color)` puts the title in `font = "display"` on build and on every band repaint; `versionParts(color)` keeps the version in the body font; the nav heading is the plain `L["Developer"]` with `HEADING_PARTS` color `$foreground`; `HEADING_STOPS`, `HEADING_ON`, `headingText` and the `plain` field removed.
+  - `Core/Version.lua`: `GradientText` left `VCL_NEEDS`; `ReadableGradient` stays (Tabs `selectedGradient`).
+  - The gradient dividers, the nav heading's Separator and `NAV_SELECTED_STOPS` are unchanged.
+- Docs: ADR-0069 and its index row (notes on the 0062, 0064, 0066 and 0067 rows); VaultUI's CLAUDE.md and README; [vaultui-window.md](plan/vaultui-window.md) (text sizes, the title, group headings); a new "Plain headings and the Fredoka title" checklist in [in-game-smoke.md](agents/in-game-smoke.md), with the older heading steps marked as changed.
+- Tests: VaultUI 467 passed, VaultComponentsLib 735 passed, 0 failed; luacheck, `stylua --check`, the Lua parse (LuaJIT plus the syntax scan), Biome and rumdl clean; `bun run check` exit 0.
+- Follow-ups (not done):
+  - About 92 files under `addons/VaultUI_Media/` show only a file-mode change (100644 to 100755), not part of this work: leave them out of the commit or check `core.fileMode`.
+  - The CI run on PR #1 timed out once in "manifests and check" (`scripts/textures.test.ts`, 5 s limit); it passes locally.
+  - A CHANGELOG entry for VaultUI (headings plain, title in Fredoka).
+- Only the game can show: plain white and near-black headings in Fredoka with the gradient divider under them; "VaultUI" in Fredoka on every band color after a repaint; the game font on ruRU, koKR, zhCN and zhTW.
+- Next: the owner runs the "Plain headings and the Fredoka title" checklist in [in-game-smoke.md](agents/in-game-smoke.md) (a `/reload` is enough), then commits only the changed VaultUI, test and docs files when asked.
+
 ## 2026-12-19
 
 ### Session 25: Overpass, Public Sans, Fira Code and Fredoka; the sidebar scroll bar on hover
