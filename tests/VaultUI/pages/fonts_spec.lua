@@ -215,11 +215,12 @@ describe("the Fonts page", function()
         assert.are.equal(OTHER_PATH, rowNamed(page, "Spec Other Font").sourceText:GetText())
     end)
 
-    -- The owner's feedback of 2026-12-19: every heading is a gradient heading, the list's group
-    -- headings included. Each is measured, so its first row starts below it, and a refresh reuses
-    -- the pooled headings.
-    it("draws the list's group headings as gradient headings on $card, measured", function()
-        local session, ns, _, page = boot()
+    -- The owner's feedback of 2026-12-19: every heading is a heading Text (Kit.Heading), the list's
+    -- group headings included; since 2026-12-20 plain words in $foreground ("Remove the gradient
+    -- from the headings"), in both modes. Each is measured, so its first row starts below it, and a
+    -- refresh reuses the pooled headings.
+    it("draws the list's group headings as plain $foreground headings on $card, measured", function()
+        local session, ns, VCL, page = boot()
         local used = page.state.headingPool.used
         assert.are.equal(#page.state.headings, #used)
         local content = page.content
@@ -233,6 +234,20 @@ describe("the Fonts page", function()
             assert.are.equal("heading", heading:GetProp("variant"), page.state.headings[i])
             assert.are.equal("$card", heading:GetProp("on"))
             assert.are.equal(page.state.headings[i], heading:GetPlainText())
+        end
+        for _, mode in ipairs({ "light", "dark" }) do
+            ns.Modules.Style.Set("mode", mode)
+            ns.Window.Refresh()
+            session:flush()
+            local t = VCL.ResolveStyle(VCL.GetGlobalStyle() or "Base", "Text", {}).tokens
+            local fr, fg, fb = VCL.Color.Resolve("$foreground", t)
+            for _, heading in ipairs(page.state.headingPool.used) do
+                local label = tostring(heading:GetPlainText()) .. " " .. mode
+                assert.are.equal(heading:GetPlainText(), heading:GetText(), label)
+                assert.is_nil(string.find(heading:GetText(), "|c", 1, true), label)
+                local r, g, b = heading:GetTextColor()
+                assert.is_true(math.abs(r - fr) + math.abs(g - fg) + math.abs(b - fb) < 3 / 255, label)
+            end
         end
         assert.are.equal("Clean", used[1]:GetPlainText())
         assert.is_true(top(first) >= top(used[1]) + used[1]:GetStringHeight(), "the first row starts below its heading")

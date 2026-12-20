@@ -59,8 +59,8 @@ end
 local function navValues(ns)
     local out = {}
     for _, item in ipairs(ns.Window.Navigation():GetProp("items")) do
-        -- A heading item's `heading` is the colored text; `plain` keeps its words.
-        out[#out + 1] = item.heading and ("#" .. (item.plain or item.heading)) or item.value
+        -- A heading item's `heading` is its words.
+        out[#out + 1] = item.heading and ("#" .. item.heading) or item.value
     end
     return out
 end
@@ -358,7 +358,6 @@ describe("the VaultUI window", function()
         "Textures.AddPack",
         "BarEffects.Attach",
         "Glow.Start",
-        "GradientText",
         "ReadableGradient",
     }) do
         it("counts a library with no " .. path .. " as too old", function()
@@ -797,26 +796,11 @@ describe("WindowKit", function()
 end)
 
 -- The navigation's group headings ("Developer"): larger than a tab label, in the display font,
--- colored letter by letter along $primary -> $secondary -> $tertiary.
+-- plain words in $foreground on the sidebar's $background (the owner's request of 2026-12-20:
+-- "Remove the gradient from the headings. White/Black should do fine"). The gradient Separator
+-- under the heading stays (window_gradients_spec.lua).
 describe("the navigation's group headings", function()
-    -- Splits "|cffRRGGBBx|r..." into { { hex, char } } and the spaces between them.
-    local function letters(text)
-        local out = {}
-        for hex, char in string.gmatch(text, "|cff(%x%x%x%x%x%x)(.-)|r") do
-            out[#out + 1] = { hex = hex, char = char }
-        end
-        return out
-    end
-
-    local function rgb(hex)
-        return tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255
-    end
-
-    local function near(hex, r, g, b, tolerance)
-        local hr, hg, hb = rgb(hex)
-        tolerance = tolerance or 1.5 / 255
-        return math.abs(hr - r) <= tolerance and math.abs(hg - g) <= tolerance and math.abs(hb - b) <= tolerance
-    end
+    local FREDOKA_SEMIBOLD = "Interface\\AddOns\\VaultComponentsLib\\Media\\Fonts\\Fredoka\\Fredoka-SemiBold.ttf"
 
     local function devHeading(ns)
         local nav = ns.Window.Navigation()
@@ -832,148 +816,102 @@ describe("the navigation's group headings", function()
         return VCL.ResolveStyle(VCL.GetGlobalStyle() or "Base", "Tabs", {}).tokens
     end
 
-    it("draws the heading larger than a tab label, in the display font", function()
+    local function close(a, b)
+        for i = 1, 3 do
+            if math.abs(a[i] - b[i]) > 1.5 / 255 then
+                return false
+            end
+        end
+        return true
+    end
+
+    it("draws the heading larger than a tab label, in the display font (Fredoka SemiBold)", function()
         local session, ns = boot()
         addTestPages(ns)
         ns.Window.Open()
         ns.Window.SetDeveloperMode(true)
+        session:flush()
         local _, heading = devHeading(ns)
         assert.is_not_nil(heading)
-        local _, headingSize = heading:GetFont()
+        local font, headingSize = heading:GetFont()
         local _, labelSize = trigger(ns.Window.Navigation(), "zztesta").vcl.label:GetFont()
         assert.is_true(headingSize > labelSize, headingSize .. " > " .. labelSize)
+        assert.are.equal(FREDOKA_SEMIBOLD, font)
         assert.same({}, session:errors())
     end)
 
-    it("colors each letter along $primary, $secondary and $tertiary", function()
+    it("shows the plain words in $foreground, 4.5:1 on $background, in both modes", function()
         local session, ns, VCL = boot()
         addTestPages(ns)
-        ns.Window.Open()
-        ns.Window.SetDeveloperMode(true)
-        local item, heading = devHeading(ns)
-        assert.are.equal("Developer", item.plain)
-        assert.are.equal(item.heading, heading:GetText())
-        local parts = letters(item.heading)
-        local word = {}
-        for _, p in ipairs(parts) do
-            word[#word + 1] = p.char
-        end
-        assert.are.equal("Developer", table.concat(word))
-        local t = tokens(VCL)
-        local r1, g1, b1 = VCL.Color.Resolve("$primary", t)
-        local r2, g2, b2 = VCL.Color.Resolve("$secondary", t)
-        local r3, g3, b3 = VCL.Color.Resolve("$tertiary", t)
-        assert.is_true(near(parts[1].hex, r1, g1, b1), "first letter is $primary")
-        assert.is_true(near(parts[#parts].hex, r3, g3, b3), "last letter is $tertiary")
-        -- "Developer" has 9 letters: the fifth sits at the middle stop.
-        assert.is_true(near(parts[5].hex, r2, g2, b2, 3 / 255), "middle letter is near $secondary")
-        assert.same({}, session:errors())
-    end)
-
-    it("builds the colors again when the mode changes", function()
-        local session, ns, VCL = boot()
-        addTestPages(ns)
-        ns.Window.Open()
-        ns.Window.SetDeveloperMode(true)
-        local before = devHeading(ns).heading
-        click(session, ns.Window.ThemeBar().mode)
-        local item, heading = devHeading(ns)
-        assert.are_not.equal(before, item.heading)
-        assert.are.equal(item.heading, heading:GetText())
-        local t = tokens(VCL)
-        local r1, g1, b1 = VCL.Color.Resolve("$primary", t)
-        local br, bg, bb = VCL.Color.Resolve("$background", t)
-        local first = letters(item.heading)[1].hex
-        if VCL.Color.Contrast(r1, g1, b1, br, bg, bb) >= 3 then
-            assert.is_true(near(first, r1, g1, b1))
-        else
-            -- Darkened to 3:1 on a light background (the next spec).
-            local fr, fg, fb = rgb(first)
-            assert.is_true(VCL.Color.Contrast(fr, fg, fb, br, bg, bb) >= 3)
-        end
-        assert.same({}, session:errors())
-    end)
-
-    it("darkens each stop below 3:1 on a light background, and keeps the stops on a dark one", function()
-        local session, ns, VCL = boot()
-        addTestPages(ns)
-        ns.Modules.Style.Set("accent", "amber")
         ns.Window.Open()
         ns.Window.SetDeveloperMode(true)
         for _, mode in ipairs({ "light", "dark" }) do
             ns.Modules.Style.Set("mode", mode)
             ns.Window.Refresh()
-            local item = devHeading(ns)
+            session:flush()
+            local item, heading = devHeading(ns)
+            assert.are.equal("Developer", item.heading, mode)
+            assert.are.equal("Developer", heading:GetText(), mode)
+            assert.is_nil(string.find(heading:GetText(), "|c", 1, true), "no color escapes " .. mode)
             local t = tokens(VCL)
+            local fr, fg, fb = VCL.Color.Resolve("$foreground", t)
             local br, bg, bb = VCL.Color.Resolve("$background", t)
-            local r1, g1, b1 = VCL.Color.Resolve("$primary", t)
-            local parts = letters(item.heading)
-            assert.are.equal(9, #parts) -- "Developer"
-            if mode == "light" then
-                -- Amber light (#dca707) is 2.06:1 on the light background: every letter now
-                -- reads at 3:1 or more, and the first is darker than the accent.
-                assert.is_true(VCL.Color.Contrast(r1, g1, b1, br, bg, bb) < 3)
-                for i, part in ipairs(parts) do
-                    local pr, pg, pb = rgb(part.hex)
-                    local c = VCL.Color.Contrast(pr, pg, pb, br, bg, bb)
-                    assert.is_true(c >= 2.95, "letter " .. i .. " is " .. c .. ":1")
-                end
-                local fr, fg, fb = rgb(parts[1].hex)
-                assert.is_true(VCL.Color.Luminance(fr, fg, fb) < VCL.Color.Luminance(r1, g1, b1))
-            else
-                assert.is_true(near(parts[1].hex, r1, g1, b1))
-            end
+            assert.is_true(close({ heading:GetTextColor() }, { fr, fg, fb }), "$foreground " .. mode)
+            local c = VCL.Color.Contrast(fr, fg, fb, br, bg, bb)
+            assert.is_true(c >= 4.5, mode .. " " .. c .. ":1")
         end
         assert.same({}, session:errors())
     end)
 
-    -- Since the owner's feedback of 2026-12-19 the library builds gradient text (VCL.GradientText,
-    -- contract 0.8); VaultUI's own copy and its contrast step are gone.
-    it("builds the heading with the library's VCL.GradientText on $background, in both modes", function()
-        local session, ns, VCL = boot()
-        addTestPages(ns)
-        assert.is_nil(ns.WindowKit.GradientText)
-        ns.Window.Open()
-        ns.Window.SetDeveloperMode(true)
-        for _, mode in ipairs({ "light", "dark" }) do
-            ns.Modules.Style.Set("mode", mode)
-            ns.Window.Refresh()
-            local item = devHeading(ns)
-            local want = VCL.GradientText(
-                "Developer",
-                { "$primary", "$secondary", "$tertiary" },
-                { on = "$background" }
-            )
-            assert.are.equal(want, item.heading, mode)
-            assert.are_not.equal("Developer", item.heading)
-        end
-        assert.same({}, session:errors())
-    end)
-
-    it("falls back to the plain words when the colored text cannot be built", function()
+    it("does not build gradient text for it", function()
         local session, ns, VCL = boot()
         local gradient = VCL.GradientText
-        VCL.GradientText = function()
-            error("boom")
+        local calls = 0
+        VCL.GradientText = function(...)
+            calls = calls + 1
+            return gradient(...)
         end
         addTestPages(ns)
         ns.Window.Open()
         ns.Window.SetDeveloperMode(true)
-        local item = devHeading(ns)
+        ns.Window.Refresh()
         VCL.GradientText = gradient
-        assert.are.equal("Developer", item.heading)
+        assert.are.equal(0, calls)
+        assert.are.equal("Developer", devHeading(ns).heading)
         assert.same({}, session:errors())
     end)
 end)
 
--- The owner's feedback of 2026-12-19: "All headings should adopt the selected gradient and be
--- sized like the Developer heading", wherever a heading shows. Every page title, section title
--- and other page heading is the library's heading Text (variant "heading": xl, the display font,
--- $primary to $secondary to $tertiary), measured against the $card body it sits on. The title
--- bar's "VaultUI" stays solid: it sits on the accent band.
+-- The owner's feedback of 2026-12-19 made every heading the size of the Developer heading, and
+-- that of 2026-12-20 made them plain: "Remove the gradient from the headings. White/Black should
+-- do fine. With the gradient dividers the gradient text is just too much." Every page title,
+-- section title and other page heading is the library's heading Text (variant "heading": xl, the
+-- display font) in $foreground, measured against the $card body it sits on, with its gradient
+-- divider. The title bar's "VaultUI" is in the display font too (the owner's request of
+-- 2026-12-20: "The AddOn Title in the header should be using Fredoka"), in the band's text color.
 describe("headings", function()
-    it("draws each page title as a heading on the $card body, with its plain words", function()
-        local session, ns = boot()
+    local CORE = "Interface\\AddOns\\VaultComponentsLib\\Media\\Fonts\\"
+    local FREDOKA_SEMIBOLD = CORE .. "Fredoka\\Fredoka-SemiBold.ttf"
+    local NEXT = CORE .. "AtkinsonHyperlegibleNext\\AtkinsonHyperlegibleNext-Regular.ttf"
+
+    local function close(a, b)
+        for i = 1, 3 do
+            if math.abs(a[i] - b[i]) > 1.5 / 255 then
+                return false
+            end
+        end
+        return true
+    end
+
+    local function foregroundOn(VCL, surface)
+        local t = VCL.ResolveStyle(VCL.GetGlobalStyle() or "Base", "Text", {}).tokens
+        local fr, fg, fb = VCL.Color.Resolve("$foreground", t)
+        local sr, sg, sb = VCL.Color.Resolve(surface, t)
+        return { fr, fg, fb }, VCL.Color.Contrast(fr, fg, fb, sr, sg, sb)
+    end
+
+    it("draws each page title as a plain $foreground heading on the $card body, in both modes", function()
+        local session, ns, VCL = boot()
         addTestPages(ns)
         ns.Window.Open("zztesta")
         local page = ns.Window.Page("zztesta")
@@ -982,16 +920,50 @@ describe("headings", function()
         assert.are.equal("heading", title:GetProp("variant"))
         assert.are.equal("$card", title:GetProp("on"))
         assert.is_nil(title:GetProp("size"), "the variant's xl")
-        assert.are.equal("Test zztesta", title:GetPlainText())
-        assert.is_not_nil(string.find(title:GetText(), "|cff", 1, true), "colored letter by letter")
-        local chrome = ns.Window.Chrome()
-        assert.are_not.equal("heading", chrome.title:GetProp("variant"), "the window title stays solid")
-        assert.are.equal("VaultUI", chrome.title:GetText())
+        for _, mode in ipairs({ "light", "dark" }) do
+            ns.Modules.Style.Set("mode", mode)
+            ns.Window.Refresh()
+            session:flush()
+            assert.are.equal("Test zztesta", title:GetPlainText())
+            assert.are.equal("Test zztesta", title:GetText(), "plain words " .. mode)
+            assert.is_nil(string.find(title:GetText(), "|c", 1, true), "no color escapes " .. mode)
+            local want, contrast = foregroundOn(VCL, "$card")
+            assert.is_true(close({ title:GetTextColor() }, want), "$foreground " .. mode)
+            assert.is_true(contrast >= 4.5, mode .. " " .. contrast .. ":1 on $card")
+            assert.are.equal(FREDOKA_SEMIBOLD, (title:GetFont()), mode)
+            assert.is_true(title:GetDivider():IsShown(), "the gradient divider stays " .. mode)
+        end
         assert.same({}, session:errors())
     end)
 
-    it("Kit.Section and Kit.Heading draw headings on $card unless told otherwise", function()
+    it("draws the window title in the display font (Fredoka SemiBold), its version in sans", function()
         local session, ns = boot()
+        ns.Window.Open()
+        session:flush()
+        local chrome = ns.Window.Chrome()
+        assert.are_not.equal("heading", chrome.title:GetProp("variant"), "not a heading: no divider")
+        assert.are.equal("VaultUI", chrome.title:GetText())
+        assert.are.equal("display", chrome.title:GetProp("parts").text.font)
+        assert.are.equal(FREDOKA_SEMIBOLD, (chrome.title:GetFont()))
+        assert.are.equal(NEXT, (chrome.version:GetFont()))
+        local _, size = chrome.title:GetFont()
+        local _, versionSize = chrome.version:GetFont()
+        assert.is_true(size > versionSize, "xl over the sm version")
+        -- Amber's band takes dark text: the band repaints the title's color and keeps the font.
+        local before = { chrome.title:GetTextColor() }
+        assert.is_true(ns.Modules.Style.Set("accent", "amber"))
+        ns.Window.Refresh()
+        session:flush()
+        assert.is_false(close({ chrome.title:GetTextColor() }, before), "the band's text color moved")
+        assert.are.equal("display", chrome.title:GetProp("parts").text.font)
+        assert.are.equal(FREDOKA_SEMIBOLD, (chrome.title:GetFont()))
+        assert.are.equal(NEXT, (chrome.version:GetFont()))
+        assert.is_nil(chrome.version:GetProp("parts").text.font)
+        assert.same({}, session:errors())
+    end)
+
+    it("Kit.Section and Kit.Heading draw plain headings on $card unless told otherwise", function()
+        local session, ns, VCL = boot()
         local Kit = ns.WindowKit
         local parent = session.env.CreateFrame("Frame", nil, session.env.UIParent)
         local stack = Kit.Stack(parent, { width = 300 })
@@ -1010,13 +982,37 @@ describe("headings", function()
         assert.are.equal("heading", own:GetProp("variant"))
         assert.are.equal("$card", own:GetProp("on"))
         assert.are.equal("$popover", Kit.Heading(parent, "On popover", "$popover"):GetProp("on"))
+        session:flush()
+        for _, widget in ipairs({ heading, second, own }) do
+            assert.are.equal(widget:GetPlainText(), widget:GetText(), "plain words")
+            assert.is_true(close({ widget:GetTextColor() }, (foregroundOn(VCL, "$card"))))
+        end
+        assert.same({}, session:errors())
+    end)
+
+    -- Kit.Heading turns the gradient off itself, so it is plain under any global style, the
+    -- library's Base (the Style module off) included.
+    it("Kit.Heading is plain even when the Style module is off", function()
+        local session, ns, VCL = boot()
+        ns.Kernel.Disable("Style", "test")
+        assert.are_not.equal("VaultUI", VCL.GetGlobalStyle())
+        local parent = session.env.CreateFrame("Frame", nil, session.env.UIParent)
+        local heading = ns.WindowKit.Heading(parent, "Plain")
+        session:flush()
+        assert.are.equal("Plain", heading:GetText())
+        assert.is_true(close({ heading:GetTextColor() }, (foregroundOn(VCL, "$card"))))
+        assert.is_true(heading:GetDivider():IsShown(), "the divider stays")
+        -- The library's own heading variant keeps its gradient under Base.
+        local base = VCL.Text(parent, { text = "Base", variant = "heading" })
+        session:flush()
+        assert.is_not_nil(string.find(base:GetText(), "|cff", 1, true))
         assert.same({}, session:errors())
     end)
 
     -- Records every Text the pages create, then checks none of them is an old plain heading (size
     -- lg or xl without the heading variant). The type samples on Components and Appearance (one
     -- Text per size, to show the sizes) are not headings and are left out.
-    it("every page shows its headings as gradient headings", function()
+    it("every page shows its headings as heading Texts, in $foreground with no color escapes", function()
         local session, ns, VCL = boot()
         ns.Window.SetDeveloperMode(true)
         local made = {}
@@ -1032,6 +1028,7 @@ describe("headings", function()
             ns.Window.ShowPage(spec.id)
         end
         VCL.Text = text
+        session:flush()
         local samples = {}
         local appearance = ns.Window.Page("appearance")
         if appearance and appearance.state.samples then
@@ -1039,6 +1036,7 @@ describe("headings", function()
                 samples[sample] = true
             end
         end
+        local want = foregroundOn(VCL, "$card")
         local SIZES = { xs = true, sm = true, base = true, lg = true, xl = true }
         for _, entry in ipairs(made) do
             local props = entry.props
@@ -1051,7 +1049,11 @@ describe("headings", function()
             end
             if props.variant == "heading" then
                 headings = headings + 1
+                local widget = entry.widget
                 assert.are.equal("$card", props.on, tostring(props.text))
+                local shown = widget:GetText()
+                assert.is_nil(string.find(tostring(shown), "|c", 1, true), "plain: " .. tostring(shown))
+                assert.is_true(close({ widget:GetTextColor() }, want), "$foreground: " .. tostring(shown))
             end
         end
         -- Every page title plus the section titles: well over the page count.

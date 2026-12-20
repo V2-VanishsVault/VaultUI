@@ -2,8 +2,10 @@
 -- Core/WindowKit.lua):
 --   - the title band: the regular 45 to 25 band with light text where it reads, else a bright
 --     band (65 to 45, then 70 to 50) with dark text, never a dark muddy yellow;
---   - the selected navigation item on the heading gradient, fading to black at its right end;
---   - a gradient divider under every gradient heading.
+--   - the selected navigation item on the accent, secondary and tertiary gradient (the headings'
+--     gradient then), fading to black at its right end;
+--   - a gradient divider under every heading (the headings are plain $foreground since the
+--     owner's request of 2026-12-20; the dividers stay).
 -- These specs read the real pages where they say so and register test pages of their own
 -- (zzgrad...) otherwise.
 
@@ -235,7 +237,7 @@ describe("the selected navigation item", function()
     -- The combinations whose stops are drawn as given, pinned: "<role> <family> <mode>". In every
     -- other one (169 of 180, the defaults azure, strawberry and purple in both modes among them)
     -- neither white nor near-black reads 4.5:1 on every point, so the library darkens the colored
-    -- stops in OKLCH until white does: the selected item is darker than the heading gradient.
+    -- stops in OKLCH until white does: the selected item is darker than the stops as given.
     local AS_DRAWN = {
         "secondary amethyst light",
         "secondary azure light",
@@ -333,7 +335,7 @@ end)
 -- ---------------------------------------------------------------------------------------------
 
 -- The owner: "For the Headings, lets add a divider under them with the following gradient: Black
--- -> Accent -> Secondary -> Tertiary -> Black". Every gradient heading gets the library's divider
+-- -> Accent -> Secondary -> Tertiary -> Black". Every heading gets the library's divider
 -- (VCL.Text `divider = true`, a gradient Separator), as wide as its container: the page content
 -- (652; a page title 664, the page frame), or the sidebar for the navigation's group heading. It
 -- fades to the surface it sits on in light mode (`on`): $card in the body, $background in the

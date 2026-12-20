@@ -175,7 +175,7 @@ local function build(page)
     local function line()
         return kit.Label(content, "")
     end
-    -- Section headings: the library's gradient heading on the $card body (Kit.Heading).
+    -- Section headings: the library's heading Text, plain $foreground, on the $card body (Kit.Heading).
     local function heading(text)
         return kit.Heading(content, text)
     end

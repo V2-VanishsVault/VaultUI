@@ -49,7 +49,7 @@ local function navEntries(ns)
     local out = {}
     for _, item in ipairs(ns.Window.Navigation():GetProp("items")) do
         if item.heading then
-            out[#out + 1] = "#" .. (item.plain or item.heading)
+            out[#out + 1] = "#" .. item.heading
         else
             out[#out + 1] = item.value .. ((item.indent or 0) > 0 and " >" or "")
         end

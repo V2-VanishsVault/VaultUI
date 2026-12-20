@@ -18,8 +18,9 @@
 --                  (ADR-0056); true or false is the player's own choice and wins
 -- and four font settings (build spec vcl-media.md section 5.1), VaultUI's font tokens:
 --   fontSans       the body text: the `sans` and `sansBold` tokens, so one choice sets both weights
---   fontDisplay    headings: the `display` token. A headings-only family with its own bold file
---                  (Fredoka) gives the token that file's path, so headings draw its bold weight
+--   fontDisplay    headings and the window title: the `display` token. A headings-only family
+--                  with its own bold file (Fredoka) gives the token that file's path, so headings
+--                  draw its bold weight
 --   fontMono       the `mono` token
 --   fontCondensed  the `condensed` token
 -- Each is a family key of VCL.Fonts ("atkinson-next"), "game" (the game's own font), or
@@ -31,7 +32,9 @@
 -- vaultuisurface: the hex sets the hue, and the palette sets each shade's lightness. The other
 -- slots (destructive, success, warning, info) keep V2's families.
 -- The style passes these as `theme` options to VCL.RegisterStyle, so the library rebuilds the
--- colors, contrast rules included, whenever a color family changes.
+-- colors, contrast rules included, whenever a color family changes. It also overrides one
+-- component recipe: headings (VCL.Text's heading variant) are plain $foreground, not gradient
+-- text (COMPONENTS).
 -- VaultUI's settings window changes all four; the slash commands in Core/Slash.lua change the
 -- colors and the mode too: /vui accent, /vui secondary, /vui tertiary, /vui background (alias
 -- /vui surface), /vui colors, /vui mode (ADR-0044). Another
@@ -410,9 +413,26 @@ function Style.FontTokens()
     return out
 end
 
+-- The VaultUI style's component recipes, merged over Base's (VaultComponentsLib's Core/Style.lua).
+-- Headings are plain (the owner's request of 2026-12-20: "Remove the gradient from the headings.
+-- White/Black should do fine. With the gradient dividers the gradient text is just too much."):
+-- the Text heading variant drops Base's stops (`stops = false` removes a field) and draws in
+-- $foreground, which meets 4.5:1 on $background and $card by the theme's contrast rules. Size xl,
+-- the display font and the divider are Base's and stay. Base itself keeps its gradient heading,
+-- the library's default for other styles.
+local COMPONENTS = {
+    Text = {
+        variants = {
+            variant = {
+                heading = { text = { stops = false, color = "$foreground" } },
+            },
+        },
+    },
+}
+
 --- Registers the custom families the settings need and registers the VaultUI style again, with
---- the font tokens. Every widget restyles on the next frame; call it again after a font family is
---- turned on or off, since the files a family resolves to change.
+--- the font tokens and COMPONENTS. Every widget restyles on the next frame; call it again after a
+--- font family is turned on or off, since the files a family resolves to change.
 function Style.Apply()
     for _, key in ipairs(Style.COLOR_KEYS) do
         familyFor(key, Style.Get(key))
@@ -422,6 +442,7 @@ function Style.Apply()
         inherits = "Base",
         theme = Style.Options(),
         tokens = { font = Style.FontTokens() },
+        components = COMPONENTS,
     })
 end
 

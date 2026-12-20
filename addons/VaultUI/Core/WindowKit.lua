@@ -8,8 +8,9 @@
 --                                                column; with sectionId, bound as that section
 --   Kit.SectionHost(content), Kit.BindSection(parent, sectionId, region), Kit.SectionFrame(content,
 --   sectionId)                                   the window's section links (Core/Window.lua)
---   Kit.Heading(parent, text, on, width)         the library's heading Text (gradient, xl) with its
---                                                gradient divider underneath, `width` long
+--   Kit.Heading(parent, text, on, width)         the library's heading Text (xl, the display font,
+--                                                plain $foreground) with its gradient divider
+--                                                underneath, `width` long
 --   Kit.Caption, Kit.Label                       Text, size base (muted for captions)
 --   Kit.Swatch(parent, colorRef, width, height)  a card filled with one color
 --   Kit.Texture(parent, width, height, layer)    a texture that already shows the white texture
@@ -193,11 +194,13 @@ function Kit.Label(parent, text, width)
     return VCL.Text(parent, { text = text, size = "base", width = width })
 end
 
---- A heading: VCL.Text's heading variant (contract 0.8: size xl, the display font, colored letter
---- by letter $primary to $secondary to $tertiary, each stop darkened to 3:1 when `on` is light).
---- `on` is the color reference of the background it sits on, default "$card" (a page body). The
---- owner's feedback of 2026-12-19: every heading looks like the navigation's "Developer". Change
---- its words with SetProps({ text = ... }): the colored string is rebuilt from props.text.
+--- A heading: VCL.Text's heading variant (contract 0.8: size xl, the display font) in plain
+--- $foreground: white in dark mode, near-black in light mode (the owner's request of 2026-12-20:
+--- "Remove the gradient from the headings. White/Black should do fine. With the gradient dividers
+--- the gradient text is just too much."). The VaultUI style turns the variant's gradient off for
+--- every heading (Modules/Style.lua); the parts here turn it off too, so a Kit heading is plain
+--- under any global style, the library's Base (the Style module off) included. `on` is the color
+--- reference of the background it sits on, default "$card" (a page body); the divider reads it.
 --- Under it, the library's divider (VCL.Text `divider`, since contract 0.8; the owner's request of
 --- 2026-12-19): a thin gradient line, black to $primary, $secondary, $tertiary and black again,
 --- `width` long (default CONTENT_WIDTH, the page column). In light mode its ends take `on` instead
@@ -210,6 +213,7 @@ function Kit.Heading(parent, text, on, width)
         on = on or "$card",
         divider = true,
         dividerWidth = type(width) == "number" and width or Kit.CONTENT_WIDTH,
+        parts = { text = { stops = false, color = "$foreground" } },
     })
 end
 

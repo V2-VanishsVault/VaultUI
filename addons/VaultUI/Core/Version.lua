@@ -34,10 +34,13 @@ ns.VCL = VCL
 -- Contract 0.8 because VaultUI uses its additions: the Select component and VCL.IsPopupOpen and
 -- VCL.ClosePopups (the Fonts and Components pages, Escape over an open list; ADR-0054), VCL.Fonts
 -- (the Style module's font settings, the Fonts page), VCL.Textures.AddPack (the Textures page's
--- packs), VCL.BarEffects and VCL.Glow (the Motion page), and the web look (ADR-0057): Color.MixOKLCH
--- (the navigation's colored headings, the Textures page's bevels) and the theme roles the window's
--- buttons, swatch button and fields are painted with. A role cannot be checked as a function;
--- Color.MixOKLCH came in the same amendment, so it stands for them.
+-- packs), VCL.BarEffects and VCL.Glow (the Motion page), the web look (ADR-0057): Color.MixOKLCH
+-- (the Textures page's bevels) and the theme roles the window's buttons, swatch button and fields
+-- are painted with, and the gradients of ADR-0066: VCL.ReadableGradient stands for the Tabs'
+-- selectedGradient (the selected navigation item), the Text divider and the Separator's gradient
+-- variant, which came with it. A role or a prop cannot be checked as a function, so a function
+-- from the same amendment stands for them. Headings no longer use VCL.GradientText (plain since
+-- the owner's request of 2026-12-20), so it is not checked.
 ns.VCL_CONTRACT = "0.8"
 -- Dotted names are a function inside one of the library's tables.
 local VCL_NEEDS = {
@@ -62,7 +65,6 @@ local VCL_NEEDS = {
     "Textures.AddPack",
     "BarEffects.Attach",
     "Glow.Start",
-    "GradientText",
     "ReadableGradient",
 }
 

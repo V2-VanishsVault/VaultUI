@@ -1079,3 +1079,45 @@ describe("the headings font", function()
         end
     end)
 end)
+
+-- Plain headings (the owner's request of 2026-12-20: "Remove the gradient from the headings.
+-- White/Black should do fine. With the gradient dividers the gradient text is just too much.").
+-- The VaultUI style overrides the library's Text recipe: its heading variant drops Base's stops
+-- (`stops = false`) and draws in $foreground, so every heading under VaultUI's global style, other
+-- authors' too, is plain. Base's own heading variant keeps its gradient for other styles.
+describe("plain headings", function()
+    it("the VaultUI style's heading variant has no stops and is $foreground", function()
+        local session, VCL = boot()
+        assert.are.equal("VaultUI", VCL.GetGlobalStyle())
+        local resolved = VCL.ResolveStyle("VaultUI", "Text", { variant = "heading" })
+        assert.is_false(resolved.parts.text.stops)
+        assert.are.equal("$foreground", resolved.parts.text.color)
+        assert.are.equal("xl", resolved.parts.text.fontSize)
+        assert.are.equal("display", resolved.parts.text.font)
+        -- Base is unchanged: the library's default for other styles.
+        local base = VCL.ResolveStyle("Base", "Text", { variant = "heading" })
+        assert.same({ "$primary", "$secondary", "$tertiary" }, base.parts.text.stops)
+        assert.same({}, session:errors())
+    end)
+
+    it("draws any heading Text plain in $foreground, 4.5:1 on $card and $background, in both modes", function()
+        local session, VCL, ns = boot()
+        local heading = VCL.Text(session.env.UIParent, { text = "Another AddOn", variant = "heading", divider = true })
+        for _, mode in ipairs({ "light", "dark" }) do
+            assert.is_true(ns.Modules.Style.Set("mode", mode))
+            session:flush()
+            assert.are.equal("Another AddOn", heading:GetText(), mode)
+            local t = VCL.ResolveStyle("VaultUI", "Text", {}).tokens
+            local fr, fg, fb = VCL.Color.Resolve("$foreground", t)
+            local r, g, b = heading:GetTextColor()
+            assert.is_true(math.abs(r - fr) + math.abs(g - fg) + math.abs(b - fb) < 3 / 255, mode)
+            for _, surface in ipairs({ "$card", "$background" }) do
+                local sr, sg, sb = VCL.Color.Resolve(surface, t)
+                local c = VCL.Color.Contrast(fr, fg, fb, sr, sg, sb)
+                assert.is_true(c >= 4.5, mode .. " " .. surface .. " " .. c .. ":1")
+            end
+            assert.is_true(heading:GetDivider():IsShown(), "the gradient divider stays " .. mode)
+        end
+        assert.same({}, session:errors())
+    end)
+end)

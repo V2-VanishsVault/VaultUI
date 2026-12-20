@@ -5,6 +5,9 @@
 -- Since the owner's feedback of 2026-12-19 the mode is the library's icon Switch (a sun when
 -- light, a moon when dark), not the Dark and Light tabs, and the title bar's accent swatch is gone
 -- (the owner's request of 2026-12-19: Appearance is the sidebar's first item).
+-- Since the owner's request of 2026-12-20 the title "VaultUI" draws in the display font (Fredoka
+-- by default) and every heading, page titles and the navigation's group heading included, is plain
+-- $foreground, not gradient text; the gradient dividers under them stay.
 --
 -- The window is a card (the owner's request of 2026-12-19; "azure" there means the Accent
 -- setting, the theme's $primary, never a fixed color):
@@ -25,7 +28,7 @@
 -- The title band and the body shade are layers of the window Surface itself, so its inner mask
 -- rounds their outer corners and its style follows the background and the mode with every other
 -- widget. The band's steps name the accent's family, so they are worked out again on Open and on
--- Refresh, which every VaultUI control that changes a color calls (as the navigation headings).
+-- Refresh, which every VaultUI control that changes a color calls.
 --
 -- Nothing is built at load: the window is built the first time it opens, and each page the first
 -- time it shows. Pages register with ns.Window.AddPage(spec) from Pages/<Name>.lua.
@@ -147,16 +150,15 @@ end
 -- 12 units): xl, 17 units, the size of a page title and of every heading (VCL.Text's heading
 -- variant), so the group reads as a heading over its tabs and still fits the Tabs heading row
 -- (24 units). The display font token: VaultUI's heading font (the fontDisplay setting, ADR-0046).
--- The color comes from VCL.GradientText's escapes, which win over the part's text color.
-local HEADING_PARTS = { heading = { fontSize = "xl", font = "display" } }
--- The heading's gradient, the owner's answer of 2026-12-19: accent to secondary to tertiary, as
--- the library's heading variant. The sidebar shows the window's $background.
-local HEADING_STOPS = { "$primary", "$secondary", "$tertiary" }
-local HEADING_ON = { on = "$background" }
+-- Plain words in $foreground, as every heading (the owner's request of 2026-12-20: "Remove the
+-- gradient from the headings. White/Black should do fine"); $foreground meets 4.5:1 on the
+-- sidebar's $background by the theme's contrast rules. Base's heading part is muted.
+local HEADING_PARTS = { heading = { fontSize = "xl", font = "display", color = "$foreground" } }
 
 -- The selected navigation item's background (the owner's request of 2026-12-19: "use the heading
 -- gradient as a background for the selected settings page ... with a black stop at the right end
--- so the background fades to black"): left to right, the heading's three colors, then black from
+-- so the background fades to black"): left to right, the accent, secondary and tertiary colors
+-- (the headings' gradient then; the headings are plain since 2026-12-20), then black from
 -- 85% on, under the label, in both modes. Tabs' selectedGradient (VaultComponentsLib, since
 -- contract 0.8) replaces the selected wash and its $primary indicator bar; the mark on a section
 -- link stays. The library picks the label's color (white or near-black) so it reads 4.5:1 on every
@@ -306,19 +308,6 @@ function Window.Pages()
     return out
 end
 
--- A group heading's text colored letter by letter along HEADING_STOPS by the library
--- (VCL.GradientText, contract 0.8), against the sidebar's $background: each stop is darkened to
--- 3:1 on a light background. The string is fixed, so it is built again on Open and Refresh. The
--- plain words when it cannot be built.
-local function headingText(plain)
-    -- The navigation is built inside open(): a failure here must not keep the window shut.
-    local built, text = pcall(VCL.GradientText, plain, HEADING_STOPS, HEADING_ON)
-    if not built or type(text) ~= "string" then
-        return plain
-    end
-    return text
-end
-
 --- Splits a navigation value: "appearance#buttons" gives "appearance", "buttons"; a page id gives
 --- the id and nil. Nil for anything that is not a string.
 function Window.SplitValue(value)
@@ -359,8 +348,7 @@ end
 
 -- The navigation's items: settings pages, then (developer mode only) the heading and the
 -- developer pages, the current page followed by its section links. Fresh tables each call. A
--- heading item's `heading` is the colored text and `plain` its words, for anything that reads or
--- measures them.
+-- heading item's `heading` is its plain words (HEADING_PARTS colors them).
 local function navItems()
     local items = {}
     for _, spec in ipairs(sortedGroup("settings")) do
@@ -369,8 +357,7 @@ local function navItems()
     if Window.DeveloperMode() then
         local developer = sortedGroup("developer")
         if #developer > 0 then
-            local plain = L["Developer"]
-            items[#items + 1] = { heading = headingText(plain), plain = plain }
+            items[#items + 1] = { heading = L["Developer"] }
             for _, spec in ipairs(developer) do
                 addPageItems(items, spec)
             end
@@ -467,7 +454,7 @@ local function placeNavDivider()
 end
 
 -- Sets the navigation's items when what it shows changed (a page added, developer mode, the
--- current page and so its links, a heading's colors), then its value and the list's height.
+-- current page and so its links), then its value and the list's height.
 local function refreshNav()
     if not nav then
         return
@@ -675,7 +662,7 @@ local function createRecord(id)
     pageFrame:Hide()
     page.frame = pageFrame
 
-    -- A heading (xl, the display font, the heading gradient) on the $card body, its divider across
+    -- A heading (xl, the display font, plain $foreground) on the $card body, its divider across
     -- the page (PAGE_WIDTH). In the game the title and its divider take about 22 units (17 + a 3-unit
     -- gap + 2), so the description at 24 stays clear.
     local title = Kit.Heading(pageFrame, spec.title or id, "$card", PAGE_WIDTH)
@@ -984,6 +971,19 @@ local function paintModeFrame()
     mode:SetProps({ parts = parts })
 end
 
+-- The title's parts for the band's text color: the display font token, VaultUI's heading font
+-- (the owner's request of 2026-12-20: "The AddOn Title in the header should be using Fredoka";
+-- the Style module's fontDisplay, Fredoka SemiBold by default, the game font on ruRU, koKR, zhCN
+-- and zhTW). Every repaint passes the font again, so a new color never drops it.
+local function titleParts(color)
+    return { text = { color = color, font = "display" } }
+end
+
+-- The version's parts: the band's text color in the body font.
+local function versionParts(color)
+    return { text = { color = color } }
+end
+
 -- Paints the band, the title and the version for the accent now. Only what
 -- changed is set again. A hex accent keeps the name vaultuiaccent when its hex changes: the
 -- window Surface repaints those references itself; only a change of step needs this.
@@ -999,9 +999,8 @@ local function readTitleBand()
         frame:SetProps({ parts = { root = { layers = windowLayers(now.top, now.bottom) } } })
     end
     if not band or band.text ~= now.text then
-        local parts = { text = { color = now.text } }
-        chrome.title:SetProps({ parts = parts })
-        chrome.version:SetProps({ parts = parts })
+        chrome.title:SetProps({ parts = titleParts(now.text) })
+        chrome.version:SetProps({ parts = versionParts(now.text) })
     end
     band = now
     paintModeFrame()
@@ -1098,7 +1097,6 @@ end
 
 local function build()
     band = currentBand()
-    local titleText = { text = { color = band.text } }
     local window = VCL.Surface(UIParent, {
         variant = "window",
         width = WIDTH,
@@ -1128,14 +1126,13 @@ local function build()
     end)
 
     -- Both in the band's text step: the muted tone is for the window's surfaces, not the accent.
-    -- The title stays solid, not a gradient heading: it sits on the accent band (the owner's
-    -- feedback of 2026-12-19 keeps it).
-    local title = VCL.Text(titleBar, { text = "VaultUI", size = "xl", parts = titleText })
+    -- The title is xl in the display font (titleParts), not a heading: no divider on the band.
+    local title = VCL.Text(titleBar, { text = "VaultUI", size = "xl", parts = titleParts(band.text) })
     title:SetPoint("LEFT", titleBar, "LEFT", 16, 0)
     local version = VCL.Text(titleBar, {
         text = string.format(L["version %s, plugin API %d.%d"], ns.VERSION, ns.API_MAJOR, ns.API_MINOR),
         size = "sm",
-        parts = titleText,
+        parts = versionParts(band.text),
     })
     version:SetPoint("BOTTOMLEFT", title, "BOTTOMRIGHT", 8, 0)
 
@@ -1270,7 +1267,7 @@ function Window.Toggle(pageId)
 end
 
 --- When the window is shown: paints the title band for the accent again, reads the theme bar
---- again, sets the navigation's items again when they changed (the headings' colors), then runs
+--- again, sets the navigation's items again when they changed, then runs
 --- the current page's refresh and marks its section in view.
 function Window.Refresh()
     if not Window.IsShown() then

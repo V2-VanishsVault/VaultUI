@@ -461,8 +461,9 @@ local function build(page)
     s.rowPool = kit.Pool(function()
         return createRow(page)
     end)
-    -- The list's group headings are gradient headings like every other (the owner's feedback of
-    -- 2026-12-19); the stack measures each, so its xl height is taken into account.
+    -- The list's group headings are Kit headings like every other (the owner's feedback of
+    -- 2026-12-19; plain $foreground since 2026-12-20); the stack measures each, so its xl height is
+    -- taken into account.
     s.headingPool = kit.Pool(function()
         return kit.Heading(page.content, "")
     end)

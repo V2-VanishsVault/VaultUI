@@ -491,7 +491,8 @@ local function buildText(page, kit, stack)
         maxLines = 2,
     }))
     -- A heading with its divider (since contract 0.8): the gradient line under it, as wide as the
-    -- column. The stack measures the heading with its divider.
+    -- column. The stack measures the heading with its divider. Under the VaultUI style the heading
+    -- variant is plain $foreground (Modules/Style.lua); Base's own heading is gradient text.
     local heading = VCL.Text(page.content, {
         text = L["Heading with a divider"],
         variant = "heading",
