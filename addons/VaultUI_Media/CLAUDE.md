@@ -9,8 +9,9 @@ The build spec is [docs/plan/vcl-media.md](../../docs/plan/vcl-media.md), sectio
 | ADR | What it fixes for this AddOn |
 | --- | --- |
 | [0045](../../docs/decisions/ADR-0045-ship-open-licensed-fonts-unmodified-as-an-exception.md) | Fonts are an exception to building our own: unmodified, from the foundry's own repository or release (never `google/fonts`), with their licence and a `NOTICE.md` |
-| [0046](../../docs/decisions/ADR-0046-a-core-font-set-in-the-library-and-a-curated-set-in-a-media-addon.md) | Which fonts live here (10 files, 8 families) and which in the library |
+| [0046](../../docs/decisions/ADR-0046-a-core-font-set-in-the-library-and-a-curated-set-in-a-media-addon.md) | Which fonts live here and which in the library (amended by ADR-0067: now 15 files, 10 families) |
 | [0048](../../docs/decisions/ADR-0048-texture-budgets-a-media-addon-and-a-bar-kind.md) | The texture budget and the `bar` kind |
+| [0067](../../docs/decisions/ADR-0067-overpass-public-sans-fira-code-and-fredoka.md) | Overpass (OFL-1.1 only), Public Sans and Fira Code 6.2 (Regular and Bold each) join the set; JetBrains Mono leaves; Fira Code comes from the 6.2 release zip, pinned by `zipSha256` and `zipMember` in `tools/fonts/fonts.json`; the font budget is 3 MiB |
 | [0051](../../docs/decisions/ADR-0051-sources-policy-rows-for-the-media-references.md) | No file, name or line of code from the reference AddOns |
 | [0016](../../docs/decisions/ADR-0016-combat-taint-and-secret-value-rules.md) | Taint and secret rules (it registers media at file load and touches no frame) |
 
@@ -20,7 +21,7 @@ The build spec is [docs/plan/vcl-media.md](../../docs/plan/vcl-media.md), sectio
 | --- | --- | --- |
 | `VaultUI_Media.toc` | Metadata, `## Dependencies: VaultComponentsLib`, and the load order: `Core\Version.lua`, `Fonts\Catalog.lua`, `Textures\Manifest.lua`, `Media.lua` | hand |
 | `Core/Version.lua` | `ns.VERSION`, bumped by release-please | hand, release-please |
-| `Fonts/<Family>/` | Font files, the upstream licence text as published (`OFL.txt`, `LICENSE.txt`, or Source Sans 3's `LICENSE.md`), `NOTICE.md` | `bun run fonts:fetch` |
+| `Fonts/<Family>/` | Font files, the upstream licence text as published (`OFL.txt`, `LICENSE.txt`, Source Sans 3's `LICENSE.md`, or Fira Code's `LICENSE`), `NOTICE.md` | `bun run fonts:fetch` |
 | `Fonts/Catalog.lua` | The font catalog | `bun run fonts:build` |
 | `Textures/*.tga`, `Textures/Manifest.lua` | The textures and their manifest; `probe-png.png` exists only for probe T1 and is never registered | `bun run textures:build` |
 | `Media.lua` | At file load: `VCL.Fonts.AddCatalog(pack)` and `VCL.Textures.AddPack(pack)`, each `pack = { name, version, contract = "0.8", folder, ... }`. Nothing else | hand |
@@ -32,7 +33,7 @@ Never edit the generated files by hand, and never copy a font, texture or line o
 
 - **Data only.** No frames, no events, no SavedVariables, no slash commands, no globals. `Media.lua` hands two tables to Vault Components Lib and stops.
 - **Loads normally**, not on demand, so other AddOns see its LibSharedMedia entries at login.
-- **Budgets:** fonts 2 MiB (2,097,152 bytes; 1,937,988 used), textures 2.5 MB while they are TGA (512 KB after probe T1 moves them to PNG). `bun run check:fonts` and the texture test enforce them.
+- **Budgets:** fonts 3 MiB (3,145,728 bytes; 2,872,248 used, 273,480 spare; raised from 2 MiB by ADR-0067), textures 2.5 MB while they are TGA (512 KB after probe T1 moves them to PNG). `bun run check:fonts` and the texture test enforce them.
 - **Contract:** the packs name contract `0.8`; Vault Components Lib refuses a pack that asks for a newer contract.
 
 ## Checks

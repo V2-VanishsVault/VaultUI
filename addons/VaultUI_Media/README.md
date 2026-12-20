@@ -6,7 +6,7 @@ Status: early development (0.x).
 
 ## What it adds
 
-- **Fonts:** 10 font files from 8 families, for clean text, condensed numbers, code, futuristic and fantasy headings. They are open-licensed fonts, shipped unchanged, each with its own licence beside it (`Fonts/<Family>/`).
+- **Fonts:** 15 font files from 10 families, among them Overpass, Public Sans and Fira Code, for clean text, condensed numbers, code, futuristic and fantasy headings. They are open-licensed fonts, shipped unchanged, each with its own licence beside it (`Fonts/<Family>/`).
 - **Textures:** bar textures, overlays, backgrounds, effect sprites, masks and flipbook sheets, all drawn by our own code.
 
 Everything shows up by name in other AddOns' font and texture menus as soon as you log in. VaultUI's Fonts page can hide fonts you don't want.
