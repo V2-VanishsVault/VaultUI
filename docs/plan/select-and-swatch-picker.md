@@ -259,7 +259,13 @@ In `tests/VaultUI/pages/appearance_spec.lua` (or a new `tests/VaultUI/windowkit_
 
 Replaces window spec section 4.1's controls; the live preview below is unchanged.
 
-### 6.1 Controls band (`controlsHeight = 140`)
+### 6.1 Controls band (`controlsHeight = 248` since ADR-0062; 140 as first built; no band since ADR-0063)
+
+> Changed 2026-12-19 by [ADR-0066](../decisions/ADR-0066-title-band-per-hue-selected-item-gradient-and-heading-dividers.md): the Mode row (the "Mode" label and the Dark and Light tabs) is gone; the title bar's switch is the window's one mode control. The status line takes the row's place at (104, 216), 548 wide, and the colors frame is 652 x 232. The notes and the table below keep the Mode row as it was built; the mode tabs in 6.2 are gone too.
+>
+> Changed 2026-12-19 by [ADR-0063](../decisions/ADR-0063-the-vaultui-window-as-a-card.md): the controls band no longer applies to the Appearance page (`controlsHeight = 0`). The same blocks, at the same y offsets, now sit in a 652 x 248 colors frame at the top of the page's scrolling body, so they scroll with the examples. The content column is 652, not 664: the Input is at x 468 and 104 wide, Reset at x 580, and the status line 372 wide; the label and picker columns are unchanged. A glow Separator follows the colors.
+>
+> Changed 2026-12-19 by [ADR-0062](../decisions/ADR-0062-window-and-style-feedback-round.md): the band has four color rows, Accent, Secondary, Tertiary and Background (the `surface` setting, shown to players as Background), `ROW_STEP` = 54 apart (a 44-tall picker and a 10-unit gap), so Mode moves to y 216 (`ROW_STEP x 4`) and the band is 216 + 32 = 248 tall (`CONTROLS_HEIGHT`: the Mode tabs and the two-line status line are 32 tall). The columns do not change. The table below shows the band as first built.
 
 The band no longer uses `Kit.ControlRow` for the color rows; their blocks are placed by offset (x to the right, y down, from the band's top-left).
 
@@ -289,7 +295,7 @@ Gone: the previous and next IconButtons, the 32 x 32 `$primary` and `$background
 
 ### 6.3 Specs (`tests/VaultUI/pages/appearance_spec.lua`)
 
-Replace the chevron cases with: a swatch click sets the setting and refreshes; the outline follows `Style.Get`, also after `/vui accent` changes it; a hex value shows "Custom #rrggbb", no outline, and the hex in the Input; a family value leaves the Input empty; everything disabled with the Style module off; the band is 140 tall and nothing passes x 664.
+Replace the chevron cases with (since ADR-0062 the spec also covers the four rows, their labels and a band of 248): a swatch click sets the setting and refreshes; the outline follows `Style.Get`, also after `/vui accent` changes it; a hex value shows "Custom #rrggbb", no outline, and the hex in the Input; a family value leaves the Input empty; everything disabled with the Style module off; the band is 140 tall and nothing passes x 664.
 
 ## 7. The Fonts page (`Pages/Fonts.lua`, `Modules/Fonts.lua`)
 

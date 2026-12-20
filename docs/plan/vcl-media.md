@@ -1,7 +1,7 @@
 # Fonts, a Font Manager, bar effects, textures and glows: build spec
 
 - **Status:** proposed, 2026-12-18, revised the same day after two reviews (section 14) and again after the fact-check of research 17 to 21 (section 14.3), and after the owner's answers of 2026-12-18 (sections 13.4 and 14.4). ADR-0045 to ADR-0051 were accepted by the owner on 2026-12-18, and the font download in section 4.1.1 is approved. Built and tested headlessly on 2026-12-18 (units M0 to M13; section 14.5 lists what the build corrected here); the in-game checklist (section 12, also in [in-game-smoke.md](../agents/in-game-smoke.md)) has not been run. Amended 2026-12-19 by [ADR-0052](../decisions/ADR-0052-remove-font-import-from-the-font-manager.md): font import is removed. Section 14.6 lists what changed; removed text below is struck through, not deleted.
-- **Decisions:** [ADR-0045](../decisions/ADR-0045-ship-open-licensed-fonts-unmodified-as-an-exception.md) (fonts as an exception), [ADR-0046](../decisions/ADR-0046-a-core-font-set-in-the-library-and-a-curated-set-in-a-media-addon.md) (which fonts, where), [ADR-0047](../decisions/ADR-0047-a-font-manager-page-with-reload-based-disable-and-typed-import.md) (Font Manager), [ADR-0048](../decisions/ADR-0048-texture-budgets-a-media-addon-and-a-bar-kind.md) (textures and budgets), [ADR-0049](../decisions/ADR-0049-bar-effects-from-engine-animations-anchors-and-curves.md) (bar effects), [ADR-0050](../decisions/ADR-0050-a-glow-effects-api-now-soft-interact-features-later.md) (glows), [ADR-0051](../decisions/ADR-0051-sources-policy-rows-for-the-media-references.md) (the references and our own names), [ADR-0052](../decisions/ADR-0052-remove-font-import-from-the-font-manager.md) (font import removed, 2026-12-19).
+- **Decisions:** [ADR-0045](../decisions/ADR-0045-ship-open-licensed-fonts-unmodified-as-an-exception.md) (fonts as an exception), [ADR-0046](../decisions/ADR-0046-a-core-font-set-in-the-library-and-a-curated-set-in-a-media-addon.md) (which fonts, where), [ADR-0047](../decisions/ADR-0047-a-font-manager-page-with-reload-based-disable-and-typed-import.md) (Font Manager), [ADR-0048](../decisions/ADR-0048-texture-budgets-a-media-addon-and-a-bar-kind.md) (textures and budgets), [ADR-0049](../decisions/ADR-0049-bar-effects-from-engine-animations-anchors-and-curves.md) (bar effects), [ADR-0050](../decisions/ADR-0050-a-glow-effects-api-now-soft-interact-features-later.md) (glows), [ADR-0051](../decisions/ADR-0051-sources-policy-rows-for-the-media-references.md) (the references and our own names), [ADR-0052](../decisions/ADR-0052-remove-font-import-from-the-font-manager.md) (font import removed, 2026-12-19), [ADR-0067](../decisions/ADR-0067-overpass-public-sans-fira-code-and-fredoka.md) (Fredoka, Overpass, Public Sans and Fira Code in; JetBrains Mono out; new budgets; 2026-12-19).
 - **Research:** [17](../research/17-legible-font-set-and-licences.md) (font licences and legibility), [18](../research/18-fonts-and-a-font-manager.md) (fonts and the Font Manager), [19](../research/19-animated-bar-effects.md) (bar effects), [20](../research/20-procedural-texture-catalogue.md) (textures), [21](../research/21-glows-alerts-and-lueur.md) (glows and Lueur). Each note ends with a "Revision after review" section and a "Verification" section (fact-checked 2026-12-18).
 - **Checked against:** client 1.60.1 (Interface 16001), the pinned Blizzard UI source and `bun run api` (docs build 1.60.1.71427). Desk research only: every in-game behaviour this spec relies on is a probe in section 11.
 - **Public API changes:** VaultComponentsLib contract 0.7 to 0.8, additions only (ADR-0034), in two new surfaces, "Media" and "Effects" (section 9). VaultUI's plugin API does not change.
@@ -13,7 +13,7 @@ The owner asked on 2026-12-18 for four things: a legible font set and a Font Man
 ### 1.1 What is built
 
 - **A new optional AddOn**, **VaultUI Media** (`## Title` in the AddOn list), folder `VaultUI_Media` (the owner's choice, 2026-12-18). ~~It is not the player's own import folder, `VaultUI_MyMedia` (section 5).~~ (Import removed, section 14.6.) It holds the curated fonts, the decorative textures, the bar strips and the flipbook sheets, and depends on VCL (section 3).
-- **Fonts:** 3 families (4 files) in VCL and up to 12 files from 10 families in the media AddOn (two of them add a weight to a core family), fetched from upstream with their licences; a generated catalog; five font tokens; language masks; `VCL.Fonts`; VCL's first SavedVariables, for the font lists only (section 4).
+- **Fonts:** 4 families (6 files) in VCL and 15 files from 10 families in the media AddOn (two of them add a weight to a core family; ADR-0067, section 14.7), fetched from upstream with their licences; a generated catalog; five font tokens; language masks; `VCL.Fonts`; VCL's first SavedVariables, for the font lists only (section 4).
 - **The Fonts page** (Font Manager) in the VaultUI window (section 5).
 - **Animate additions** and **`VCL.BarEffects`**: 14 bar effects, 7 presets, and a Bars stage on the Motion page (section 6).
 - **Texture generator building blocks**, 12 new structural textures in VCL and 65 in the media AddOn (18 of them `bar` strips), per-AddOn budgets (section 7).
@@ -90,20 +90,24 @@ Static TTF files the designer or foundry itself publishes, in its own repository
 | VCL `Media/Fonts/` | `atkinson-next` | Atkinson Hyperlegible Next | Regular, Bold | Vault Atkinson Next, Vault Atkinson Next Bold | clean | no (Google Fonts build; the foundry file is measured when fetched) | OFL |
 | VCL | `atkinson-mono` | Atkinson Hyperlegible Mono | Regular | Vault Atkinson Mono | mono | no | OFL |
 | VCL | `plex-condensed` | IBM Plex Sans Condensed | Bold | Vault Plex Condensed Bold | condensed | yes (measured in the fetched file, section 14.5) | OFL (Reserved Font Name "Plex") |
+| VCL | `fredoka` | Fredoka | Medium (regular slot), SemiBold (bold slot) | Vault Fredoka, Vault Fredoka SemiBold | clean (headings only) | no | OFL (ADR-0067) |
 | Media `Fonts/` | `source-sans-3` | Source Sans 3 | Regular, Bold | Vault Source Sans 3, … Bold | clean | yes | OFL |
 | Media | `lexend` | Lexend | Regular | Vault Lexend | clean | no | OFL (static TTFs exist upstream) |
+| Media | `overpass` | Overpass | Regular, Bold | Vault Overpass, … Bold | clean | yes | OFL (upstream also offers LGPL-2.1; we ship under OFL; ADR-0067) |
+| Media | `public-sans` | Public Sans | Regular, Bold | Vault Public Sans, … Bold | clean | no (Latin only) | OFL (ADR-0067) |
 | Media | `plex-condensed` | IBM Plex Sans Condensed | Regular | Vault Plex Condensed | condensed | yes (measured) | OFL |
 | Media | `atkinson-mono` | Atkinson Hyperlegible Mono | Bold | Vault Atkinson Mono Bold | mono | no | OFL |
-| Media | `jetbrains-mono` | JetBrains Mono | Regular | Vault JetBrains Mono | mono | yes | OFL |
+| ~~Media~~ | ~~`jetbrains-mono`~~ | ~~JetBrains Mono~~ | ~~Regular~~ | ~~Vault JetBrains Mono~~ | ~~mono~~ | ~~yes~~ | ~~OFL~~ (removed, ADR-0067) |
+| Media | `fira-code` | Fira Code | Regular, Bold | Vault Fira Code, … Bold | mono | yes | OFL (from the 6.2 release zip; ADR-0067) |
 | Media | `exo-2` | Exo 2 | Regular, Bold | Vault Exo 2, … Bold | futuristic | yes | OFL |
 | Media | `oxanium` | Oxanium | Bold | Vault Oxanium Bold | futuristic | no | OFL |
 | Media | `cinzel` | Cinzel | Bold | Vault Cinzel Bold | fantasy (headings only) | no | OFL |
 
-No Roboto family ships: not Roboto, not Roboto Condensed (the owner's answer, 2026-12-18). IBM Plex Sans Condensed takes the core `condensed` role: Bold in VCL for numbers on bars, Regular in the media AddOn. It has strong I/l and tabular digits. This spec first said it had no Cyrillic; the fetched files (version 3.001, "complete") cover every Russian letter, so it registers with the Western and ruRU bits (130) and stays usable on ruRU (section 14.5). With Roboto gone, the other Cyrillic-capable choices are Source Sans 3, JetBrains Mono and Exo 2, all in the media AddOn.
+No Roboto family ships: not Roboto, not Roboto Condensed (the owner's answer, 2026-12-18). IBM Plex Sans Condensed takes the core `condensed` role: Bold in VCL for numbers on bars, Regular in the media AddOn. It has strong I/l and tabular digits. This spec first said it had no Cyrillic; the fetched files (version 3.001, "complete") cover every Russian letter, so it registers with the Western and ruRU bits (130) and stays usable on ruRU (section 14.5). With Roboto gone, the other Cyrillic-capable choices are Source Sans 3, Overpass, Fira Code and Exo 2, all in the media AddOn (JetBrains Mono was one until ADR-0067 replaced it with Fira Code).
 
 Marcellus and Alegreya are dropped (the owner's answer, 2026-12-18): Marcellus's static file is only in `google/fonts`, which is not an allowed source, and Alegreya has no static file upstream. The only fantasy face left is Cinzel Bold, for headings; there is no fantasy face for body text and no Cyrillic fantasy face.
 
-Totals at upstream sizes (section 4.1.1): VCL 4 font files, 391,944 bytes; media 10 font files, 1,937,988 bytes; in all, 14 font files, 2,329,932 bytes. Budgets, checked by `check:fonts`, count font files only and use binary units like the texture test (`256 * 1024`): **VCL fonts 400 KiB (409,600 bytes), which holds with 17,656 bytes to spare** (96 % used; IBM Plex Sans Condensed Bold alone is 208,064 bytes); **media fonts 2 MiB (2,097,152 bytes), which holds with 159,164 bytes to spare** (92 % used). The Cyrillic, ⌘ and licence columns are measured from each fetched file, not taken from this table. A family split across both AddOns (IBM Plex Sans Condensed, Atkinson Mono) is one family: without the media AddOn, its missing weight resolves to the weight that is present.
+Totals at upstream sizes (section 4.1.1, since ADR-0067): VCL 6 font files, 484,416 bytes; media 15 font files, 2,872,248 bytes; in all, 21 font files from 12 families, 3,356,664 bytes. Budgets, checked by `check:fonts` and set in `BUDGETS` in `scripts/fonts.ts`, count font files only and use binary units like the texture test (`256 * 1024`): **VCL fonts 496 KiB (507,904 bytes), which holds with 23,488 bytes to spare** (95 % used; IBM Plex Sans Condensed Bold alone is 208,064 bytes); **media fonts 3 MiB (3,145,728 bytes), which holds with 273,480 bytes to spare** (91 % used). Until ADR-0067 the budgets were 400 KiB (409,600 bytes) and 2 MiB (2,097,152 bytes). The Cyrillic, ⌘ and licence columns are measured from each fetched file, not taken from this table. A family split across both AddOns (IBM Plex Sans Condensed, Atkinson Mono) is one family: without the media AddOn, its missing weight resolves to the weight that is present.
 
 #### 4.1.1 The download list (measured 2026-12-18)
 
@@ -117,12 +121,20 @@ Font files:
 | 2 | `AtkinsonHyperlegibleNext-Bold.ttf` | VCL | same | 66,792 |
 | 3 | `AtkinsonHyperlegibleMono-Regular.ttf` | VCL | github.com `googlefonts/atkinson-hyperlegible-next-mono`, `main`, `fonts/ttf/` | 52,020 |
 | 4 | `IBMPlexSansCondensed-Bold.ttf` | VCL | github.com `IBM/plex`, `master`, `packages/plex-sans-condensed/fonts/complete/ttf/` | 208,064 |
+| 15 | `Fredoka-Medium.ttf` | VCL | github.com `hafontia-zz/Fredoka-One`, commit `35c584ff`, `fonts/ttf/` (ADR-0067) | 45,364 |
+| 16 | `Fredoka-SemiBold.ttf` | VCL | same | 47,108 |
 | 5 | `SourceSans3-Regular.ttf` | media | github.com `adobe-fonts/source-sans`, `release`, `TTF/` | 431,196 |
 | 6 | `SourceSans3-Bold.ttf` | media | same | 428,176 |
 | 7 | `Lexend-Regular.ttf` | media | github.com `googlefonts/lexend`, `main`, `fonts/lexend/ttf/` | 100,264 |
 | 8 | `IBMPlexSansCondensed-Regular.ttf` | media | as file 4 | 207,792 |
 | 9 | `AtkinsonHyperlegibleMono-Bold.ttf` | media | as file 3 | 53,544 |
-| 10 | `JetBrainsMono-Regular.ttf` | media | github.com `JetBrains/JetBrainsMono`, `master`, `fonts/ttf/` | 270,224 |
+| ~~10~~ | ~~`JetBrainsMono-Regular.ttf`~~ | ~~media~~ | ~~github.com `JetBrains/JetBrainsMono`, `master`, `fonts/ttf/`~~ | ~~270,224~~ (removed, ADR-0067) |
+| 17 | `Overpass-Regular.ttf` | media | github.com `RedHatOfficial/Overpass`, commit `c580d28b`, `fonts/ttf/` (ADR-0067) | 210,416 |
+| 18 | `Overpass-Bold.ttf` | media | same | 215,496 |
+| 19 | `PublicSans-Regular.ttf` | media | github.com `uswds/public-sans`, commit `e40fcf56`, `fonts/ttf/` (ADR-0067) | 84,836 |
+| 20 | `PublicSans-Bold.ttf` | media | same | 84,744 |
+| 21 | `FiraCode-Regular.ttf` | media | github.com `tonsky/FiraCode`, release 6.2, member `ttf/FiraCode-Regular.ttf` of `Fira_Code_v6.2.zip` (ADR-0067) | 289,624 |
+| 22 | `FiraCode-Bold.ttf` | media | same zip, member `ttf/FiraCode-Bold.ttf` | 319,368 |
 | 11 | `Exo2-Regular.ttf` | media | github.com `NDISCOVER/Exo-2.0`, `master`, `fonts/ttf/` | 170,112 |
 | 12 | `Exo2-Bold.ttf` | media | same | 179,104 |
 | 13 | `Oxanium-Bold.ttf` | media | github.com `sevmeyer/oxanium`, `master`, `fonts/ttf/` | 28,808 |
@@ -135,11 +147,15 @@ Licence files, one per family per AddOn (all are OFL 1.1 texts):
 | L1 | `OFL.txt` | VCL `Media/Fonts/AtkinsonHyperlegibleNext/` | `googlefonts/atkinson-hyperlegible-next`, `main`, root | 4,431 |
 | L2 | `OFL.txt` | VCL `Media/Fonts/AtkinsonHyperlegibleMono/` | `googlefonts/atkinson-hyperlegible-next-mono`, `main`, root | 4,436 |
 | L3 | `LICENSE.txt` | VCL `Media/Fonts/IBMPlexSansCondensed/` | `IBM/plex`, `master`, root | 4,456 |
+| L12 | `OFL.txt` | VCL `Media/Fonts/Fredoka/` | `hafontia-zz/Fredoka-One`, commit `35c584ff`, root | 4,388 |
 | L4 | `LICENSE.md` | media `Fonts/SourceSans3/` | `adobe-fonts/source-sans`, root | 4,486 |
 | L5 | `OFL.txt` | media `Fonts/Lexend/` | `googlefonts/lexend`, `main`, root | 4,436 |
 | L6 | `LICENSE.txt` | media `Fonts/IBMPlexSansCondensed/` | as L3 | 4,456 |
 | L7 | `OFL.txt` | media `Fonts/AtkinsonHyperlegibleMono/` | as L2 | 4,436 |
-| L8 | `OFL.txt` | media `Fonts/JetBrainsMono/` | `JetBrains/JetBrainsMono`, `master`, root | 4,399 |
+| ~~L8~~ | ~~`OFL.txt`~~ | ~~media `Fonts/JetBrainsMono/`~~ | ~~`JetBrains/JetBrainsMono`, `master`, root~~ | ~~4,399~~ (removed, ADR-0067) |
+| L13 | `OFL.txt` | media `Fonts/Overpass/` | `RedHatOfficial/Overpass`, commit `c580d28b`, root | 4,392 |
+| L14 | `OFL.txt` | media `Fonts/PublicSans/` | `uswds/public-sans`, commit `e40fcf56`, root | 4,390 |
+| L15 | `LICENSE` | media `Fonts/FiraCode/` | `tonsky/FiraCode`, commit `eee6db99` (recorded as the 6.2 tag's), root | 4,389 |
 | L9 | `OFL.txt` | media `Fonts/Exo2/` | `NDISCOVER/Exo-2.0`, `master`, root | 4,383 |
 | L10 | `OFL.txt` | media `Fonts/Oxanium/` | `sevmeyer/oxanium`, `master`, root | 4,384 |
 | L11 | `OFL.txt` | media `Fonts/Cinzel/` | `NDISCOVER/Cinzel`, `master`, root | 4,486 |
@@ -150,9 +166,11 @@ Totals:
 
 | Target | Font files | Font bytes | Licence files | Licence bytes | All bytes | Budget (font files) |
 | --- | --- | --- | --- | --- | --- | --- |
-| VCL | 4 | 391,944 | 3 | 13,323 | 405,267 | 409,600 (400 KiB): fits, 17,656 spare |
-| Media | 10 | 1,937,988 | 8 | 35,466 | 1,973,454 | 2,097,152 (2 MiB): fits, 159,164 spare |
-| Both | 14 | 2,329,932 | 11 | 48,789 | 2,378,721 | |
+| VCL | 6 | 484,416 | 4 | 17,711 | 502,127 | 507,904 (496 KiB): fits, 23,488 spare |
+| Media | 15 | 2,872,248 | 10 | 44,238 | 2,916,486 | 3,145,728 (3 MiB): fits, 273,480 spare |
+| Both | 21 | 3,356,664 | 14 | 61,949 | 3,418,613 | |
+
+These totals are since ADR-0067 (2026-12-19). Before it: VCL 4 files, 391,944 bytes, budget 400 KiB; media 10 files, 1,937,988 bytes, budget 2 MiB. Files 15 to 22 and L12 to L15 were added by ADR-0067, fetched once on 2026-12-19 from the URLs the owner approved; sizes are of the fetched files.
 
 Dropped on 2026-12-18 (the owner's answers, section 13.4) and not fetched: `Marcellus-Regular.ttf` (46,004 bytes, static only in `google/fonts`, `ofl/marcellus/`; the foundry repository `googlefonts/marcellus` has sources only) with its `OFL.txt` (4,430), and `Alegreya-Regular.ttf` (no static upstream: `huertatipografica/Alegreya` lists no font files, and `google/fonts` has only the variable `Alegreya[wght].ttf`, which ADR-0045 forbids us to instance).
 
@@ -211,17 +229,19 @@ VCL gains `## SavedVariables: VaultComponentsLibDB`, holding only `fonts = { dis
 
 ### 4.6 The ⌘ key
 
-Atkinson has no ⌘ glyph, and Friz Quadrata's coverage is unknown. VCL's line-stroke icon set (`Core/Icons.lua`) gains a `command` icon, so VaultUI can show "⌘ + C" as an icon plus text on macOS clients, whatever the font. Only Source Sans 3 and JetBrains Mono have the glyph itself.
+Atkinson has no ⌘ glyph, and Friz Quadrata's coverage is unknown. VCL's line-stroke icon set (`Core/Icons.lua`) gains a `command` icon, so VaultUI can show "⌘ + C" as an icon plus text on macOS clients, whatever the font. Only Source Sans 3, Overpass and Fira Code have the glyph itself (measured; JetBrains Mono had it until ADR-0067 removed it).
 
 ### 4.7 Other client languages
 
 | Client | VaultUI `sans` | `mono` | `condensed` |
 | --- | --- | --- | --- |
 | Western (enUS, deDE, frFR, esES, esMX, ptBR, itIT) | Atkinson Hyperlegible Next | Atkinson Hyperlegible Mono | IBM Plex Sans Condensed Bold |
-| ruRU | `STANDARD_TEXT_FONT` (Atkinson has no Cyrillic), or the player's Cyrillic choice | `STANDARD_TEXT_FONT`, or JetBrains Mono | IBM Plex Sans Condensed Bold (it has Cyrillic, section 14.5) |
+| ruRU | `STANDARD_TEXT_FONT` (Atkinson has no Cyrillic), or the player's Cyrillic choice | `STANDARD_TEXT_FONT`, or Fira Code | IBM Plex Sans Condensed Bold (it has Cyrillic, section 14.5) |
 | koKR, zhCN, zhTW | `STANDARD_TEXT_FONT` | `STANDARD_TEXT_FONT` | `STANDARD_TEXT_FONT` |
 
-The language masks follow section 4.3. The two Atkinson families are Latin-only and register with the Western bit (128) alone; IBM Plex Sans Condensed has Cyrillic and registers with 128 + 2. On ruRU, LibSharedMedia refuses the Atkinson families, so `sans` and `mono` resolve to `STANDARD_TEXT_FONT` (Friz Quadrata's Cyrillic build) until the player picks a Cyrillic family from the media AddOn: Source Sans 3, JetBrains Mono or Exo 2 (masks 128 + 2). `condensed` keeps IBM Plex Sans Condensed. (This paragraph first said all three core families were Latin-only; section 14.5.)
+The language masks follow section 4.3. The two Atkinson families are Latin-only and register with the Western bit (128) alone; IBM Plex Sans Condensed has Cyrillic and registers with 128 + 2. On ruRU, LibSharedMedia refuses the Atkinson families, so `sans` and `mono` resolve to `STANDARD_TEXT_FONT` (Friz Quadrata's Cyrillic build) until the player picks a Cyrillic family from the media AddOn: Source Sans 3, Overpass, Fira Code or Exo 2 (masks 128 + 2). `condensed` keeps IBM Plex Sans Condensed. (This paragraph first said all three core families were Latin-only; section 14.5.)
+
+Headings (`display`, since ADR-0067): Fredoka SemiBold on Western clients. Fredoka and Public Sans are Latin-only (mask 128); Overpass and Fira Code have every Russian letter (mask 130). On ruRU, LibSharedMedia refuses Fredoka, so headings use `STANDARD_TEXT_FONT` and the Headings chooser lists Fredoka under "Not available"; on koKR, zhCN and zhTW headings use `STANDARD_TEXT_FONT` as every other token does.
 
 ## 5. The Fonts page and VaultUI's settings
 
@@ -230,7 +250,7 @@ The language masks follow section 4.3. The two Atkinson families are Latin-only 
 | File | Holds |
 | --- | --- |
 | `addons/VaultUI/Modules/Fonts.lua` | `ns.Fonts`: wraps `VCL.Fonts` for the page; stores only `VaultUIDB.global.fonts.hidden` (other AddOns' fonts hidden from our choosers)~~; builds import paths under `Interface\AddOns\VaultUI_MyMedia\Fonts\` (the folder name is VaultUI's, not the library's)~~ |
-| `addons/VaultUI/Modules/Style.lua` | Four new per-profile settings: `fontSans`, `fontDisplay`, `fontMono`, `fontCondensed` (a family key or `"game"`). They become VaultUI's font tokens: `sans` and `sansBold` from `fontSans`, and so on. Defaults: `atkinson-next`, `game`, `atkinson-mono`, `plex-condensed` (the owner's answer, 2026-12-18: Atkinson Hyperlegible Next is VaultUI's text font; the library default stays the game font). An unknown or disabled key is kept and drawn with the fallback. Since ADR-0052, a saved `mymedia:` key is just an unknown key |
+| `addons/VaultUI/Modules/Style.lua` | Four new per-profile settings: `fontSans`, `fontDisplay`, `fontMono`, `fontCondensed` (a family key or `"game"`). They become VaultUI's font tokens: `sans` and `sansBold` from `fontSans`, and so on. Defaults: `atkinson-next`, `fredoka` (was `game` until ADR-0067), `atkinson-mono`, `plex-condensed` (the owner's answer, 2026-12-18: Atkinson Hyperlegible Next is VaultUI's text font; the library default stays the game font). The `display` token takes the bold file's path of a headings-only family with two different, usable files, so Fredoka draws SemiBold at scale 1 (ADR-0067). A saved `jetbrains-mono` reads as `fira-code`. An unknown or disabled key is kept and drawn with the fallback. Since ADR-0052, a saved `mymedia:` key is just an unknown key |
 | `addons/VaultUI/Pages/Fonts.lua` | The page |
 
 ### 5.2 The page
@@ -647,3 +667,15 @@ What stays:
 - Probe F2, now worded about any font file added while the game runs, such as an AddOn update.
 
 A player who wants their own font installs any AddOn that registers it with LSM, such as a SharedMedia pack. It then shows under "From other AddOns".
+
+### 14.7 Overpass, Public Sans, Fira Code and Fredoka (2026-12-19)
+
+The owner asked for Overpass, for Fira Code in place of JetBrains Mono, and for the fonts of vanishs-vault, with Fredoka for headings: [ADR-0067](../decisions/ADR-0067-overpass-public-sans-fira-code-and-fredoka.md). Research [23](../research/23-overpass-public-sans-fira-code-and-fredoka.md) has the sources and measurements. Sections 4.1, 4.1.1, 4.6, 4.7 and 5.1 are updated in place; JetBrains Mono's rows are struck through, not deleted. Section 13.4 and the review notes above are kept as given.
+
+- **Public Sans, not Open Sans.** vanishs-vault uses Public Sans. Research 17 had passed over Open Sans for its plain-bar I and l.
+- **Core set:** Fredoka (Medium in the regular slot, SemiBold in the bold slot), `clean`, headings only. VCL: 6 files, 484,416 bytes; budget raised from 400 KiB to **496 KiB (507,904 bytes)**, 23,488 spare.
+- **Media set:** Overpass and Public Sans (`clean`) and Fira Code (`mono`), each Regular and Bold; JetBrains Mono removed. Media: 15 files from 10 families, 2,872,248 bytes; font budget raised from 2 MiB to **3 MiB (3,145,728 bytes)**, 273,480 spare. This also changes the media font budget ADR-0048 referred to; its texture budgets are unchanged.
+- **Release-zip pins.** Fira Code's TTFs come from its 6.2 release zip. `fonts.json` gains `zipSha256` and `zipMember`; `fonts:fetch` checks the zip's hash, extracts the member with our own reader and checks the member's hash (section 4.2 is otherwise unchanged). `licenceFile` may be `LICENSE`.
+- **Masks (measured):** Fredoka 128, Public Sans 128, Overpass 130, Fira Code 130. ⌘ in Overpass and Fira Code; tabular digits in Fira Code only. Scales: Fredoka 0.992, Overpass 0.971, Public Sans 0.959, Fira Code 0.919.
+- **VaultUI:** `fontDisplay` defaults to `fredoka`, drawn in SemiBold by path (scale 1, about 0.8 % larger than the catalog scale); a saved `jetbrains-mono` reads as `fira-code` (section 5.1).
+- **Only the game can show:** the four families loading; Fredoka SemiBold in headings; ⌘ in Overpass and Fira Code; that Fira Code's ligatures do not render (expected, unverified).

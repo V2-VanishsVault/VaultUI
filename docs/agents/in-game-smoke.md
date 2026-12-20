@@ -86,6 +86,11 @@ A step with a page in its "Window page" column can now also be checked on that p
 | The Select dropdowns (Fonts page, gallery), the Appearance swatch pickers, the font list's status lines, the four AddOn-list icons | All four | [Dropdowns, swatch pickers and AddOn-list icons](#dropdowns-swatch-pickers-and-addon-list-icons-all-four-addons) | Not run yet |
 | Lightning Bug's Report link and Clear all, reduced motion following Motion Sickness, the Motion page's scroll fix | Lightning Bug, VaultUI, VaultComponentsLib | [Report link, Clear all and Motion Sickness](#report-link-clear-all-and-motion-sickness-lightning-bug-vaultui-vaultcomponentslib) | Not run yet |
 | The web look: button faces, hover, press and ripple, fields, switch, select, frames, the title bar swatch, probes W-P1 to W-P4 | VaultComponentsLib, VaultUI | [Web look](#web-look-vaultcomponentslib-vaultui) | Not run yet |
+| First-use font labels, four color settings and their commands, graded nav headings, tinted bevels, the aluminium switch thumb | VaultUI, VaultComponentsLib | [Window and style round](#window-and-style-round-vaultui-vaultcomponentslib) | Not run yet |
+| The window as a card: accent frame, title gradient, glowing dividers, no sidebar divider, body lighter than the sidebar, the dark-glow shadow, Appearance scrolling as one | VaultUI, VaultComponentsLib | [Window as a card](#window-as-a-card-vaultui-vaultcomponentslib) | Not run yet |
+| Nav labels on a fresh client, gradient headings on every page, the title band in the accent's family, the icon mode switch | VaultUI, VaultComponentsLib | [Headings, header and mode switch](#headings-header-and-mode-switch-vaultui-vaultcomponentslib) | Not run yet |
+| Section links in the sidebar, the section mark while scrolling, Corner Lock on the selected swatches, no title bar swatch, Marching Ants, Light Pillar and Flash on the shared ticker; since ADR-0066 the title band per hue, dark text on bright bands, the selected item's gradient, dividers under every heading, Corner Lock on all four pickers, no Mode row | VaultUI, VaultComponentsLib | [Section links and glows](#section-links-and-glows-vaultui-vaultcomponentslib) | Not run yet |
+| Fredoka SemiBold headings, Overpass, Public Sans and Fira Code on the Fonts page, Fira Code's ligatures, the sidebar scroll bar shown on hover or the wheel and its fade | All four | [Fonts and the hover scroll bar](#fonts-and-the-hover-scroll-bar-all-four-addons) | Not run yet |
 
 ### Foundation load (all three AddOns)
 
@@ -100,7 +105,7 @@ A step with a page in its "Window page" column can now also be checked on that p
 | 4 | Click the bug | The window opens: one problem, the plain-words line, the AddOn and place, the report below. The glow stops | | |
 | 5 | Click Copy, press Ctrl+C (Command+C on a Mac), paste into the chat box (don't send) | The report text pastes, with `\|` shown as typed | | |
 | 6 | Drag the bug somewhere else, right-click it, try to drag again | It moves, then says "button locked" and no longer moves | | |
-| 7 | `/vui` and `/vui plugins` | `/vui` opens the VaultUI window, its title showing the version and plugin API 0.2 (About lists them too); `/vui plugins` prints "Style (module): enabled" | About | |
+| 7 | `/vui` and `/vui plugins` | `/vui` opens the VaultUI window, its title showing the version and plugin API 0.3 (About lists them too); `/vui plugins` prints "Style (module): enabled" | About | |
 | 8 | `/vui version` and `/vui mode light`, then `/vui mode dark` | The VaultUI version, then a VaultComponentsLib line with its version, style and mode; Lightning Bug's window buttons change look with the mode | The theme bar or Appearance | |
 | 9 | Fight a target dummy; during the fight, `/run error("in combat")` | The button updates; no "Interface action failed because of an AddOn" | | |
 | 10 | `/reload`, open the window, click "Session / all" | The bug stays where you put it, locked; both test errors are listed with their counts | | |
@@ -155,17 +160,17 @@ Notes: report the exact names shown in steps 2 and 3. If step 3 says the error d
 
 | # | Do | Expect | Window page | Result |
 | --- | --- | --- | --- | --- |
-| 1 | `/vui accent` | "accent: amber" | Appearance | |
+| 1 | `/vui accent` | "accent: azure" (the default since ADR-0062) | Appearance | |
 | 2 | `/vui colors` | The 30 V2 families in V2's order, crimson to neutral, and a line about hex colors | Palette | |
 | 3 | `/vui accent forest` | The Copy button (the primary button) turns green at once, without a reload. The gray buttons (Full / short, Session / all: the `neutral` variant, ADR-0039; the X at the top right is `neutral` too) and Clear all (destructive) keep their colors | Appearance | |
 | 4 | Hover and press each kind of button in the window | Every button's fill visibly changes on hover and again on press, to a solid, darker or lighter shade (no see-through blend). Labels are crisp, with no dark smudge around the letters, and stay readable | Appearance | |
 | 5 | `/vui accent #ffff00` | A second chat line names the color primary buttons use in this mode. The Copy button matches it, and its label is readable | Appearance | |
-| 6 | `/vui surface slate`, then `/vui surface #123456` | Chat confirms each color. Lightning Bug's window does not change: it draws its own background and border, and none of its buttons uses the surface colors. No Lua error | Appearance, partly | |
-| 7 | `/vui mode light`, then try `/vui accent amber` and `/vui surface amber` | Labels stay readable. Amber buttons have dark text in light mode | Appearance | |
+| 6 | `/vui background slate`, then `/vui surface #123456` (the old name, now an alias) | Chat confirms each color, as "background: ..." both times. Lightning Bug's window does not change: it draws its own background and border, and none of its buttons uses the surface colors. No Lua error | Appearance, partly | |
+| 7 | `/vui mode light`, then try `/vui accent amber` and `/vui background amber` | Labels stay readable. Amber buttons have dark text in light mode | Appearance | |
 | 8 | `/vui mode dark` | Back to dark mode (the mode is saved in the profile) | Appearance | |
 | 9 | `/vui accent zinc` and `/vui accent amber-400` | An "Unknown color" line each time; nothing changes | Appearance | |
-| 10 | `/reload` | Your accent and surface stay | | |
-| 11 | `/vui accent default` and `/vui surface default` | Back to amber and neutral | Appearance | |
+| 10 | `/reload` | Your accent and background stay | | |
+| 11 | `/vui accent default` and `/vui background default` | Back to azure and neutral | Appearance | |
 
 Notes: report any label that was hard to read, with the accent, surface and mode, and any family that looks wrong by eye even though it passes (try a pale one such as wheat, a dark one such as mahogany, and `#ffffff`). Also say whether `/reload` felt slower.
 
@@ -288,7 +293,7 @@ Notes: for steps 9, 10, 13 to 16, 20 and 22 to 23, a screenshot helps more than 
 | # | Do | Expect | Result |
 | --- | --- | --- | --- |
 | 1 | Log in | No Lua errors | |
-| 2 | `/vui` | The window opens in the middle of the screen at Appearance: "VaultUI" with the version and plugin API 0.2, the theme bar, and the navigation with Appearance, Motion and About only | |
+| 2 | `/vui` | The window opens in the middle of the screen at Appearance: "VaultUI" with the version and plugin API 0.3, the theme bar, and the navigation with Appearance, Motion and About only | |
 | 3 | About: turn on "Show developer pages"; `/reload`; `/vui` | The navigation gains Developer: Palette, Textures, Gradients, Class colors, Media, Components, Testing. After the reload it is still on | |
 | 4 | Hover the X at the top right, then click it | A "Close" tooltip and a hover fill; the X is crisp (P5); the window closes | |
 | 5 | Click the minimap's AddOns button, then VaultUI: left-click, then right-click | Left-click opens or closes the window; right-click lists modules and plugins in chat; the hover tooltip says "Left-click: open or close the window" | |
@@ -303,12 +308,12 @@ Notes: for steps 9, 10, 13 to 16, 20 and 22 to 23, a screenshot helps more than 
 | 14 | After combat, `/vui`, walk, then Escape (P14) | Movement keys work at once; Escape closes the window again | |
 | 15 | Open Components; click the theme bar's swatch, pick another accent on Appearance, go back to Components; switch Dark and Light | The swatch opens Appearance (the theme bar's arrows were removed by ADR-0057); the examples follow each change; the mode tabs show the current mode | |
 | 16 | Appearance: type `forest` in Accent | The examples turn green as you type the last letter; neutral and destructive Buttons keep their colors; the hover and pressed columns differ clearly from rest | |
-| 17 | Type `zinc`, press Enter; then `#ffff00` and Enter; then Reset | "Unknown color" under the controls, the field outlined in red, and nothing changes; then "Custom #..." under Accent names the yellow the buttons really get (the hex sets the hue only) and no swatch is outlined; Reset gives amber | |
-| 18 | Click a few swatches in the Accent and Surface grids (ADR-0054) | The outline and the family name follow each click, and the examples follow | |
+| 17 | Type `zinc`, press Enter; then `#ffff00` and Enter; then Reset | "Unknown color" under the controls, the field outlined in red, and nothing changes; then "Custom #..." under Accent names the yellow the buttons really get (the hex sets the hue only) and no swatch is outlined; Reset gives azure | |
+| 18 | Click a few swatches in the Accent, Secondary, Tertiary and Background grids (ADR-0054, ADR-0062) | The outline and the family name follow each click, and the examples follow | |
 | 19 | Mode: Light; open `/lbug`; `/reload` | The window and Lightning Bug's buttons switch; after the reload the mode is still Light | |
 | 20 | Look at the Text section | Sizes read 8 to 30 units as listed; the paragraph's line spacing reads comfortably; the error text is readable in both modes | |
 | 21 | Motion: play each effect with each duration. Turn on Reduce motion; Fade out, Fade in, Scale; `/reload` | Each plays as chosen. Rotate played once turns a calm quarter turn; with Repeat it turns about once every 1.6 s at Standard, around the tile's centre. With reduced motion, Fade out makes the tile vanish at once, Fade in brings it back at once, Scale does nothing. The switch is still on after the reload | |
-| 22 | Palette: click a few swatches; "Use as accent" | The outline moves to the clicked cell and the inspector line fills in; the accent changes; the role table's hover and pressed swatches differ visibly from their fills | |
+| 22 | Palette: click a few swatches; "Use as accent", then "Use as secondary", "Use as tertiary" and "Use as background" | The outline moves to the clicked cell and the inspector line fills in; each button changes its color (Appearance shows it); the role table's hover and pressed swatches differ visibly from their fills | |
 | 23 | Textures: drag Layer alpha in Blend modes | ADD lightens and MOD darkens; note whether alpha changes MOD | |
 | 24 | Textures: Lighting, Masks (each corner choice, drag Width and Height), Shadows (each choice) | The blue and red boxes are lit the same way; corners keep their size as the box grows and Full is a pill, with no square corners and no seam where its two end caps meet; the shadows stand on a light backdrop in both modes, None, Surface and Floating are clearly different, and they fall off softly with no seams or dark band | |
 | 25 | Gradients: each check tile; drag Width and Height; Unpaint | Each tile matches its caption, the sublevel-6 tile shows the stand-in; the pieces follow the size; Unpaint leaves plain white | |
@@ -360,7 +365,8 @@ Notes: say whether the icons look crisp at each size, diagonals included (P5), w
 | 19 | Run the probes again in combat, on the first run after a `/reload` | The A4 line does not change the G3 and G4 results; no "Interface action failed" | |
 | 20 | Paste `/run print("\226\140\152 C")` in chat; look at a "⌘ + C" hint where VaultUI shows one | Note whether the game font draws ⌘ (session 13's question); the `command` icon is crisp at each size | |
 | 21 | The Hand probes (F2, F4 to F6, A2, A3, A5 to A8, G1, G2, G6, G7) when their feature is next | Write each result in the work log | |
-| 22 | `/reload` | Done; no errors | |
+| 22 | Fully restart the client, log in, wait 20 seconds, then `/lbug` ([ADR-0061](../decisions/ADR-0061-a-font-that-fails-to-load-is-tried-again-before-it-is-reported.md)) | No "could not load font" report from VaultComponentsLib; buttons in `/vui` and `/lbug` draw in the theme's font, not Friz Quadrata. If the report is back, note how long the login took | |
+| 23 | `/reload` | Done; no errors | |
 
 Notes: say how the fonts read at the smallest sizes, whether a font change keeps text about the same size (`fontNormalize`), and whether the restart line ("Restart the game to load new files") ever showed in chat, and for which file. A Russian client is not needed; if you have one, note which fonts the Fonts page marks "No Russian letters" and that IBM Plex Sans Condensed stays usable.
 
@@ -389,13 +395,13 @@ Notes: say how the fonts read at the smallest sizes, whether a font change keeps
 | 12 | With "Show all" off, open the Body dropdown (a short list with no scroll bar) and turn the mouse wheel over the list | The list and the page behind it stay still; the list stays under its dropdown | Fonts | |
 | 13 | Read the font list | No "Could not load". A font that is not loaded shows two lines that say why, such as "Not loaded yet: quit and restart the game" and "The game finds new font files only when it starts." | Fonts | |
 | 14 | Open Appearance; click several swatches in the Accent grid; hover a few | The buttons below change at once; the outline moves to the clicked swatch and the name beside the grid follows; each tooltip names its family | Appearance | |
-| 15 | Click several swatches in the Surface grid | Backgrounds change at once; the outline and the name follow; text stays readable | Appearance | |
-| 16 | Type `#ff8800` in the Accent field, press Enter; then Reset | "Custom #..." under Accent and no outline; Reset brings back Amber, outlined | Appearance | |
+| 15 | Click several swatches in the Background grid | Backgrounds change at once; the outline and the name follow; text stays readable | Appearance | |
+| 16 | Type `#ff8800` in the Accent field, press Enter; then Reset | "Custom #..." under Accent and no outline; Reset brings back Azure, outlined | Appearance | |
 | 17 | `/vui accent forest`, with Appearance open | The Accent outline moves to Forest | Appearance | |
 | 18 | Open Components, the Select section; open each example; pick in each | The event line shows "Select: value = ..."; the disabled Select does not open; "Missing font" shows "(not loaded)"; "Disable all" disables the Selects too | Components | |
 | 19 | Paste `/run local f=UIParent:CreateFontString() print(pcall(f.SetFont,f,"Interface\\AddOns\\nope.ttf",12,""))` (probe S4) | Prints whether an unknown file raises an error or returns false: copy the line into the work log | | |
 | 20 | `/lbug` | No Lightning Bug errors from any step above | | |
-| 21 | `/reload` | The fonts, accent and surface you picked are kept; no errors | | |
+| 21 | `/reload` | The fonts, accent and background you picked are kept; no errors | | |
 
 Notes: report probes S1 to S4 by number, even when the step passed. Say how the icons look at the AddOn list's size, and whether any font's name is hard to read in its own font in the dropdown.
 
@@ -435,7 +441,7 @@ Notes: say how the three buttons at the bottom right of Lightning Bug's window l
 - Setup:
   - **Fully quit and restart the client.** This change adds 13 texture files and a Lua file; the game reads new files only at start-up.
   - Enable VaultComponentsLib and VaultUI (Lightning Bug too, to catch errors). Turn on "Show developer pages" on VaultUI's About page. Dark mode.
-  - VaultUI's accent defaults to amber, so the faces are amber in the window; the library's own default is azure. Have a target dummy nearby.
+  - VaultUI's accent defaulted to amber when this list was written; since ADR-0062 it is azure, like the library's own default, so the faces are azure in the window. Have a target dummy nearby.
 
 | # | Do | Expect | Window page | Result |
 | --- | --- | --- | --- | --- |
@@ -445,10 +451,10 @@ Notes: say how the three buttons at the bottom right of Lightning Bug's window l
 | 4 | Release | It returns to full size | Components | |
 | 5 | Hover outline, outline-neutral, ghost and link buttons | Outline: a deeper primary tint; neutral: a lighter field; ghost: a primary tint with primary text; link: an underline. No purple anywhere | Components | |
 | 6 | Click into an Input, type, then click elsewhere | A 2 px frame turns to the ring color with a soft 3 px ring around it; it returns when the Input loses focus | Components | |
-| 7 | Toggle a Switch | A dark well in the accent color with a silver dome thumb that slides; the on well is brighter with a brighter frame. No flicker when the thumb stops | Components | |
+| 7 | Toggle a Switch | A dark well in the accent color with a spun-aluminium thumb that slides (the silver dome before ADR-0062); the on well is brighter with a brighter frame. No flicker when the thumb stops | Components | |
 | 8 | Open a Select | The trigger looks like the Input, with the soft ring flush around it while open, not touching the list; the list has a hairline ring and a shadow; rows hover in purple | Components | |
-| 9 | Look at the window corners, the title and navigation separators, and a card | Rounded corners with a 2 px frame; separators as thick as the frames; the nav Tabs' selected item has a bar on its left edge and bold text, with no purple | any | |
-| 10 | Look at the title bar | No `< >` arrows; a 20 x 20 swatch left of Dark and Light. Hover it: the tooltip "Change colors" below it, and a ring-colored frame around the swatch | any | |
+| 9 | Look at the window corners, the title and navigation separators, and a card | Rounded corners with a 2 px frame; separators as thick as the frames (since ADR-0063 the frame is 2 units of the accent, the separators glow and there is no navigation separator: see "Window as a card"); the nav Tabs' selected item has a bar on its left edge and bold text, with no purple | any | |
+| 10 | Look at the title bar | No `< >` arrows; a 20 x 20 swatch left of Dark and Light. Hover it: the tooltip "Change colors" below it, and a ring-colored frame around the swatch (since ADR-0063 a frame in the title text's color that thickens on hover) | any | |
 | 11 | Click the swatch | The Appearance page opens | Appearance | |
 | 12 | Pick another accent (teal) | Every gradient face, tint, switch well and focus ring follows | Appearance | |
 | 13 | `/vui mode light` and repeat steps 1, 5 and 7 | The same shapes; light tints and fields | Components | |
@@ -464,3 +470,143 @@ Notes: say how the three buttons at the bottom right of Lightning Bug's window l
 | 23 | Open a Select inside a scaled frame (for example with `/console uiscale 0.64`, then open the Fonts page's Select) | The list's hairline frame and the lines between groups are one crisp pixel, the first time it opens | Fonts | |
 
 Notes: report probes W-P1 to W-P4 by number at both UI scales, even when the step passed. Say whether the faces look like the website's, whether the Switch's on and off states are easy to tell apart (the old 3:1 track rule no longer holds, ADR-0057). Link buttons use a slightly moved primary that keeps 4.5:1 on every page (ADR-0059): say if one is hard to read.
+
+### Window and style round (VaultUI, VaultComponentsLib)
+
+- Branch and commit: the commit that adds `addons/VaultComponentsLib/Media/Textures/thumb-brushed.tga` and `Kit.GradientText` in `addons/VaultUI/Core/WindowKit.lua`.
+- Decision: [ADR-0062](../decisions/ADR-0062-window-and-style-feedback-round.md).
+- Setup:
+  - **Fully quit and restart the client.** This change adds four texture files and removes three; the game reads new files only at start-up. Step 1 also needs a fresh start.
+  - Enable VaultComponentsLib, VaultUI and Lightning Bug. Leave every color at its default (`/vui accent default`, and the same for `secondary`, `tertiary` and `background`) before you quit. Dark mode.
+
+| # | Do | Expect | Window page | Result |
+| --- | --- | --- | --- | --- |
+| 1 | Right after the restart and login, `/vui` (the first time this session) | The selected Appearance tab shows its label at once, or within half a second; every other label is drawn. `/lbug` shows no "could not load font" report | Appearance | |
+| 2 | Turn on "Show developer pages" (About); look at the "Developer" heading in the navigation | Clearly larger than the tab labels, in the heading font, each letter graded from amber through strawberry to purple | any | |
+| 3 | Pick another accent (Appearance), then `/vui mode light`, then `/vui mode dark` | The heading's first letters follow the accent; it changes with the mode without reopening the window | Appearance | |
+| 4 | In light mode, read the "Developer" heading with the default azure accent, then after `/vui accent amber` | Azure: every letter at its own color. Amber: every letter is still easy to read on the light background, because the amber starts darker than the amber buttons (it is darkened to 3:1). Note whether it looks too faint or too muddy. Then `/vui accent default` | any | |
+| 5 | Look at the Appearance page's controls | Four color rows, Accent, Secondary, Tertiary and Background, each with its grid, field and Reset, then Mode (since ADR-0066 no Mode row: the title bar switch sets the mode); nothing overlaps the examples below (since ADR-0063 they scroll with the examples) | Appearance | |
+| 6 | Click a swatch in the Secondary grid, then one in the Tertiary grid | The Secondary and Tertiary buttons (and their outline tints) change at once; the outline and the name follow each click | Appearance | |
+| 7 | `/vui secondary forest`, `/vui tertiary #ff8800`, `/vui background slate` | Chat confirms each; after the hex, a second line says "Tertiary buttons use #..."; the window follows each | Appearance | |
+| 8 | `/vui surface neutral`, then `/vui help` | The alias works and confirms as "background: neutral"; the help line lists accent, secondary, tertiary and background, not surface | | |
+| 9 | Palette: click a swatch, then each of "Use as accent", "Use as secondary", "Use as tertiary" and "Use as background" | Each sets its color (look at Appearance) | Palette, Appearance | |
+| 10 | Textures: the Lighting section, in dark mode and in light mode; choose a light fill and a dark one | The lit edges are a lighter tone of each box's color, not white; the shaded edges a darker tone, not black. The edges look part of the box | Textures | |
+| 11 | Components: look at the Switches at real size, off and on, in dark mode and in light mode | A mid-gray metal disc, a light rim at the top left (not white) and a darker rim at the bottom right; the frame is visible. Note whether the rings show at 14 px (sm) and 17 px (md) | Components | |
+| 12 | Toggle a few Switches and watch the thumb slide | No shimmer or crawling rings while it moves; no flicker when it stops | Components | |
+| 13 | `/vui accent default`, `/vui secondary default`, `/vui tertiary default`, `/vui background default`; `/reload` | Back to azure, strawberry, purple and neutral; kept after the reload; no errors | Appearance | |
+
+Notes: say whether the switch rings are visible at all at the real sizes, and whether they shimmer. Say how the graded heading reads in both modes, and if any label was missing after the restart, which one and for how long.
+
+### Window as a card (VaultUI, VaultComponentsLib)
+
+- Branch and commit: the commit that adds the Separator's `glow` variant (`addons/VaultComponentsLib/Styles/Base/Separator.lua`) and `Window.Chrome()` in `addons/VaultUI/Core/Window.lua`.
+- Decision: [ADR-0063](../decisions/ADR-0063-the-vaultui-window-as-a-card.md).
+- Setup: Enable VaultComponentsLib, VaultUI and Lightning Bug. No new texture files, so a `/reload` is enough. Default colors (`/vui accent default`, `/vui background default`), dark mode, "Show developer pages" on. Stand somewhere bright (snow, a sunny open zone) for steps 8 and 9, and know a dark place nearby (a cave, a building, or night).
+
+| # | Do | Expect | Window page | Result |
+| --- | --- | --- | --- | --- |
+| 1 | `/reload`, then `/vui` | The window opens with a thin azure frame all round, even on every side, and rounded corners with nothing square poking past them. No Lightning Bug errors | any | |
+| 2 | Look at the title bar | Shaded from the accent at the left to a deeper accent at the right. "VaultUI" and the version line read clearly at both ends. The X has an opaque face; the Dark and Light tabs and the swatch (with a light frame) stand out on the bar | any | |
+| 3 | Hover the swatch, then the X | The swatch's frame thickens; the X shows its hover fill. Both readable on the bar | any | |
+| 4 | Look under the title bar, and under the controls of Palette, Motion and Textures | A crisp accent line with a soft glow on both sides, not a wash. The glow fades near the ends of the line; note whether that looks deliberate or cut short. At the window's left and right edges the line does not brighten the frame noticeably | Palette, Motion, Textures | |
+| 5 | Look at the edge between the navigation and the page | No line. The page area is a shade lighter than the navigation column, and the edge can be seen | any | |
+| 6 | `/vui mode light` and repeat steps 1 to 5 | Same, in light colors. The body is still visibly lighter than the navigation (near white on near white: say if it is too faint). The glow lines read as a soft glow, not a blurred thick line | any | |
+| 7 | `/vui accent #ffff00` (yellow), then `/vui accent gold`, then `/vui accent forest`, then `/vui accent #20203a` (a dark accent); each in light and in dark mode | Frame, title bar and lines follow each accent at once. On yellow and gold the title text and swatch frame turn dark and stay readable; on the dark accent they are light and readable. No text on the bar is hard to read. Then `/vui accent default` | any | |
+| 8 | In the bright place, open the window, dark mode then light mode | A dark glow around the whole window, a little heavier below, so it looks raised above the game. Say whether it is too heavy in light mode | any | |
+| 9 | Go to the dark place and look again, both modes | The glow still separates the window from the scene; it does not look like a dirty smear | any | |
+| 10 | `/vui background slate`, then `/vui background purple`, in both modes | The navigation and the page area change together; the page area stays a shade lighter. Then `/vui background default` | any | |
+| 11 | Open Appearance; scroll with the mouse wheel over the color grids, over a field and over the tabs | The colors and the examples scroll together as one page; the wheel works over every control. The Button examples have most of the page's height | Appearance | |
+| 12 | Scroll back up; type `#ff8800` in the Accent field and Enter; click Reset | The field holds the full value; Reset's label fits. Between the colors and the Buttons section a glowing accent line | Appearance | |
+| 13 | Components: the "Surface and separator" section | A plain separator pair and a glowing pair, horizontal and vertical | Components | |
+| 14 | Drag the title bar to each screen corner and partly off screen; `/reload`; `/vui` | It drags as before and stays clamped by the window's own edge (the glow may go off screen); it reopens where you left it | any | |
+| 15 | Fight a target dummy with the window open; drag it and change the accent | All works; no "Interface action failed"; no Lightning Bug errors | any | |
+
+Notes: screenshots of steps 2, 4, 6, 8 and 9 help most. Say how the dark glow reads over the bright and the dark scene, whether the body-sidebar step is visible in light mode, and whether the glow lines need more strength or spread.
+
+### Headings, header and mode switch (VaultUI, VaultComponentsLib)
+
+- Branch and commit: the commit that adds `VCL.GradientText` (`addons/VaultComponentsLib/Components/Text.lua`), `Window.TitleBand` (`addons/VaultUI/Core/Window.lua`) and the per-size first-use key (`addons/VaultComponentsLib/Core/Paint.lua`).
+- Decision: [ADR-0064](../decisions/ADR-0064-headings-header-gradient-and-mode-switch.md). It changes step 2 of [Window as a card](#window-as-a-card-vaultui-vaultcomponentslib): the title bar now runs top to bottom, and the Dark and Light tabs are a switch.
+- Setup: Enable VaultComponentsLib, VaultUI and Lightning Bug (VaultUI Media too, if you use it). **Quit the game fully and start it again** before step 1: a `/reload` does not clear the client's font cache. Default colors (`/vui accent default`, `/vui secondary default`, `/vui tertiary default`, `/vui background default`) from the session before, dark mode, "Show developer pages" on. Do not open the window, or click anything in it, before step 1.
+
+| # | Do | Expect | Window page | Result |
+| --- | --- | --- | --- | --- |
+| 1 | After the fresh start, type `/vui` once and do not click | Every navigation label is readable at once (or within about a second), the selected one and every other one, "Developer" heading included. Note any label that is empty and whether it shows after a second | any | |
+| 2 | Click Components, Fonts, Media and Motion for the first time (pages not opened yet) | Their tab labels, headings and text show at once or within about a second; nothing stays empty until clicked | Components, Fonts, Media, Motion | |
+| 3 | Look at each page's title and section headings: Appearance, Motion, About, Palette, Textures, Gradients, Class colors, Media, Components, Testing, Fonts (its "Fonts" heading and the list's group headings, Clean to From other AddOns) | Each is large (the size of "Developer"), in the headings font, colored letter by letter from the accent to the secondary to the tertiary color. Nothing overlaps; there is room between a heading and what follows | every page | |
+| 4 | `/vui mode light` and look at the same headings and the "Developer" heading | Still graded, a little darker where needed, and every letter readable on the page | every page | |
+| 5 | Look at the title bar, in dark and light mode | Shaded top to bottom, lighter at the top and darker at the bottom, in the accent's color, darker overall than before. "VaultUI" and the version are solid (not graded) and read clearly. The X still reads | any | |
+| 6 | `/vui accent royal`, `/vui accent gold`, `/vui accent #ffff00` (yellow), `/vui accent #8040c0` (a hex purple), `/vui accent forest`; each in light and dark mode | The band follows each accent at once and stays in that color's family. Title, version and the swatch's frame read on every one. Gold and the greens may look nearly flat: say whether that is acceptable. Then `/vui accent default` | any | |
+| 7 | Look at the mode switch left of the X, in dark mode, then click it | A wide rounded well in the secondary color (strawberry by default) with a round light thumb a little taller than the well. In dark mode the thumb is at the right with a moon on it and a sun in the well's empty end. The click slides the thumb left; the mode turns light and the thumb shows a sun, the well a moon | any | |
+| 8 | Click the switch again; then `/vui mode light`, then `/vui mode dark` from chat | Back to dark with the moon. After each chat command the switch follows (thumb and icons on the right side), without sliding back and forth | any | |
+| 9 | `/vui secondary pumpkin`, both modes | The switch's well turns pumpkin; its icons still read. Then `/vui secondary default` | any | |
+| 10 | Look closely at the sun and moon (zoom a screenshot if needed) | The sun reads as a disc with rays, the moon as a crescent with clean tips; the thumb's icon moves with the thumb during the slide | any | |
+| 11 | With Motion's "Reduce motion" on, click the switch | The thumb and its icon jump, with no slide | Motion, then any | |
+| 12 | If you have a way to turn VaultUI's Style module off (none from chat today; skip otherwise), turn it off and `/vui` | The switch is greyed and does not respond; the swatch still opens Appearance | any | |
+| 13 | Fight a target dummy with the window open; click the switch and change the accent | All works; no "Interface action failed"; no Lightning Bug errors | any | |
+
+Notes: screenshots of steps 1, 3, 5, 6 and 7 help most. For step 1, say which labels were empty and for how long; if any stayed empty, that is the case [research 22](../research/22-select-dropdowns.md) describes as the next step (a repaint through another font).
+
+### Section links and glows (VaultUI, VaultComponentsLib)
+
+- Branch and commit: the commit that adds `Window.ShowSection` (`addons/VaultUI/Core/Window.lua`), Tabs' `SetMarked` (`addons/VaultComponentsLib/Components/Tabs.lua`) and `ns.Animate.PlayScroll` (`addons/VaultComponentsLib/Core/Animate.lua`).
+- Decision: [ADR-0065](../decisions/ADR-0065-section-links-corner-lock-selection-and-glow-fixes.md). It changes step 2 of [Window as a card](#window-as-a-card-vaultui-vaultcomponentslib) and steps 6 and 12 of [Headings, header and mode switch](#headings-header-and-mode-switch-vaultui-vaultcomponentslib): there is no title bar swatch any more. Steps 15 to 26 check [ADR-0066](../decisions/ADR-0066-title-band-per-hue-selected-item-gradient-and-heading-dividers.md), which changes step 5 of [Headings, header and mode switch](#headings-header-and-mode-switch-vaultui-vaultcomponentslib) (bright accents get a bright band with dark text) and step 5 of [Window and style round](#window-and-style-round-vaultui-vaultcomponentslib) (no Mode row); for those, also the commit that adds `VCL.ReadableGradient` (`addons/VaultComponentsLib/Components/Text.lua`) and `window_gradients_spec.lua`.
+- Setup: Enable VaultComponentsLib, VaultUI and Lightning Bug (VaultUI Media too, for the media glows). No new texture files, so a `/reload` is enough. Default colors, dark mode, Motion's "Reduce motion" off. Start with "Show developer pages" **off**.
+
+| # | Do | Expect | Window page | Result |
+| --- | --- | --- | --- | --- |
+| 1 | `/reload`, then `/vui` | The title bar shows "VaultUI", the version, the mode switch and the X: no color swatch. The switch and the X sit centred on the bar, and the bar still looks balanced. Appearance is the first item in the navigation. No Lightning Bug errors | any | |
+| 2 | Click Appearance, then Fonts, Motion and About in turn | Under the current page's name, its section headings are listed a little indented, in smaller, quieter text (Appearance: Buttons, Sizes, Text, Surfaces). Other pages show no links until you open them. Note whether the links read as children of their page | Appearance, Fonts, Motion, About | |
+| 3 | On Appearance, click "Surfaces", then "Buttons", then "Surfaces" again | Each click jumps at once (no animation) so that heading is at the top of the page area, or as far as the page can scroll. "Appearance" stays selected; the clicked link gets a thin, fainter bar. The second click on Surfaces works too | Appearance | |
+| 4 | Scroll the Appearance page slowly with the mouse wheel, then drag its scroll bar | The thin mark moves to each section as its heading reaches the top, and back as you scroll up; at the very top the first link is marked. Say whether the mark is visible but clearly quieter than the page's own selection bar, in dark and light mode (`/vui mode light`, then `/vui mode dark`) | Appearance | |
+| 5 | Turn on "Show developer pages" on About; open Components, then Textures and Testing | Developer pages show their links only now. On Components (10 links) the navigation is taller than the window: a scroll bar appears beside it, and the list is scrolled so Components and all its links are in view. Each link jumps to its section | Components, Textures, Testing | |
+| 6 | Turn "Show developer pages" off; type `/vui gallery` | The developer pages and their links are gone; About shows and says how to turn them on. The navigation has no scroll bar | About | |
+| 7 | Open Appearance and look at the selected color in each of the four grids (Accent, Secondary, Tertiary, Background) | Four glowing corner brackets slide in around each selected swatch, then breathe slowly. Each is light on a dark swatch and dark on a light one, and readable on every swatch. Say whether neighbouring swatches crowd it | Appearance | |
+| 8 | Click another swatch in the Accent grid; then type `#ff8800` in its field and Enter; then Reset | The corners move to the clicked swatch (none left on the old one). With the hex color no swatch has corners. Reset brings the corners back on the default swatch | Appearance | |
+| 9 | Motion: turn "Reduce motion" on, go back to Appearance; then turn it off again | With reduced motion each selected swatch shows a still glow, no movement; say whether it spills onto the neighbours. Turned off, the corners animate again | Motion, Appearance | |
+| 10 | Motion: scroll to Glows and watch Marching Ants | The dashes march round the icon clockwise (along the top to the right, down the right side, back along the bottom, up the left), smoothly, without jumps | Motion | |
+| 11 | Watch the Light Pillar in dark mode, then `/vui mode light` | A beam in the accent color rising from the point and fading upwards, with noise drifting up through it. It keeps its color: no white block in either mode | Motion | |
+| 12 | Watch Flash for about ten seconds | Flash brightens the icon briefly about every 1.5 seconds, again and again | Motion | |
+| 13 | Click another page while the glows run, come back, then close the window and reopen it | The Motion glows and the swatch corners stop when their page goes away and start again when it shows. No errors | Motion, Appearance | |
+| 14 | Fight a target dummy with the window open; click links and swatches and scroll | All works; no "Interface action failed"; no Lightning Bug errors | any | |
+| 15 | `/vui accent default` (azure), dark mode; look at the title bar | Azure band, light at the top and darker at the bottom, with light "VaultUI" and version text that reads at both ends. The mode switch and the X read on it | any | |
+| 16 | `/vui accent gold`, then `/vui accent lime`, then `/vui accent turquoise`; each in dark and light mode | A bright band in that color (not a dark, muddy one), with dark title and version text that reads clearly. The mode switch's well has a dark frame in the same color as the text, and the X still reads. Say whether the bright bands look good | any | |
+| 17 | `/vui accent wheat`, then `/vui accent coral`, both modes | Wheat: a bright band, a little lighter than gold's, with dark text. Coral: a light-text band, a little darker than azure's. Both read | any | |
+| 18 | `/vui accent #3060c0` (a hex blue), then `/vui accent #ffcc00` (a hex yellow), both modes; then `/vui accent default` | Both get a bright band with dark text (the hex blue too, unlike azure: say whether it looks right). Text, switch and X read | any | |
+| 19 | Click Appearance, then Fonts, in the navigation | The selected page's row is filled left to right with your accent, secondary and tertiary colors, fading to black at the right end, with white label text that reads everywhere. No accent bar at its left edge. The row's corners are rounded. Other rows are plain | Appearance, Fonts | |
+| 20 | `/vui mode light` and look at the selected row; then `/vui secondary forest` and `/vui tertiary gold`; then all three back to default and `/vui mode dark` | The row keeps its colors and black end in light mode, the label still reads; the colors follow each change (they may look darker than the headings: say whether that is acceptable). Hovering the selected row changes nothing | any | |
+| 21 | Click Motion, then a section link on it, then About | Each time only the current page has links under it; the page you left shows only its own name. The thin mark on a clicked link still shows next to the gradient row | Motion, About | |
+| 22 | Look under every page title and section heading (Appearance, Fonts, Motion, About; with developer pages on, every developer page and the Fonts list's group headings) | A thin line under each, fading in from black, through the accent, secondary and tertiary colors, and out to black, as wide as the page column (the title's across the page). No gaps or seams in the line; nothing overlaps the text below. The description under a page title is not crowded | every page | |
+| 23 | With developer pages on, look under the "Developer" heading in the navigation, then scroll the navigation on Components | The same line under the heading, from the list's left edge to the sidebar's edge; it scrolls with the heading. Say whether the short fade at each end reads on this short line | Components | |
+| 24 | `/vui mode light` and repeat steps 22 and 23 | The lines fade into the page (and the sidebar) at their ends instead of turning black; no dark dots at the ends | every page | |
+| 25 | Open Appearance; look at the selected swatch in all four grids, in dark mode, then light mode | Glowing corner brackets on the selected swatch of each of the four grids: Accent, Secondary, Tertiary and Background alike, clearly visible in both modes. After the mode change they take the new mode's color | Appearance | |
+| 26 | Look at the Appearance page's colors block | Accent, Secondary, Tertiary and Background rows, then the status line; no Mode row and no Dark or Light buttons. The description says the title bar switch sets the mode. Type `#zz` in a field and Enter: the explanation shows on one line under the last grid and does not touch the line below | Appearance | |
+
+Notes: screenshots of steps 2, 4, 5, 7 and 11 help most. If the mark in step 4 does not follow the wheel or the scroll bar (it still moves on clicks), the client does not fire `OnVerticalScroll` for these scrolls: say so, it changes how the mark is driven. For steps 15 to 26, screenshots of steps 16, 18, 19, 22 and 25 help most; say whether any heading line shows seams at your UI scale.
+
+### Fonts and the hover scroll bar (all four AddOns)
+
+- Branch and commit: the commit that adds `Media/Fonts/Fredoka/` (`addons/VaultComponentsLib`), `Fonts/Overpass/`, `Fonts/PublicSans/` and `Fonts/FiraCode/` (`addons/VaultUI_Media`), `headingValue` (`addons/VaultUI/Modules/Style.lua`) and ScrollArea's `scrollbar = "hover"` (`addons/VaultComponentsLib/Components/ScrollArea.lua`).
+- Decisions: [ADR-0067](../decisions/ADR-0067-overpass-public-sans-fira-code-and-fredoka.md) (steps 1 to 8) and [ADR-0068](../decisions/ADR-0068-a-scroll-bar-that-shows-on-hover.md) (steps 9 to 14). ADR-0067 changes step 3 of [Headings, header and mode switch](#headings-header-and-mode-switch-vaultui-vaultcomponentslib): the headings font is now Fredoka, not the game font. ADR-0068 changes step 5 of [Section links and glows](#section-links-and-glows-vaultui-vaultcomponentslib): the navigation's scroll bar shows only while the pointer is over the navigation or the wheel scrolls it.
+- Setup: Enable all four AddOns. There are new font files, so **quit the game fully and start it again** (`/reload` is not enough). Default colors, dark mode, Motion's "Reduce motion" off, no headings font chosen before (or choose Fredoka under Headings on the Fonts page). An English (or other Western) client.
+
+| # | Do | Expect | Window page | Result |
+| --- | --- | --- | --- | --- |
+| 1 | `/vui` and look at every page title, section heading and the navigation's "Developer" heading (developer pages on) | Headings are in Fredoka: round, friendly letters, clearly heavier than the body text (SemiBold, not a thin Medium). Still graded from accent to tertiary, with the divider under them. Nothing overlaps or is cut off | every page | |
+| 2 | Fonts page: open the Headings dropdown | Fredoka is listed (drawn in itself) and selected. "Game default" is offered | Fonts | |
+| 3 | Pick "Game default" under Headings, look at a page, then pick Fredoka again; `/reload` | The headings switch to the game font and back at once. After the reload Fredoka is still chosen | Fonts, any | |
+| 4 | Fonts page: look at the font list | Overpass and Public Sans under Clean, Fira Code under Mono, each drawn in itself with a readable sample. Fredoka under Clean tagged "Headings only" and "No Russian letters". JetBrains Mono is not listed | Fonts | |
+| 5 | Open the Body dropdown, then the Monospace dropdown | Body offers Overpass and Public Sans (Fredoka only under "Show all"). Monospace offers Fira Code. Each name is drawn in its font, none "(not loaded)" | Fonts | |
+| 6 | Choose Overpass, then Public Sans for Body; Fira Code for Monospace; look at a page with body text and at a code sample (the Fonts preview, or the gallery's mono text) | Body text draws in each face, normal and bold; code draws in Fira Code. ⌘ (if any sample shows it) draws in Overpass and Fira Code. Then set Body and Monospace back | Fonts, Components | |
+| 7 | In the Fonts preview, with Fira Code, type `=> != -> <= ===` | Expected: plain separate characters, no joined ligature arrows (WoW is not known to apply them). Say what you see either way | Fonts | |
+| 8 | If you had chosen JetBrains Mono for Monospace before this build, open the Monospace dropdown | Fira Code is selected and code draws in it | Fonts | |
+| 9 | Turn on "Show developer pages" (About), open Components, keep the pointer over the page body, away from the navigation | The navigation is taller than the window, but no scroll bar shows beside it. The navigation list does not change width | Components | |
+| 10 | Move the pointer over the navigation (a link, then the empty strip at its right edge) | The scroll bar fades in quickly and stays while the pointer is anywhere over the navigation, buttons included | Components | |
+| 11 | Move the pointer back to the page body and wait | About half a second later the bar fades out, a little slower than it came in. Clicking where it was does nothing | Components | |
+| 12 | With the pointer outside the navigation, then just inside it without moving, scroll the navigation with the wheel | The wheel scrolls the list and the bar shows; it fades out after the pointer leaves | Components | |
+| 13 | Drag the bar's thumb, and keep dragging with the pointer outside the navigation; release | The bar stays while you drag, and fades out after you release outside | Components | |
+| 14 | Motion: turn "Reduce motion" on; repeat steps 10 and 11; then turn it off | The bar appears and disappears at once, with no fade | Motion, Components | |
+| 15 | With developer pages off, hover the navigation | No scroll bar: the list fits | any | |
+| 16 | Fight a target dummy with the window open; hover and scroll the navigation, change fonts | All works; no "Interface action failed"; no Lightning Bug errors | any | |
+
+Notes: screenshots of steps 1, 4 and 7 help most. On a Russian client, also check that headings draw in the game font and that the Headings dropdown lists Fredoka under "Not available"; Overpass and Fira Code are offered for Body and Monospace.
