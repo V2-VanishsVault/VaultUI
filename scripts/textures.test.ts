@@ -67,6 +67,10 @@ const alphaAt = (name: string, x: number, y: number): number => {
   return pixels(name)[(y * t.width + x) * 4 + 3] ?? -1;
 };
 
+// Tests that draw every texture of a target take seconds, and longer on a CI runner: the
+// stale-file check took 5.9 s there, past bun's 5 s default. They get 30 s instead.
+const DRAWS_EVERY_TEXTURE = 30_000;
+
 const dirs: string[] = [];
 afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
@@ -231,17 +235,21 @@ describe("PNG (probe T1)", () => {
     expect(() => decodePng(png)).toThrow("CRC");
   });
 
-  test("the media AddOn gets probe-png.png, 16 by 16 RGBA, and the manifest never lists it", () => {
-    const out = outputs("media");
-    const png = out.get(PROBE_PNG);
-    expect(png).toBeDefined();
-    const decoded = decodePng(png ?? new Uint8Array());
-    expect([decoded.width, decoded.height]).toEqual([16, 16]);
-    expect(decoded.rgba[(8 * 16 + 8) * 4 + 3]).toBeGreaterThan(200);
-    expect(decoded.rgba[3]).toBe(0);
-    expect(manifest("media")).not.toContain("probe");
-    expect(outputs("core").has(PROBE_PNG)).toBe(false);
-  });
+  test(
+    "the media AddOn gets probe-png.png, 16 by 16 RGBA, and the manifest never lists it",
+    () => {
+      const out = outputs("media");
+      const png = out.get(PROBE_PNG);
+      expect(png).toBeDefined();
+      const decoded = decodePng(png ?? new Uint8Array());
+      expect([decoded.width, decoded.height]).toEqual([16, 16]);
+      expect(decoded.rgba[(8 * 16 + 8) * 4 + 3]).toBeGreaterThan(200);
+      expect(decoded.rgba[3]).toBe(0);
+      expect(manifest("media")).not.toContain("probe");
+      expect(outputs("core").has(PROBE_PNG)).toBe(false);
+    },
+    DRAWS_EVERY_TEXTURE,
+  );
 });
 
 describe("the planning check (ADR-0048)", () => {
@@ -324,14 +332,18 @@ describe("the texture set", () => {
     }
   });
 
-  test("output is deterministic per target", () => {
-    for (const target of ["core", "media"] as const) {
-      for (const t of texturesFor(target)) {
-        expect(Array.from(render(t))).toEqual(Array.from(pixels(t.name)));
+  test(
+    "output is deterministic per target",
+    () => {
+      for (const target of ["core", "media"] as const) {
+        for (const t of texturesFor(target)) {
+          expect(Array.from(render(t))).toEqual(Array.from(pixels(t.name)));
+        }
+        expect(manifest(target)).toBe(manifest(target));
       }
-      expect(manifest(target)).toBe(manifest(target));
-    }
-  });
+    },
+    DRAWS_EVERY_TEXTURE,
+  );
 
   test("every kind but shade and bar is white; only alpha carries the shape", () => {
     for (const t of TEXTURES.filter((x) => x.kind !== "shade" && x.kind !== "bar")) {
@@ -836,10 +848,14 @@ describe("manifests and check", () => {
     expect(manifest("media")).not.toContain('["gloss"]');
   });
 
-  test("the checked-in files of both targets are current", () => {
-    expect(check("core")).toEqual([]);
-    expect(check("media")).toEqual([]);
-  });
+  test(
+    "the checked-in files of both targets are current",
+    () => {
+      expect(check("core")).toEqual([]);
+      expect(check("media")).toEqual([]);
+    },
+    DRAWS_EVERY_TEXTURE,
+  );
 
   test("check reports a texture file the list no longer has, and build removes it", () => {
     const dir = mkdtempSync(join(tmpdir(), "vcl-textures-old-"));
@@ -858,32 +874,36 @@ describe("manifests and check", () => {
     expect(check("core", dir)).toEqual([]);
   });
 
-  test("check reports missing and stale files, and compares the PNG by its pixels", () => {
-    const dir = mkdtempSync(join(tmpdir(), "vcl-textures-"));
-    dirs.push(dir);
-    expect(check("core", dir).length).toBe(texturesFor("core").length + 1);
-    build("core", dir);
-    expect(check("core", dir)).toEqual([]);
-    writeFileSync(join(dir, MANIFEST_FILE), "-- changed\n");
-    expect(check("core", dir)).toEqual([
-      `textures: ${join(dir, MANIFEST_FILE)} is stale; run bun run textures:build`,
-    ]);
+  test(
+    "check reports missing and stale files, and compares the PNG by its pixels",
+    () => {
+      const dir = mkdtempSync(join(tmpdir(), "vcl-textures-"));
+      dirs.push(dir);
+      expect(check("core", dir).length).toBe(texturesFor("core").length + 1);
+      build("core", dir);
+      expect(check("core", dir)).toEqual([]);
+      writeFileSync(join(dir, MANIFEST_FILE), "-- changed\n");
+      expect(check("core", dir)).toEqual([
+        `textures: ${join(dir, MANIFEST_FILE)} is stale; run bun run textures:build`,
+      ]);
 
-    const mdir = mkdtempSync(join(tmpdir(), "vcl-media-textures-"));
-    dirs.push(mdir);
-    build("media", mdir);
-    expect(check("media", mdir)).toEqual([]);
-    // The same pixels compressed differently still pass; different pixels do not.
-    const decoded = decodePng(new Uint8Array(readFileSync(join(mdir, PROBE_PNG))));
-    const repacked = encodePng(16, 16, decoded.rgba, 0);
-    expect(repacked.length).not.toBe(readFileSync(join(mdir, PROBE_PNG)).length);
-    writeFileSync(join(mdir, PROBE_PNG), repacked);
-    expect(check("media", mdir)).toEqual([]);
-    const changed = new Uint8Array(decoded.rgba);
-    changed[3] = 200;
-    writeFileSync(join(mdir, PROBE_PNG), encodePng(16, 16, changed));
-    expect(check("media", mdir)).toEqual([
-      `textures: ${join(mdir, PROBE_PNG)} is stale; run bun run textures:build`,
-    ]);
-  });
+      const mdir = mkdtempSync(join(tmpdir(), "vcl-media-textures-"));
+      dirs.push(mdir);
+      build("media", mdir);
+      expect(check("media", mdir)).toEqual([]);
+      // The same pixels compressed differently still pass; different pixels do not.
+      const decoded = decodePng(new Uint8Array(readFileSync(join(mdir, PROBE_PNG))));
+      const repacked = encodePng(16, 16, decoded.rgba, 0);
+      expect(repacked.length).not.toBe(readFileSync(join(mdir, PROBE_PNG)).length);
+      writeFileSync(join(mdir, PROBE_PNG), repacked);
+      expect(check("media", mdir)).toEqual([]);
+      const changed = new Uint8Array(decoded.rgba);
+      changed[3] = 200;
+      writeFileSync(join(mdir, PROBE_PNG), encodePng(16, 16, changed));
+      expect(check("media", mdir)).toEqual([
+        `textures: ${join(mdir, PROBE_PNG)} is stale; run bun run textures:build`,
+      ]);
+    },
+    DRAWS_EVERY_TEXTURE,
+  );
 });
