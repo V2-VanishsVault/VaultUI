@@ -114,6 +114,8 @@ describe("the Palette page", function()
         assert.are.equal("Click a swatch to inspect it.", ui.inspector:GetText())
         assert.are.equal(0, shown(ui.outline))
         assert.is_true(ui.useAccent:GetProp("disabled"))
+        assert.is_true(ui.useSecondary:GetProp("disabled"))
+        assert.is_true(ui.useTertiary:GetProp("disabled"))
         assert.is_true(ui.useSurface:GetProp("disabled"))
 
         clickGrid(session, ui.grid, 2 * 26 + 5, 1 * 18 + 5)
@@ -133,6 +135,8 @@ describe("the Palette page", function()
         assert.are.equal(2 * 26 - 1, point[4])
         assert.are.equal(-(18 - 1), point[5])
         assert.is_false(ui.useAccent:GetProp("disabled"))
+        assert.is_false(ui.useSecondary:GetProp("disabled"))
+        assert.is_false(ui.useTertiary:GetProp("disabled"))
         assert.is_false(ui.useSurface:GetProp("disabled"))
 
         -- Another cell moves the outline.
@@ -172,15 +176,43 @@ describe("the Palette page", function()
         assert.same({}, session:errors())
     end)
 
-    it("Use as accent and Use as surface set the family", function()
+    -- The surface setting is shown to players as "Background"; its saved key stays "surface".
+    it("labels the buttons accent, secondary, tertiary and background, in that order", function()
+        local session, _, _, page = open()
+        local ui = page.state.ui
+        assert.are.equal("Use as accent", ui.useAccent:GetProp("label"))
+        assert.are.equal("Use as secondary", ui.useSecondary:GetProp("label"))
+        assert.are.equal("Use as tertiary", ui.useTertiary:GetProp("label"))
+        assert.are.equal("Use as background", ui.useSurface:GetProp("label"))
+        local function left(button)
+            return button._points[1][4]
+        end
+        assert.is_true(left(ui.useAccent) < left(ui.useSecondary))
+        assert.is_true(left(ui.useSecondary) < left(ui.useTertiary))
+        assert.is_true(left(ui.useTertiary) < left(ui.useSurface))
+        assert.same({}, session:errors())
+    end)
+
+    it("Use as accent, secondary, tertiary and background set the family", function()
         local session, ns, VCL, page = open()
         local ui = page.state.ui
+        local refreshed = 0
+        local refresh = ns.Window.Refresh
+        ns.Window.Refresh = function(...)
+            refreshed = refreshed + 1
+            return refresh(...)
+        end
         clickGrid(session, ui.grid, 5, 4 * 18 + 2)
         local family = VCL.Palette.Families()[5].name
         session:script(ui.useAccent, "OnClick", "LeftButton")
         assert.are.equal(family, ns.Modules.Style.Get("accent"))
+        session:script(ui.useSecondary, "OnClick", "LeftButton")
+        assert.are.equal(family, ns.Modules.Style.Get("secondary"))
+        session:script(ui.useTertiary, "OnClick", "LeftButton")
+        assert.are.equal(family, ns.Modules.Style.Get("tertiary"))
         session:script(ui.useSurface, "OnClick", "LeftButton")
         assert.are.equal(family, ns.Modules.Style.Get("surface"))
+        assert.are.equal(4, refreshed, "each button refreshes the window")
         assert.same({}, session:errors())
     end)
 
@@ -194,7 +226,13 @@ describe("the Palette page", function()
         end
         ns.Window.Refresh()
         assert.is_true(ui.useAccent:GetProp("disabled"))
+        assert.is_true(ui.useSecondary:GetProp("disabled"))
+        assert.is_true(ui.useTertiary:GetProp("disabled"))
         assert.is_true(ui.useSurface:GetProp("disabled"))
+        -- A click does nothing while the module is off.
+        local before = ns.Modules.Style.Get("secondary")
+        session:script(ui.useSecondary, "OnClick", "LeftButton")
+        assert.are.equal(before, ns.Modules.Style.Get("secondary"))
         assert.same({}, session:errors())
     end)
 
@@ -204,7 +242,7 @@ describe("the Palette page", function()
         assert.are.equal(16, #ui.roles)
         local theme = ns.Modules.Style.Theme()
         local mode = VCL.GetMode() == "light" and "light" or "dark"
-        assert.are.equal(string.format("Theme roles, %s mode", mode), ui.rolesHeading:GetText())
+        assert.are.equal(string.format("Theme roles, %s mode", mode), ui.rolesHeading:GetPlainText())
         local byRole = {}
         for _, entry in ipairs(ui.roles) do
             byRole[entry.role] = entry
@@ -231,10 +269,10 @@ describe("the Palette page", function()
         local ui = page.state.ui
         ns.Modules.Style.Set("mode", "light")
         ns.Window.Refresh()
-        assert.are.equal("Theme roles, light mode", ui.rolesHeading:GetText())
+        assert.are.equal("Theme roles, light mode", ui.rolesHeading:GetPlainText())
         ns.Modules.Style.Set("mode", "dark")
         ns.Window.Refresh()
-        assert.are.equal("Theme roles, dark mode", ui.rolesHeading:GetText())
+        assert.are.equal("Theme roles, dark mode", ui.rolesHeading:GetPlainText())
         assert.same({}, session:errors())
     end)
 

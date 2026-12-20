@@ -789,7 +789,7 @@ local function build(page)
     -- A status line keeps one line of room even while it is empty.
     local lineHeight = 16
 
-    kit.Section(stack, L["Errors"])
+    kit.Section(stack, L["Errors"], nil, "errors")
     s.errorButton = VCL.Button(content, {
         label = L["Send a test error"],
         variant = "outline-neutral",
@@ -809,7 +809,7 @@ local function build(page)
         )
     )
 
-    kit.Section(stack, L["Broker launcher"])
+    kit.Section(stack, L["Broker launcher"], nil, "broker-launcher")
     s.brokerLine = kit.Label(content, "")
     stack:Add(s.brokerLine, lineHeight)
     s.brokerLeft = VCL.Button(content, {
@@ -839,7 +839,7 @@ local function build(page)
         )
     )
 
-    kit.Section(stack, L["LibSharedMedia"])
+    kit.Section(stack, L["LibSharedMedia"], nil, "libsharedmedia")
     s.registerButton = VCL.Button(content, {
         label = L["Register a test entry"],
         variant = "outline-neutral",
@@ -854,7 +854,7 @@ local function build(page)
     s.registerCaption = kit.Caption(content, L[REGISTER_CAPTION_KEY], width)
     stack:Add(s.registerCaption)
 
-    kit.Section(stack, L["Probes"])
+    kit.Section(stack, L["Probes"], nil, "probes")
     s.probeContext = probeContext(page)
     s.probeResults = {}
     s.probeLines = {}
@@ -876,7 +876,7 @@ local function build(page)
         stack:Add(line, lineHeight * 2)
     end
 
-    kit.Section(stack, L["Web look probes"], L[WEB_CAPTION_KEY])
+    kit.Section(stack, L["Web look probes"], L[WEB_CAPTION_KEY], "web-look-probes")
     s.webContext = webSamples(page, stack)
     s.webButton = VCL.Button(content, {
         label = L["Run web look probes"],
@@ -921,6 +921,15 @@ ns.Window.AddPage({
     group = "developer",
     order = 170,
     controlsHeight = 0,
+    -- Sections, in order: links under the page's item while it is current (Core/Window.lua).
+    -- Their ids are part of plugin API 0.3, like the page id.
+    sections = {
+        { id = "errors", title = L["Errors"] },
+        { id = "broker-launcher", title = L["Broker launcher"] },
+        { id = "libsharedmedia", title = L["LibSharedMedia"] },
+        { id = "probes", title = L["Probes"] },
+        { id = "web-look-probes", title = L["Web look probes"] },
+    },
     build = build,
     refresh = refresh,
     hide = hide,

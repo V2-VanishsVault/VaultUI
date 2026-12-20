@@ -147,13 +147,102 @@ describe("the Textures page", function()
     it("draws the lighting boxes with gloss, bevel highlight and bevel shade", function()
         local session, _, _, page = open()
         for _, box in ipairs(page.state.lightingBoxes) do
-            assert.same({
-                { texture = "gloss", blend = "ADD", alpha = 0.25 },
-                { texture = "bevel-highlight" },
-                { texture = "bevel-shade" },
-            }, box:GetProp("parts").root.layers)
+            local layers = box:GetProp("parts").root.layers
+            assert.are.equal(3, #layers)
+            assert.same({ texture = "gloss", blend = "ADD", alpha = 0.25 }, layers[1])
+            assert.are.equal("bevel-highlight", layers[2].texture)
+            assert.are.equal("bevel-shade", layers[3].texture)
         end
         assert.same({}, session:errors())
+    end)
+
+    -- The owner: pure white bevels made the lit edges look washed out and not part of the object.
+    -- The highlight is now a lighter tone of the box's own fill, the shade a darker tone of it
+    -- (not black), both drawn with BLEND, so the edge moves toward a color of the object instead
+    -- of adding white light. They are worked out from the mode's tokens, so they follow the mode.
+    describe("the bevel tints", function()
+        local function check(VCL, page, where)
+            local Color = VCL.Color
+            local tokens = VCL.ResolveStyle(VCL.GetGlobalStyle() or "Base", "Surface", { variant = "card" }).tokens
+            local out = {}
+            for i, box in ipairs(page.state.lightingBoxes) do
+                local root = box:GetProp("parts").root
+                local fr, fg, fb = Color.Resolve(root.bg, tokens)
+                local hl, sh = root.layers[2], root.layers[3]
+                local label = where .. " box " .. i .. " (" .. tostring(root.bg) .. ")"
+                assert.are.equal("table", type(hl.color), label .. ": the highlight has its own tint")
+                assert.are.equal("table", type(sh.color), label .. ": the shade has its own tint")
+                local hr, hg, hb = Color.Resolve(hl.color)
+                local sr, sg, sb = Color.Resolve(sh.color)
+                assert.is_false(hr > 0.99 and hg > 0.99 and hb > 0.99, label .. ": the highlight is not white")
+                assert.is_true(
+                    Color.Luminance(hr, hg, hb) > Color.Luminance(fr, fg, fb),
+                    label .. ": the highlight is lighter than the fill"
+                )
+                assert.is_true(math.max(sr, sg, sb) > 0.02, label .. ": the shade is not black")
+                assert.is_true(
+                    Color.Luminance(sr, sg, sb) < Color.Luminance(fr, fg, fb),
+                    label .. ": the shade is darker than the fill"
+                )
+                assert.are.equal("BLEND", hl.blend, label)
+                assert.are.equal("BLEND", sh.blend, label)
+                assert.is_true(hl.alpha > 0 and hl.alpha < 1, label .. ": the highlight is softened")
+                -- What the game draws: the layer textures' vertex colors.
+                local painted = box.vcl.box.layers
+                local hv, sv = painted[2]._vertex, painted[3]._vertex
+                assert.is_false(hv[1] > 0.99 and hv[2] > 0.99 and hv[3] > 0.99, label .. ": drawn highlight not white")
+                assert.is_true(math.abs(hv[1] - hr) < 1e-6 and math.abs(hv[3] - hb) < 1e-6, label .. ": drawn tint")
+                assert.is_true(math.max(sv[1], sv[2], sv[3]) > 0.02, label .. ": drawn shade not black")
+                out[i] = { hl = { hr, hg, hb }, sh = { sr, sg, sb } }
+            end
+            return out
+        end
+
+        it("are a lighter and a darker tone of each box's fill, not white or black", function()
+            local session, _, VCL, page = open()
+            check(VCL, page, "default")
+            assert.same({}, session:errors())
+        end)
+
+        it("follow the fill control", function()
+            local session, _, VCL, page = open()
+            local before = check(VCL, page, "primary")
+            choose(session, page.state.fillTabs, "$destructive")
+            local after = check(VCL, page, "destructive")
+            assert.are_not.same(before[3].hl, after[3].hl)
+            assert.are_not.same(before[3].sh, after[3].sh)
+            assert.same(before[1], after[1], "the palette boxes keep their tints")
+            assert.same({}, session:errors())
+        end)
+
+        it("follow a mode change", function()
+            local session, ns, VCL, page = open()
+            local seen = {}
+            for _, mode in ipairs({ "dark", "light" }) do
+                ns.Modules.Style.Set("mode", mode)
+                ns.Window.Refresh()
+                session:flush()
+                assert.are.equal(mode, VCL.GetMode())
+                seen[mode] = check(VCL, page, mode)
+            end
+            assert.are_not.same(seen.dark[3].hl, seen.light[3].hl, "the $primary highlight changes with the mode")
+            assert.are_not.same(seen.dark[3].sh, seen.light[3].sh, "the $primary shade changes with the mode")
+            assert.same({}, session:errors())
+        end)
+
+        it("hold for every fill choice in both modes", function()
+            local session, ns, VCL, page = open()
+            for _, mode in ipairs({ "light", "dark" }) do
+                ns.Modules.Style.Set("mode", mode)
+                ns.Window.Refresh()
+                session:flush()
+                for _, fill in ipairs({ "$primary", "$secondary", "$destructive", "$muted" }) do
+                    choose(session, page.state.fillTabs, fill)
+                    check(VCL, page, mode .. " " .. fill)
+                end
+            end
+            assert.same({}, session:errors())
+        end)
     end)
 
     it("masks muted boxes with no border, and the corners choice changes them", function()
@@ -322,7 +411,11 @@ end
 local function texts(page)
     local out = {}
     for _, item in ipairs(page.state.items) do
+        -- A heading shows colored escapes; its words come from GetPlainText (since 2026-12-19).
         local ok, text = pcall(function()
+            if item.region.GetPlainText and item.region:GetProp("variant") == "heading" then
+                return item.region:GetPlainText()
+            end
             return item.region:GetText()
         end)
         if ok then
@@ -348,14 +441,17 @@ describe("the Textures page's texture packs", function()
         assert.are.equal(2, #st.packSections)
         assert.are.equal("Another Pack", st.packSections[1].name)
         assert.are.equal("VaultUI Media", st.packSections[2].name)
-        assert.are.equal("Another Pack", st.packSections[1].heading:GetText())
-        assert.are.equal("VaultUI Media", st.packSections[2].heading:GetText())
+        assert.are.equal("Another Pack", st.packSections[1].heading:GetPlainText())
+        assert.are.equal("VaultUI Media", st.packSections[2].heading:GetPlainText())
         assert.same({ "zz-glass" }, tileNames(st.packSections[1].tiles))
         assert.same({ "bar-flat", "cloud-noise", "mask-hex", "rime" }, tileNames(st.packSections[2].tiles))
         for _, tile in ipairs(st.packSections[2].tiles) do
             assert.are.equal("VaultUI Media", tile.entry.pack)
         end
         assert.is_false(contains(texts(page), "Texture packs"), "no empty-state section when packs are loaded")
+        -- The section link "texture-packs" goes to the first pack's heading (sections_spec.lua).
+        local kit = page.kit
+        assert.are.equal(st.packSections[1].heading, kit.SectionFrame(page.content, "texture-packs"))
         assert.same({}, session:errors())
     end)
 

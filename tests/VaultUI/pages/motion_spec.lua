@@ -572,6 +572,34 @@ describe("the Motion page's Glows stage", function()
         assert.same({}, session:errors())
     end)
 
+    -- The glow fix of 2026-12-19: Flash plays once by default, so its preview would show once and
+    -- then stay dark. The page asks every glow to replay every 1.5 seconds (the library uses it for
+    -- Flash only), on the first start and on every restart.
+    it("passes replay = 1.5 to every glow it starts, so the Flash preview repeats", function()
+        local calls = {}
+        local session, _, _, page = bootStages({
+            media = true,
+            spy = function(VCL)
+                spyEffects(VCL, calls)
+            end,
+        })
+        local flash
+        for _, call in ipairs(calls["Glow.Start"]) do
+            assert.are.equal(1.5, call[3].replay, call[2])
+            if call[2] == "flash" then
+                flash = call
+            end
+        end
+        assert.is_not_nil(flash, "the Flash preview started")
+        clear(calls)
+        page.spec.refresh(page)
+        assert.is_true(#calls["Glow.Start"] > 0, "a refresh starts the glows again")
+        for _, call in ipairs(calls["Glow.Start"]) do
+            assert.are.equal(1.5, call[3].replay, call[2])
+        end
+        assert.same({}, session:errors())
+    end)
+
     it("without the media AddOn, the media glows say why", function()
         local session, _, _, page = bootStages()
         local reasons = {}

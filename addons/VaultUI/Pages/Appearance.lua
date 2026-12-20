@@ -1,13 +1,28 @@
 -- The Appearance page of the VaultUI window (window spec section 4.1, controls replaced by build
--- spec select-and-swatch-picker.md section 6; ADR-0054): the player's accent and surface colors
--- and light or dark mode, then every Button variant in every state, the sizes, the text sizes and
--- the surfaces, drawn live.
+-- spec select-and-swatch-picker.md section 6; ADR-0054): the player's four colors (accent,
+-- secondary, tertiary and background), then every Button variant in every state, the sizes, the
+-- text sizes and the surfaces, drawn live. The mode is the window header's Switch: the owner's
+-- request of 2026-12-19 removed this page's Mode row ("We provide that same feature in the window
+-- header").
 --
--- Controls band (140 tall, placed by offset):
---   Accent   the label and the family name, a swatch picker (every V2 family at step 50), a hex
---            Input and Reset
---   Surface  the same, 54 lower
---   Mode     Tabs: Dark, Light; then the status line, empty unless there is something to explain
+-- The page has no controls band: the colors sit at the top of the scrolling body, above the
+-- examples, so everything scrolls together and the body has the page's whole height.
+--
+-- Colors block (232 tall, at the top of the body, placed by offset; columns: label 0, picker 104,
+-- Input 468, Reset 580, all inside the body's 652-unit content column):
+--   Accent      y 0: the label and the family name, a swatch picker (every V2 family at step 50),
+--               a hex Input and Reset
+--   Secondary   y 54: the same, for the secondary color
+--   Tertiary    y 108: the same, for the tertiary color
+--   Background  y 162: the same, for the Style module's surface setting (the player reads
+--               "Background"; the setting keeps its saved name)
+--   Status      y 216, from x 104 to the column's end: one line, empty unless there is something
+--               to explain (a second line, rare, runs into the gap above the separator)
+--
+-- Then a separator, and the examples: Buttons, Sizes, Text and Surfaces.
+--
+-- The selected swatch of each picker shows VCL.Glow's Corner Lock (Kit.SwatchPicker); hide stops
+-- the four glows and refresh starts them again.
 --
 -- A swatch click sets the family. The Input holds only a hex color (it is empty while the value
 -- is a family), but typing a V2 family name or a full #rrggbb still applies it at once; a
@@ -26,8 +41,8 @@ local BUTTONS_CAPTION = "Each variant at rest and with each state forced on. Hov
 local WRAPPED_TEXT = "Wrapped text uses the line spacing of its size. "
     .. "This paragraph wraps at 420 units so you can judge "
     .. "the space between lines: it should read comfortably, neither cramped nor loose."
-local DESCRIPTION = "Colors and light or dark mode. Every change shows at once in "
-    .. "the examples below and in every VaultUI window."
+local DESCRIPTION = "Your colors. Every change shows at once in the examples below and in every "
+    .. "VaultUI window. The switch in the title bar sets light or dark mode."
 
 -- Every Button variant (Kit.BUTTON_VARIANTS, web-look.md section 5.1): the row label is the
 -- full name, the buttons show the short one.
@@ -47,23 +62,31 @@ local TEXT_SIZES = { "xs", "sm", "base", "lg", "xl", "2xl", "3xl", "4xl" }
 local ROW_LABEL_WIDTH = 108 -- fits "Outline secondary"
 local MATRIX_BUTTON_WIDTH = 100 -- five columns end at 648 of the 652-unit column
 
--- The color blocks: the setting, its label and its top in the controls band.
+-- The color blocks, in the order they show: the setting, its label and its top in the colors
+-- block. ROW_STEP apart: a 44-tall picker and a 10-unit gap.
+local ROW_STEP = 54
 local COLOR_ROWS = {
     { key = "accent", label = "Accent", y = 0 },
-    { key = "surface", label = "Surface", y = 54 },
+    { key = "secondary", label = "Secondary", y = ROW_STEP },
+    { key = "tertiary", label = "Tertiary", y = ROW_STEP * 2 },
+    { key = "surface", label = "Background", y = ROW_STEP * 3 },
 }
 
--- The controls band's layout (section 6.1).
+-- The colors block's layout (section 6.1, moved into the body): the Input and Reset sit 4 and 12
+-- units further left than in the old band, so a Reset of up to 72 units ends at 652, inside the
+-- body's content column (the scroll bar keeps the last 12 units).
 local LABEL_WIDTH = 96
 local PICKER_X = 104
-local INPUT_X = 472
-local INPUT_WIDTH = 112
-local RESET_X = 592
+local INPUT_X = 468
+local INPUT_WIDTH = 104
+local RESET_X = 580
 local CONTROL_Y = 6
-local MODE_Y = 108
-local MODE_WIDTH = 160
-local STATUS_X = 280
-local STATUS_WIDTH = 384
+-- The status line takes the old Mode row's place: one 16-unit line under the last picker's row.
+local STATUS_Y = ROW_STEP * #COLOR_ROWS
+local STATUS_HEIGHT = 16
+local COLORS_HEIGHT = STATUS_Y + STATUS_HEIGHT
+local STATUS_X = PICKER_X
+local STATUS_WIDTH = 548 -- ends at 652
 
 local guard = ns.Errors.NewGuard("VaultUI page appearance swatches")
 
@@ -148,7 +171,7 @@ end
 
 local function buildColorRow(page, info)
     local kit = page.kit
-    local controls = page.controls
+    local controls = page.state.colors
     local row = { key = info.key }
 
     row.label = VCL.Text(controls, { text = L[info.label], size = "base", width = LABEL_WIDTH, maxLines = 1 })
@@ -196,27 +219,20 @@ local function buildColorRow(page, info)
     return row
 end
 
-local function buildControls(page)
+-- Builds the colors block at the top of the body's column.
+local function buildControls(page, stack)
     local state = page.state
-    local controls = page.controls
+    local controls = CreateFrame("Frame", nil, page.content)
+    controls:SetSize(page.kit.CONTENT_WIDTH, COLORS_HEIGHT)
+    state.colors = controls
+    stack:Add(controls, COLORS_HEIGHT)
     state.rows = {}
-    for _, info in ipairs(COLOR_ROWS) do
-        state.rows[info.key] = buildColorRow(page, info)
+    state.order = {}
+    for i, info in ipairs(COLOR_ROWS) do
+        local row = buildColorRow(page, info)
+        state.rows[info.key] = row
+        state.order[i] = row
     end
-
-    state.modeLabel = VCL.Text(controls, { text = L["Mode"], size = "base", width = LABEL_WIDTH, maxLines = 1 })
-    state.modeLabel:SetPoint("LEFT", controls, "TOPLEFT", 0, -(MODE_Y + 16))
-    state.mode = VCL.Tabs(controls, {
-        variant = "segmented",
-        size = "md",
-        width = MODE_WIDTH,
-        items = { { value = "dark", label = L["Dark"] }, { value = "light", label = L["Light"] } },
-        value = VCL.GetMode(),
-        onValueChange = function(_, details)
-            change(page, "mode", details and details.value)
-        end,
-    })
-    state.mode:SetPoint("TOPLEFT", controls, "TOPLEFT", PICKER_X, -MODE_Y)
 
     state.statusLine = VCL.Text(controls, {
         text = "",
@@ -225,7 +241,18 @@ local function buildControls(page)
         width = STATUS_WIDTH,
         maxLines = 2,
     })
-    state.statusLine:SetPoint("TOPLEFT", controls, "TOPLEFT", STATUS_X, -MODE_Y)
+    state.statusLine:SetPoint("TOPLEFT", controls, "TOPLEFT", STATUS_X, -STATUS_Y)
+end
+
+-- The break between the colors and the examples: a separator with a section gap above it. The
+-- Buttons section that follows adds the same gap below it. The glow variant, as every divider in
+-- the window: an accent line with a soft halo (the owner's request of 2026-12-19).
+local function buildBreak(page, stack)
+    local kit = page.kit
+    local rule = VCL.Separator(page.content, { variant = "glow", length = kit.CONTENT_WIDTH })
+    stack:Space(math.max(0, kit.SECTION_GAP - stack.gap))
+    stack:Add(rule, 1)
+    page.state.colorsBreak = rule
 end
 
 -- A plain frame for one line of the body, so the column can place it.
@@ -237,7 +264,7 @@ end
 
 local function buildButtons(page, stack)
     local kit = page.kit
-    kit.Section(stack, L["Buttons"], L[BUTTONS_CAPTION])
+    kit.Section(stack, L["Buttons"], L[BUTTONS_CAPTION], "buttons")
     local step = MATRIX_BUTTON_WIDTH + kit.GAP
     local left = ROW_LABEL_WIDTH + kit.GAP
 
@@ -254,6 +281,7 @@ local function buildButtons(page, stack)
         head:SetPoint("TOPLEFT", heads, "TOPLEFT", left + (i - 1) * step, 0)
     end
     stack:Add(heads, 16)
+    page.state.matrixHeads = heads
 
     page.state.matrix = {}
     for _, variant in ipairs(VARIANTS) do
@@ -283,7 +311,7 @@ end
 
 local function buildSizes(page, stack)
     local kit = page.kit
-    kit.Section(stack, L["Sizes"])
+    kit.Section(stack, L["Sizes"], nil, "sizes")
     local line = rowFrame(page.content, kit.CONTENT_WIDTH, 40)
     local row = kit.Stack(line, { direction = "horizontal", height = 40 })
     for _, size in ipairs({ { "sm", "Small" }, { "md", "Medium" }, { "lg", "Large" } }) do
@@ -319,7 +347,7 @@ end
 
 local function buildText(page, stack)
     local kit = page.kit
-    kit.Section(stack, L["Text"])
+    kit.Section(stack, L["Text"], nil, "text")
     page.state.samples = {}
     for _, size in ipairs(TEXT_SIZES) do
         local sample = VCL.Text(page.content, { text = sampleText(size), size = size, width = kit.CONTENT_WIDTH })
@@ -343,7 +371,7 @@ end
 
 local function buildSurfaces(page, stack)
     local kit = page.kit
-    kit.Section(stack, L["Surfaces"])
+    kit.Section(stack, L["Surfaces"], nil, "surfaces")
     local line = rowFrame(page.content, kit.CONTENT_WIDTH, 72)
     local row = kit.Stack(line, { direction = "horizontal" })
     page.state.surfaces = {}
@@ -359,8 +387,9 @@ local function buildSurfaces(page, stack)
 end
 
 local function build(page)
-    buildControls(page)
     local stack = page.kit.Stack(page.content, { width = page.kit.CONTENT_WIDTH })
+    buildControls(page, stack)
+    buildBreak(page, stack)
     buildButtons(page, stack)
     buildSizes(page, stack)
     buildText(page, stack)
@@ -404,8 +433,6 @@ local function refresh(page)
             row.name:SetProps({ text = "" })
         end
     end
-    state.mode:SetDisabled(not on)
-    state.mode:SetValue(VCL.GetMode())
     if on then
         state.statusLine:SetProps({ text = state.status or "" })
     else
@@ -416,13 +443,30 @@ local function refresh(page)
     end
 end
 
+-- The page goes away (another page, or the window hides): the selection glows stop; refresh
+-- starts them again on show.
+local function hide(page)
+    for _, row in pairs(page.state.rows or {}) do
+        row.picker:StopGlow()
+    end
+end
+
 ns.Window.AddPage({
     id = "appearance",
     title = L["Appearance"],
     description = L[DESCRIPTION],
     group = "settings",
     order = 10,
-    controlsHeight = 140,
+    controlsHeight = 0,
+    -- Sections, in order: links under the page's item while it is current (Core/Window.lua).
+    -- Their ids are part of plugin API 0.3, like the page id.
+    sections = {
+        { id = "buttons", title = L["Buttons"] },
+        { id = "sizes", title = L["Sizes"] },
+        { id = "text", title = L["Text"] },
+        { id = "surfaces", title = L["Surfaces"] },
+    },
     build = build,
     refresh = refresh,
+    hide = hide,
 })

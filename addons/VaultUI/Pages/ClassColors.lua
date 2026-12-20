@@ -60,10 +60,16 @@ local spec = {
     group = "developer",
     order = 140,
     controlsHeight = 32,
+    -- Sections, in order: links under the page's item while it is current (Core/Window.lua).
+    -- Their ids are part of plugin API 0.3, like the page id.
+    sections = {
+        { id = "your-class", title = L["Your class"] },
+        { id = "every-class", title = L["Every class"] },
+    },
 }
 
 local function buildYourClass(page, ui, stack)
-    Kit.Section(stack, L["Your class"])
+    Kit.Section(stack, L["Your class"], nil, "your-class")
     local frame = CreateFrame("Frame", nil, page.content)
     frame:SetSize(ROW_WIDTH, ROW_HEIGHT)
     local row = Kit.Stack(frame, { direction = "horizontal", height = ROW_HEIGHT })
@@ -79,7 +85,7 @@ local function buildYourClass(page, ui, stack)
 end
 
 local function buildEveryClass(page, ui, stack)
-    Kit.Section(stack, L["Every class"])
+    Kit.Section(stack, L["Every class"], nil, "every-class")
     ui.rows = {}
     for _, file in ipairs(VCL.ClassFiles()) do
         local frame = CreateFrame("Frame", nil, page.content)

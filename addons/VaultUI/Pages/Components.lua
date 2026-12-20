@@ -42,6 +42,9 @@ local INPUT_WIDTH = 160
 local SURFACE_WIDTH, SURFACE_HEIGHT = 120, 64
 local BOX_WIDTH = 300
 local SCROLL_WIDTH, SCROLL_HEIGHT, SCROLL_LINES = 300, 120, 20
+-- The selected nav item's gradient (since contract 0.8): the three theme colors, then black from
+-- 85% on, as the window's sidebar uses it.
+local NAV_GRADIENT = { { "$primary", 0 }, { "$secondary", 0.5 }, { "$tertiary", 0.85 }, { "#000000", 1 } }
 
 -- "k = v, k = v" from a list of { key, value } pairs: plain data for the event line.
 local function describe(pairsList)
@@ -102,7 +105,7 @@ local function addBlock(kit, stack, height)
 end
 
 local function buildButtons(page, kit, stack)
-    kit.Section(stack, L["Button"])
+    kit.Section(stack, L["Button"], nil, "button")
     page.state.buttons = {}
     for _, info in ipairs(BUTTON_ROWS) do
         if info.label then
@@ -163,7 +166,7 @@ local function iconButton(page, row, props)
 end
 
 local function buildIconButtons(page, kit, stack)
-    kit.Section(stack, L["Icon button"])
+    kit.Section(stack, L["Icon button"], nil, "icon-button")
     local names = addRow(kit, stack, ICON_ROW_HEIGHT)
     for _, name in ipairs(VCL.IconNames()) do
         iconButton(page, names, { icon = name, label = name, variant = "ghost", size = "md" })
@@ -190,7 +193,7 @@ local function buildIconButtons(page, kit, stack)
 end
 
 local function buildSwitches(page, kit, stack)
-    kit.Section(stack, L["Switch"])
+    kit.Section(stack, L["Switch"], nil, "switch")
     local block = addBlock(kit, stack, 20 * 2 + kit.GAP)
     local grid = kit.Grid(block, { columns = 4, cellWidth = 150, cellHeight = 20 })
     local function add(name, props)
@@ -208,10 +211,33 @@ local function buildSwitches(page, kit, stack)
     add(nil, { label = L["Small"], size = "sm" })
     add(nil, { label = L["Hover"], forceStates = { hover = true } })
     add(nil, { label = L["Pressed"], forceStates = { pressed = true } })
+
+    -- The icon switch (since contract 0.8): the light and dark mode toggle's look (the secondary
+    -- tone at lg, the sun off and the moon on), the same icons on the primary well, and disabled.
+    -- The row is the dome's height: 2 units taller than the 21-unit well.
+    stack:Add(kit.Caption(page.content, L["Icon switch"], kit.CONTENT_WIDTH))
+    local row = addRow(kit, stack, 23)
+    local function addIcon(name, props)
+        props.onCheckedChange = function(_, details)
+            setEvent(page, L["Switch"], describe({ { "checked", details.checked } }))
+        end
+        local switch = VCL.Switch(row.parent, props)
+        row:Add(switch)
+        return track(page, switch, name)
+    end
+    addIcon("switchMode", { size = "lg", tone = "secondary", onIcon = "moon", offIcon = "sun" })
+    addIcon("switchModePrimary", { size = "lg", onIcon = "moon", offIcon = "sun", checked = true })
+    addIcon("switchModeDisabled", {
+        size = "lg",
+        tone = "secondary",
+        onIcon = "moon",
+        offIcon = "sun",
+        disabled = true,
+    })
 end
 
 local function buildSliders(page, kit, stack)
-    kit.Section(stack, L["Slider"])
+    kit.Section(stack, L["Slider"], nil, "slider")
     local row = addRow(kit, stack, 20)
     local function add(name, props)
         local value = VCL.Text(row.parent, { text = "", size = "base", width = SLIDER_VALUE_WIDTH, maxLines = 1 })
@@ -232,7 +258,7 @@ local function buildSliders(page, kit, stack)
 end
 
 local function buildInputs(page, kit, stack)
-    kit.Section(stack, L["Input"])
+    kit.Section(stack, L["Input"], nil, "input")
     local block = addBlock(kit, stack, 32 * 2 + kit.GAP)
     local grid = kit.Grid(block, { columns = 3, cellWidth = INPUT_WIDTH, cellHeight = 32 })
     local function add(name, props)
@@ -257,7 +283,7 @@ local function buildInputs(page, kit, stack)
 end
 
 local function buildTabs(page, kit, stack)
-    kit.Section(stack, L["Tabs"])
+    kit.Section(stack, L["Tabs"], nil, "tabs")
     local function onValueChange(_, details)
         setEvent(page, L["Tabs"], describe({ { "value", details.value }, { "previous", details.previous } }))
     end
@@ -285,6 +311,9 @@ local function buildTabs(page, kit, stack)
     })
     stack:Add(sm, 28)
     track(page, sm, "tabsSm")
+    -- Sub-items and the mark (since contract 0.8), as the window's sidebar uses them for section
+    -- links: a sub-item's click keeps its parent selected and marks the sub-item.
+    local parentOf = { ["first-intro"] = "first", ["first-details"] = "first" }
     local nav = VCL.Tabs(page.content, {
         orientation = "vertical",
         variant = "nav",
@@ -292,20 +321,48 @@ local function buildTabs(page, kit, stack)
         items = {
             { heading = L["Group"] },
             { value = "first", label = L["First"] },
+            { value = "first-intro", label = L["Introduction"], indent = 1 },
+            { value = "first-details", label = L["Details"], indent = 1 },
             { value = "second", label = L["Second"] },
         },
-        onValueChange = onValueChange,
+        marked = "first-intro",
+        onValueChange = function(tabs, details)
+            onValueChange(tabs, details)
+            local parent = parentOf[details.value]
+            if parent then
+                tabs:SetValue(parent)
+                tabs:SetMarked(details.value)
+            end
+        end,
     })
     local height = nav:GetHeight()
     stack:Add(nav, (type(height) == "number" and height > 0) and height or 100)
     track(page, nav, "tabsNav")
+    -- The selected gradient (since contract 0.8), as the window's sidebar draws it: the accent,
+    -- secondary and tertiary fading to black, with a label that reads 4.5:1 on all of it.
+    stack:Add(kit.Caption(page.content, L["Selected gradient"], kit.CONTENT_WIDTH))
+    local gradientNav = VCL.Tabs(page.content, {
+        orientation = "vertical",
+        variant = "nav",
+        width = 160,
+        items = {
+            { value = "first", label = L["First"] },
+            { value = "second", label = L["Second"] },
+            { value = "third", label = L["Third"] },
+        },
+        selectedGradient = NAV_GRADIENT,
+        onValueChange = onValueChange,
+    })
+    local gradientHeight = gradientNav:GetHeight()
+    stack:Add(gradientNav, (type(gradientHeight) == "number" and gradientHeight > 0) and gradientHeight or 100)
+    track(page, gradientNav, "tabsNavGradient")
 end
 
 -- The Select section (build spec select-and-swatch-picker.md section 9).
 local SELECT_WIDTH = 200
 
 local function buildSelects(page, kit, stack)
-    kit.Section(stack, L["Select"])
+    kit.Section(stack, L["Select"], nil, "select")
     local function onValueChange(_, details)
         setEvent(page, L["Select"], describe({ { "value", details.value } }))
     end
@@ -373,8 +430,8 @@ local function buildSelects(page, kit, stack)
     end
 end
 
-local function buildSurfaces(_, kit, stack)
-    kit.Section(stack, L["Surface and separator"])
+local function buildSurfaces(page, kit, stack)
+    kit.Section(stack, L["Surface and separator"], nil, "surface-and-separator")
     local row = addRow(kit, stack, SURFACE_HEIGHT)
     for _, entry in ipairs({
         { "card", "Card" },
@@ -388,15 +445,29 @@ local function buildSurfaces(_, kit, stack)
         name:SetPoint("CENTER", surface, "CENTER", 0, 0)
         row:Add(surface, SURFACE_WIDTH)
     end
-    local block = addBlock(kit, stack, 48)
-    local horizontal = VCL.Separator(block, { orientation = "horizontal", length = BOX_WIDTH })
-    horizontal:SetPoint("LEFT", block, "LEFT", 0, 0)
-    local vertical = VCL.Separator(block, { orientation = "vertical", length = 48 })
-    vertical:SetPoint("TOPLEFT", block, "TOPLEFT", BOX_WIDTH + 16, 0)
+    -- Separators: the default line, then the glow and gradient variants (since contract 0.8), each
+    -- horizontal and vertical. The glow's halo reaches a few units past the line, inside its
+    -- block. The gradient line fades to the page body ($card) at its ends in light mode.
+    local widgets = page.state.widgets
+    for _, entry in ipairs({
+        { "default", "separator" },
+        { "glow", "separatorGlow" },
+        { "gradient", "separatorGradient" },
+    }) do
+        local block = addBlock(kit, stack, 48)
+        local on = entry[1] == "gradient" and "$card" or nil
+        local horizontal =
+            VCL.Separator(block, { variant = entry[1], orientation = "horizontal", length = BOX_WIDTH, on = on })
+        horizontal:SetPoint("LEFT", block, "LEFT", 0, 0)
+        local vertical = VCL.Separator(block, { variant = entry[1], orientation = "vertical", length = 48, on = on })
+        vertical:SetPoint("TOPLEFT", block, "TOPLEFT", BOX_WIDTH + 16, 0)
+        widgets[entry[2]] = horizontal
+        widgets[entry[2] .. "Vertical"] = vertical
+    end
 end
 
 local function buildText(page, kit, stack)
-    kit.Section(stack, L["Text"])
+    kit.Section(stack, L["Text"], nil, "text")
     for _, size in ipairs(TEXT_SIZES) do
         stack:Add(VCL.Text(page.content, { text = size, size = size }))
     end
@@ -419,13 +490,25 @@ local function buildText(page, kit, stack)
         width = BOX_WIDTH,
         maxLines = 2,
     }))
+    -- A heading with its divider (since contract 0.8): the gradient line under it, as wide as the
+    -- column. The stack measures the heading with its divider.
+    local heading = VCL.Text(page.content, {
+        text = L["Heading with a divider"],
+        variant = "heading",
+        divider = true,
+        dividerWidth = kit.CONTENT_WIDTH,
+        on = "$card",
+    })
+    stack:Add(heading)
+    page.state.widgets.headingDivider = heading
 end
 
 local function buildScrollArea(page, kit, stack)
     kit.Section(
         stack,
         L["Scroll area"],
-        L["Scroll this area with the mouse wheel; the page scrolls when the pointer is outside it."]
+        L["Scroll this area with the mouse wheel; the page scrolls when the pointer is outside it."],
+        "scroll-area"
     )
     local area = VCL.ScrollArea(page.content, { width = SCROLL_WIDTH, height = SCROLL_HEIGHT })
     local content = area:GetContent()
@@ -484,5 +567,19 @@ ns.Window.AddPage({
     group = "developer",
     order = 160,
     controlsHeight = 32,
+    -- Sections, in order: links under the page's item while it is current (Core/Window.lua).
+    -- Their ids are part of plugin API 0.3, like the page id.
+    sections = {
+        { id = "button", title = L["Button"] },
+        { id = "icon-button", title = L["Icon button"] },
+        { id = "switch", title = L["Switch"] },
+        { id = "slider", title = L["Slider"] },
+        { id = "input", title = L["Input"] },
+        { id = "tabs", title = L["Tabs"] },
+        { id = "select", title = L["Select"] },
+        { id = "surface-and-separator", title = L["Surface and separator"] },
+        { id = "text", title = L["Text"] },
+        { id = "scroll-area", title = L["Scroll area"] },
+    },
     build = build,
 })
