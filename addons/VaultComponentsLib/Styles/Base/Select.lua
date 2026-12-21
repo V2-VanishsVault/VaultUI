@@ -11,7 +11,8 @@
 -- fills are the opaque accent tokens (VCL's purple `$accent`, not the web's azure "accent";
 -- ADR-0025), each paired with accent-foreground. `selected` paints nothing: it shows the check
 -- indicator. Base draws nothing for `focused` (the field has no keyboard focus in this version).
--- Frames are written out whole in each state: `frame` does not merge field by field.
+-- Frames are written out whole in each state for clarity; since contract 0.9 `frame` merges
+-- field by field (ADR-0071), so this is not required.
 local _, ns = ...
 local VCL = ns.VCL
 if not VCL then
@@ -114,3 +115,24 @@ local SelectItem = {
 ns.BaseRecipes = ns.BaseRecipes or {}
 ns.BaseRecipes.Select = Select
 ns.BaseRecipes.SelectItem = SelectItem
+
+-- The part declarations (since contract 0.9, ADR-0071): VCL.Parts("Select"). Keys match this recipe's
+-- parts; states are the single states each part can be themed in.
+ns.Parts.Declare("Select", {
+    root = { kind = "box", label = "Select", states = { "hover", "focused", "pressed", "open", "disabled" } },
+    value = { kind = "text", label = "Value", states = { "open", "disabled" } },
+    placeholder = { kind = "text", label = "Placeholder", states = { "open", "disabled" } },
+    icon = { kind = "icon", label = "Chevron", states = { "hover", "open", "disabled" } },
+    popup = { kind = "box", label = "List" },
+    groupLabel = { kind = "text", label = "Group label" },
+    separator = { kind = "line", label = "Separator" },
+})
+
+-- The part declarations (since contract 0.9, ADR-0071): VCL.Parts("SelectItem"). Keys match this recipe's
+-- parts; states are the single states each part can be themed in.
+ns.Parts.Declare("SelectItem", {
+    root = { kind = "box", label = "Option", states = { "hover", "pressed", "selected", "disabled" } },
+    label = { kind = "text", label = "Label", states = { "hover", "pressed", "selected", "disabled" } },
+    indicator = { kind = "icon", label = "Check", states = { "hover", "pressed", "selected" } },
+    note = { kind = "text", label = "Note", states = { "hover", "pressed", "disabled" } },
+})

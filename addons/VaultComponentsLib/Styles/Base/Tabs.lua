@@ -136,3 +136,18 @@ local TabsTrigger = {
 ns.BaseRecipes = ns.BaseRecipes or {}
 ns.BaseRecipes.Tabs = Tabs
 ns.BaseRecipes.TabsTrigger = TabsTrigger
+
+-- The part declarations (since contract 0.9, ADR-0071): VCL.Parts("Tabs"). Keys match this recipe's
+-- parts; states are the single states each part can be themed in.
+ns.Parts.Declare("Tabs", {
+    root = { kind = "box", label = "Tab list", states = { "disabled" } },
+    heading = { kind = "text", label = "Group heading", states = { "disabled" } },
+})
+
+-- The part declarations (since contract 0.9, ADR-0071): VCL.Parts("TabsTrigger"). Keys match this recipe's
+-- parts; states are the single states each part can be themed in.
+ns.Parts.Declare("TabsTrigger", {
+    root = { kind = "box", label = "Tab", states = { "hover", "pressed", "selected", "disabled" } },
+    label = { kind = "text", label = "Label", states = { "hover", "pressed", "selected", "disabled" } },
+    indicator = { kind = "line", label = "Indicator", states = { "hover", "pressed", "selected" } },
+})

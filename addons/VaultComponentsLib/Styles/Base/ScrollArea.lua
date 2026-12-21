@@ -28,3 +28,11 @@ local ScrollArea = {
 
 ns.BaseRecipes = ns.BaseRecipes or {}
 ns.BaseRecipes.ScrollArea = ScrollArea
+
+-- The part declarations (since contract 0.9, ADR-0071): VCL.Parts("ScrollArea"). Keys match this recipe's
+-- parts; states are the single states each part can be themed in.
+ns.Parts.Declare("ScrollArea", {
+    root = { kind = "box", label = "Scroll area" },
+    scrollbar = { kind = "box", label = "Scroll bar", states = { "highlighted", "pressed" }, edge = "right" },
+    thumb = { kind = "box", label = "Scroll thumb", states = { "highlighted", "pressed" } },
+})

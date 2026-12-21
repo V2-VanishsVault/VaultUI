@@ -7,7 +7,8 @@
 -- adds the `field-ring` texture in `$field-ring` (the web's 3 px ring at 50%); invalid turns the
 -- frame to `$destructive-field-border` and shows the ring in `$destructive-ring`, focused or not
 -- (the web's fieldBox.invalid always has its ring); `focused+invalid` keeps that ring over the
--- focused one. Frames are written out whole in each state: `frame` does not merge field by field.
+-- focused one. Frames are written out whole in each state for clarity; since contract 0.9 `frame`
+-- merges field by field (ADR-0071), so this is not required.
 -- Sizes are token names (Core/Tokens.lua): height a size step, paddingX a space step.
 local _, ns = ...
 local VCL = ns.VCL
@@ -68,3 +69,11 @@ local Input = {
 
 ns.BaseRecipes = ns.BaseRecipes or {}
 ns.BaseRecipes.Input = Input
+
+-- The part declarations (since contract 0.9, ADR-0071): VCL.Parts("Input"). Keys match this recipe's
+-- parts; states are the single states each part can be themed in.
+ns.Parts.Declare("Input", {
+    root = { kind = "box", label = "Field", states = { "hover", "focused", "invalid", "disabled" } },
+    text = { kind = "text", label = "Text", states = { "focused", "invalid", "disabled" } },
+    placeholder = { kind = "text", label = "Placeholder", states = { "focused", "disabled" } },
+})

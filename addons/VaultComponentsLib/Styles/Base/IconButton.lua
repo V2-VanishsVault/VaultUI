@@ -77,3 +77,12 @@ ns.BaseRecipes.IconButton = {
     states = copy(Button.states or {}),
     compoundVariants = compoundVariants,
 }
+
+-- The part declarations (since contract 0.9, ADR-0071): VCL.Parts("IconButton"). Keys match this recipe's
+-- parts; states are the single states each part can be themed in.
+ns.Parts.Declare("IconButton", {
+    root = { kind = "box", label = "Button", states = { "hover", "focused", "pressed", "disabled" } },
+    icon = { kind = "icon", label = "Icon", states = { "hover", "focused", "pressed", "disabled" } },
+    hoverFace = { kind = "box", label = "Hover face", states = { "hover", "pressed" } },
+    ripple = { kind = "box", label = "Ripple", fields = { "color" } },
+})

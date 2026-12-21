@@ -34,3 +34,13 @@ local Slider = {
 
 ns.BaseRecipes = ns.BaseRecipes or {}
 ns.BaseRecipes.Slider = Slider
+
+-- The part declarations (since contract 0.9, ADR-0071): VCL.Parts("Slider"). Keys match this recipe's
+-- parts; states are the single states each part can be themed in.
+ns.Parts.Declare("Slider", {
+    root = { kind = "box", label = "Slider", states = { "disabled" }, fields = { "size" } },
+    track = { kind = "box", label = "Track", states = { "hover", "pressed", "focused", "disabled" } },
+    range = { kind = "box", label = "Range", states = { "hover", "pressed", "focused", "disabled" } },
+    thumb = { kind = "box", label = "Thumb", states = { "hover", "focused", "pressed", "disabled" } },
+    thumbCenter = { kind = "box", label = "Thumb center", states = { "hover", "focused", "pressed", "disabled" } },
+})

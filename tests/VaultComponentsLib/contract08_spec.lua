@@ -113,11 +113,12 @@ describe("contracts/Fonts.lua (contract 0.8, amended by ADR-0052)", function()
         assert.truthy(string.find(text, "@field fonts { disabled: table<string, true> }", 1, true))
     end)
 
-    it("keeps contracts/VaultComponentsLib.lua at contract 0.8", function()
+    -- It pinned 0.8 while 0.8 was amended in place; ADR-0071 moves the contract to 0.9.
+    it("moves contracts/VaultComponentsLib.lua to contract 0.9 (ADR-0071)", function()
         local file = assert(io.open("addons/VaultComponentsLib/contracts/VaultComponentsLib.lua", "r"))
         local text = file:read("*a")
         file:close()
-        assert.truthy(string.find(text, "public API, contract 0.8 ", 1, true))
+        assert.truthy(string.find(text, "public API, contract 0.9 ", 1, true))
     end)
 end)
 

@@ -40,3 +40,9 @@ local Surface = {
 
 ns.BaseRecipes = ns.BaseRecipes or {}
 ns.BaseRecipes.Surface = Surface
+
+-- The part declarations (since contract 0.9, ADR-0071): VCL.Parts("Surface"). Keys match this recipe's
+-- parts; states are the single states each part can be themed in.
+ns.Parts.Declare("Surface", {
+    root = { kind = "box", label = "Surface" },
+})

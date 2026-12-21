@@ -1,6 +1,6 @@
 ---@meta
--- VaultComponentsLib public API: Select and SelectItem (since contract 0.8; ADR-0054). Read by the
--- Lua language server, never loaded by the game.
+-- VaultComponentsLib public API, contract 0.9: Select and SelectItem (since contract 0.8;
+-- ADR-0054). Read by the Lua language server, never loaded by the game.
 --
 -- A Select is a trigger that shows the chosen option and a chevron, and a popup list of options.
 -- The web calls it a select or dropdown; WoW calls it a dropdown menu. It does not use Blizzard's
@@ -31,6 +31,17 @@
 -- VCL's `$accent` and `$accent-pressed` (the purple highlight, not the web's azure "accent"); the
 -- check indicator is `$muted-foreground` at rest. The separator's thickness is a borderWidth token,
 -- measured with Paint.FrameWidth (a `{ units = n }` value is snapped to whole pixels).
+
+-- Since contract 0.9 (ADR-0071), VCL.Parts("Select") declares its parts: `root` (box; hover,
+-- focused, pressed, open, disabled), `groupLabel` (text), `icon` (icon; hover, open, disabled),
+-- `placeholder` (text; open, disabled), `popup` (box), `separator` (line), `value` (text; open,
+-- disabled). Kinds and states are VCL.PartDecl's; a theme may set only the field kinds in a part's
+-- `fields`. Changed in contract 0.9 for every component: a part's `frame` merges field by field
+-- and keyed `layers` merge by key (contracts/VaultComponentsLib.lua, VCL.PartFields).
+--
+-- Since contract 0.9 (ADR-0071), VCL.Parts("SelectItem") declares its parts: `root` (box; hover,
+-- pressed, selected, disabled), `indicator` (icon; hover, pressed, selected), `label` (text;
+-- hover, pressed, selected, disabled), `note` (text; hover, pressed, disabled).
 
 ---@class VCL
 local VCL = {}

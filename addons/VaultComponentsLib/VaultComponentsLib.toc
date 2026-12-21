@@ -36,6 +36,7 @@ Core\Palette.lua
 Core\Theme.lua
 Core\Tokens.lua
 Core\Style.lua
+Core\Parts.lua
 Core\Media.lua
 Media\Fonts\Catalog.lua
 Core\Fonts.lua
