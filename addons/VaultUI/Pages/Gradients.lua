@@ -72,6 +72,13 @@ local spec = {
     group = "developer",
     order = 130,
     controlsHeight = 116,
+    -- Sections, in order: links under the page's item while it is current (Core/Window.lua).
+    -- Their ids are part of plugin API 0.3, like the page id.
+    sections = {
+        { id = "in-this-group", title = L["In this group"] },
+        { id = "checks", title = L["Checks"] },
+        { id = "theme-gradients", title = L["Theme gradients"] },
+    },
 }
 
 --- The Tabs items for the packs: every VCL.Gradient.Packs() entry except "class", with the short
@@ -94,8 +101,11 @@ local function addItem(st, region, extent, section)
     st.items[#st.items + 1] = { region = region, extent = extent, section = section }
 end
 
-local function addSection(page, title)
-    addItem(page.state, VCL.Text(page.content, { text = title, size = "lg" }), nil, true)
+-- A section heading; with sectionId, bound as that section for the window's section links.
+local function addSection(page, title, sectionId)
+    local heading = page.kit.Heading(page.content, title)
+    page.kit.BindSection(page.content, sectionId, heading)
+    addItem(page.state, heading, nil, true)
 end
 
 local function layout(page)
@@ -392,7 +402,7 @@ local function buildBody(page)
     addItem(st, st.techniqueText, 14)
 
     -- 2: the group's strips.
-    addSection(page, L["In this group"])
+    addSection(page, L["In this group"], "in-this-group")
     st.stripHolder = CreateFrame("Frame", nil, page.content)
     st.stripHolder:SetSize(STRIP_WIDTH, 1)
     st.strips = kit.Pool(function()
@@ -405,9 +415,9 @@ local function buildBody(page)
     end)
 
     -- 3 and 4: the checks and the theme gradients.
-    addSection(page, L["Checks"])
+    addSection(page, L["Checks"], "checks")
     buildChecks(page)
-    addSection(page, L["Theme gradients"])
+    addSection(page, L["Theme gradients"], "theme-gradients")
     buildThemeGradients(page)
 end
 

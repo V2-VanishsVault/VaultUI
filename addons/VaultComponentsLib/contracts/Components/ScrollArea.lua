@@ -1,5 +1,5 @@
 ---@meta
--- VaultComponentsLib public API, contract 0.7: ScrollArea (since contract 0.7). Read by the Lua
+-- VaultComponentsLib public API, contract 0.8: ScrollArea (since contract 0.7). Read by the Lua
 -- language server, never loaded by the game.
 
 ---@class VCL
@@ -13,7 +13,7 @@ local VCL = {}
 ---@field width? number                    # set with SetWidth when given; otherwise anchor it. Since contract 0.7
 ---@field height? number                   # set with SetHeight when given; otherwise anchor it. Since contract 0.7
 ---@field scrollStep? number               # UI units per notch of the mouse wheel; default 40. Since contract 0.7
----@field scrollbar? "auto"|"never"        # default "auto": the bar shows only when the content is taller than the area, and its 12-unit gutter is always kept free, so text never re-wraps when it appears. "never": no bar, no gutter. Since contract 0.7
+---@field scrollbar? "auto"|"hover"|"never" # default "auto": the bar shows only when the content is taller than the area, and its 12-unit gutter is always kept free, so text never re-wraps when it appears. "never": no bar, no gutter. Since contract 0.7. "hover" (since contract 0.8): the same gutter and the same rule for tall content, but the bar stays invisible (and does not take the mouse) until the pointer is over the area (its content's children count) or the wheel scrolls it; it fades in, stays while the pointer is inside or the thumb is dragged, and fades out about 0.6 s after the pointer leaves. Under VCL.Animate reduced motion it shows and hides without a fade
 
 ---Since contract 0.7.
 ---@class VCL.ScrollArea: VCL.Widget, Frame

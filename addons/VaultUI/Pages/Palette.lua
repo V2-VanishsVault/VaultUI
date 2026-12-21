@@ -95,6 +95,13 @@ local spec = {
     group = "developer",
     order = 110,
     controlsHeight = 74,
+    -- Sections, in order: links under the page's item while it is current (Core/Window.lua).
+    -- Their ids are part of plugin API 0.3, like the page id.
+    sections = {
+        { id = "families", title = L["Families"] },
+        { id = "theme-roles", title = L["Theme roles"] },
+        { id = "adjustments", title = L["Adjustments"] },
+    },
 }
 
 --- The grid cell at (dx, dy) units from the grid's top-left (dy downward): its column and row,
@@ -114,6 +121,15 @@ function spec.CellAt(dx, dy)
     end
     return column, row
 end
+
+-- The "Use it" buttons: the Style module's color setting each one sets, in row order. The surface
+-- setting keeps its saved key; players see it as "Background".
+local USE_BUTTONS = {
+    { field = "useAccent", key = "accent", label = L["Use as accent"] },
+    { field = "useSecondary", key = "secondary", label = L["Use as secondary"] },
+    { field = "useTertiary", key = "tertiary", label = L["Use as tertiary"] },
+    { field = "useSurface", key = "surface", label = L["Use as background"] },
+}
 
 -- The inspector line, the outline and the "Use it" buttons, from page.state.selection.
 local function showSelection(page)
@@ -155,8 +171,9 @@ local function showSelection(page)
         end
     end
     local disabled = selection == nil or not styleOn()
-    ui.useAccent:SetProps({ disabled = disabled })
-    ui.useSurface:SetProps({ disabled = disabled })
+    for _, button in ipairs(USE_BUTTONS) do
+        ui[button.field]:SetProps({ disabled = disabled })
+    end
 end
 
 local function select(page, column, row)
@@ -223,31 +240,24 @@ local function buildControls(page, ui)
     row1:Add(ui.inspector, Kit.CONTROLS_WIDTH)
 
     local row2 = Kit.ControlRow(page.controls, 2, L["Use it"])
-    ui.useAccent = VCL.Button(page.controls, {
-        label = L["Use as accent"],
-        variant = "neutral",
-        size = "sm",
-        disabled = true,
-        onClick = function()
-            use(page, "accent")
-        end,
-    })
-    row2:Add(ui.useAccent)
-    ui.useSurface = VCL.Button(page.controls, {
-        label = L["Use as surface"],
-        variant = "neutral",
-        size = "sm",
-        disabled = true,
-        onClick = function()
-            use(page, "surface")
-        end,
-    })
-    row2:Add(ui.useSurface)
+    for _, button in ipairs(USE_BUTTONS) do
+        local key = button.key
+        ui[button.field] = VCL.Button(page.controls, {
+            label = button.label,
+            variant = "neutral",
+            size = "sm",
+            disabled = true,
+            onClick = function()
+                use(page, key)
+            end,
+        })
+        row2:Add(ui[button.field])
+    end
 end
 
 -- Step heads, family labels and the grid, in one frame added to the column.
 local function buildFamilies(page, ui, stack)
-    Kit.Section(stack, L["Families"])
+    Kit.Section(stack, L["Families"], nil, "families")
     local steps = VCL.Palette.Steps()
     local families = VCL.Palette.Families()
     local gridWidth = #steps * PITCH_X - CELL_GAP
@@ -317,7 +327,7 @@ end
 
 -- One row per role: name, swatch with "Aa", palette reference, contrast, hover and pressed.
 local function buildRoles(page, ui, stack, theme, mode)
-    ui.rolesHeading = Kit.Section(stack, string.format(L["Theme roles, %s mode"], L[mode]))
+    ui.rolesHeading = Kit.Section(stack, string.format(L["Theme roles, %s mode"], L[mode]), nil, "theme-roles")
     local map = theme[mode] or {}
     local stateX = ROLE_NAME_WIDTH + ROLE_SWATCH_WIDTH + ROLE_REF_WIDTH + ROLE_CONTRAST_WIDTH + 4 * Kit.GAP
 
@@ -449,7 +459,7 @@ function spec.build(page)
     local stack = Kit.Stack(page.content, { width = Kit.CONTENT_WIDTH })
     buildFamilies(page, ui, stack)
     buildRoles(page, ui, stack, theme, mode)
-    Kit.Section(stack, L["Adjustments"])
+    Kit.Section(stack, L["Adjustments"], nil, "adjustments")
 
     ui.adjustmentTop = stack:Extent() + stack.gap
     ui.adjustmentStack = Kit.Stack(page.content, { y = ui.adjustmentTop, width = Kit.CONTENT_WIDTH })

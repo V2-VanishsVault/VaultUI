@@ -57,6 +57,8 @@ local DESCRIPTION = "The library's white textures, tinted at run time, and the l
 local SHADOWS_CAPTION = "Drawn on the background of the current mode: V2's own colors in light mode, the "
     .. "mode's shadow color in dark mode. A soft falloff on all four sides, offset downward: no seams, and no "
     .. "darker band on the small button."
+local LIGHTING_CAPTION = "Gloss and bevel layers on white textures. Each bevel is tinted with a lighter and a "
+    .. "darker tone of the box's own color, so its edges look part of the box."
 local MASKS_CAPTION = "Corners keep their size as the box grows; Full makes a pill. These boxes have no border: "
     .. "borders cannot be rounded yet."
 
@@ -67,6 +69,17 @@ local spec = {
     group = "developer",
     order = 120,
     controlsHeight = 116,
+    -- Sections, in order: links under the page's item while it is current (Core/Window.lua).
+    -- Their ids are part of plugin API 0.3, like the page id.
+    sections = {
+        { id = "library-textures", title = L["Library textures"] },
+        { id = "mask-textures", title = L["Mask textures"] },
+        { id = "texture-packs", title = L["Texture packs"] },
+        { id = "blend-modes", title = L["Blend modes"] },
+        { id = "lighting", title = L["Lighting"] },
+        { id = "masks", title = L["Masks"] },
+        { id = "shadows", title = L["Shadows"] },
+    },
 }
 
 -- Fresh parts tables for every box, so no widget shares a props table with another.
@@ -81,17 +94,65 @@ local function blendParts(st, which)
     return { root = { bg = st.fill, layers = { layer } } }
 end
 
+-- Bevel tints. The bevel textures stay white shapes with their strength in alpha; the color is
+-- chosen here, from the box's own fill, so a lit edge reads as part of the object and not as
+-- white light on top of it (the owner: pure white looked washed out).
+--   highlight = color-mix(in oklch, fill 65%, white), drawn with BLEND at alpha 0.7
+--   shade     = color-mix(in oklch, fill 55%, black), drawn with BLEND at alpha 0.85
+-- OKLCH keeps the fill's hue (white and black take the fill's hue in VCL.Color.MixOKLCH), so the
+-- edges are the same color family a few steps lighter and darker. BLEND moves the edge toward
+-- that tone and never past it; the texture's ADD default adds light, which clips a light fill to
+-- white. At full texture strength the lit edge is the fill about a quarter of the way to white,
+-- the shaded edge the fill about 40% of the way to black. The fill is resolved with the current
+-- mode's tokens, so spec.refresh works the tints out again after a mode or color change.
+local BEVEL_LIGHT, BEVEL_LIGHT_ALPHA = 0.65, 0.7
+local BEVEL_DARK, BEVEL_DARK_ALPHA = 0.55, 0.85
+local WHITE, BLACK = { 1, 1, 1 }, { 0, 0, 0 }
+
+local function currentTokens()
+    local ok, resolved = pcall(VCL.ResolveStyle, VCL.GetGlobalStyle() or "Base", "Surface", { variant = "card" })
+    return ok and type(resolved) == "table" and resolved.tokens or nil
+end
+
+-- The fill mixed toward `toward` (white or black), `p` of the fill, as an opaque color table;
+-- nil when the fill does not resolve (the layer then keeps the texture's own default tint).
+local function bevelTone(bg, tokens, toward, p)
+    local r, g, b = VCL.Color.Resolve(bg, tokens)
+    if not r then
+        return nil
+    end
+    local mr, mg, mb = VCL.Color.MixOKLCH(r, g, b, toward[1], toward[2], toward[3], p)
+    return { mr, mg, mb, 1 }
+end
+
 local function lightingParts(bg)
+    local tokens = currentTokens()
     return {
         root = {
             bg = bg,
             layers = {
                 { texture = "gloss", blend = "ADD", alpha = 0.25 },
-                { texture = "bevel-highlight" },
-                { texture = "bevel-shade" },
+                {
+                    texture = "bevel-highlight",
+                    color = bevelTone(bg, tokens, WHITE, BEVEL_LIGHT),
+                    blend = "BLEND",
+                    alpha = BEVEL_LIGHT_ALPHA,
+                },
+                {
+                    texture = "bevel-shade",
+                    color = bevelTone(bg, tokens, BLACK, BEVEL_DARK),
+                    blend = "BLEND",
+                    alpha = BEVEL_DARK_ALPHA,
+                },
             },
         },
     }
+end
+
+local function paintLighting(st)
+    for i, box in ipairs(st.lightingBoxes) do
+        box:SetProps({ parts = lightingParts(LIGHTING_FILLS[i] or st.fill) })
+    end
 end
 
 local function maskParts(st, radius)
@@ -112,9 +173,12 @@ local function addItem(st, region, extent, section)
     st.items[#st.items + 1] = { region = region, extent = extent, section = section }
 end
 
-local function addSection(page, title, caption)
+-- A section heading and its caption; with sectionId, the heading is bound as that section for the
+-- window's section links.
+local function addSection(page, title, caption, sectionId)
     local st = page.state
-    local heading = VCL.Text(page.content, { text = title, size = "lg" })
+    local heading = page.kit.Heading(page.content, title)
+    page.kit.BindSection(page.content, sectionId, heading)
     addItem(st, heading, nil, true)
     if caption then
         addItem(st, page.kit.Caption(page.content, caption, page.kit.CONTENT_WIDTH))
@@ -290,7 +354,7 @@ local function setFill(page, fill)
     end
     st.blendBoxes[1]:SetProps({ parts = blendParts(st, 1) })
     st.blendBoxes[2]:SetProps({ parts = blendParts(st, 2) })
-    st.lightingBoxes[3]:SetProps({ parts = lightingParts(st.fill) })
+    paintLighting(st)
     st.maskBoxes[1]:SetProps({ parts = maskParts(st) })
     st.maskBoxes[2]:SetProps({ parts = maskParts(st) })
     st.maskBoxes[3]:SetProps({ parts = maskParts(st, "full") })
@@ -411,24 +475,23 @@ local function buildBody(page)
     end
 
     -- 1 and 2: the library's textures.
-    addSection(
-        page,
-        L["Library textures"],
-        L["Every white texture VaultComponentsLib ships, tinted with the fill color and drawn with its own blend mode."]
-    )
+    local libraryCaption = "Every white texture VaultComponentsLib ships, tinted with the fill color and drawn "
+        .. "with its own blend mode."
+    addSection(page, L["Library textures"], L[libraryCaption], "library-textures")
     tileGrid(page, libraryEntries({ fill = true, highlight = true, shade = true }), st.fillTiles)
-    addSection(page, L["Mask textures"])
+    addSection(page, L["Mask textures"], nil, "mask-textures")
     tileGrid(page, libraryEntries({ mask = true }), st.maskTiles)
 
     -- 2b: the texture packs added, one section headed by each pack's name.
     local groups = packGroups()
     if #groups == 0 then
-        addSection(page, L["Texture packs"], L[NO_PACKS])
+        addSection(page, L["Texture packs"], L[NO_PACKS], "texture-packs")
     end
-    for _, group in ipairs(groups) do
+    for index, group in ipairs(groups) do
         local section = { name = group.name, tiles = {} }
         local first = #st.items + 1
-        addSection(page, group.name, L[PACKS_CAPTION])
+        -- The packs are known only at build: the first pack's heading is the "texture-packs" section.
+        addSection(page, group.name, L[PACKS_CAPTION], index == 1 and "texture-packs" or nil)
         section.heading = st.items[first].region
         tileGrid(page, group.entries, section.tiles)
         for _, tile in ipairs(section.tiles) do
@@ -438,7 +501,7 @@ local function buildBody(page)
     end
 
     -- 3: blend modes, with the layer alpha.
-    addSection(page, L["Blend modes"])
+    addSection(page, L["Blend modes"], nil, "blend-modes")
     local _, alphaRow = labelledRow(page, L["Layer alpha"])
     st.alphaSlider = VCL.Slider(alphaRow.parent, {
         min = 0,
@@ -474,7 +537,7 @@ local function buildBody(page)
     )
 
     -- 4: lighting.
-    addSection(page, L["Lighting"], L["Gloss and bevel layers: the same white textures light any color."])
+    addSection(page, L["Lighting"], L[LIGHTING_CAPTION], "lighting")
     local lightingRow = boxRow(page, sized)
     for i = 1, 3 do
         st.lightingBoxes[i] = VCL.Surface(lightingRow, {
@@ -487,7 +550,7 @@ local function buildBody(page)
     chain(lightingRow, st.lightingBoxes)
 
     -- 5: masks. Muted surfaces have no border: a border would draw square corners.
-    addSection(page, L["Masks"])
+    addSection(page, L["Masks"], nil, "masks")
     local _, cornersRow = labelledRow(page, L["Corners"])
     st.cornersTabs = VCL.Tabs(cornersRow.parent, {
         variant = "segmented",
@@ -524,7 +587,7 @@ local function buildBody(page)
     addItem(st, kit.Caption(page.content, L[MASKS_CAPTION], kit.CONTENT_WIDTH))
 
     -- 6: shadows.
-    addSection(page, L["Shadows"])
+    addSection(page, L["Shadows"], nil, "shadows")
     local _, shadowRow = labelledRow(page, L["Shadow"])
     st.shadowTabs = VCL.Tabs(shadowRow.parent, {
         variant = "segmented",
@@ -572,6 +635,13 @@ function spec.build(page)
     buildControls(page)
     buildBody(page)
     layout(page)
+end
+
+-- The bevel tints are colors worked out from the mode's tokens, not token names, so they are
+-- worked out again on each show and after a mode, accent or surface change (ns.Window.Refresh).
+-- SetProps only: refresh creates no frames.
+function spec.refresh(page)
+    paintLighting(page.state)
 end
 
 ns.Window.AddPage(spec)

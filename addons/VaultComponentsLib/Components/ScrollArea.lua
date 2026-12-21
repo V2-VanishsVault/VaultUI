@@ -4,24 +4,36 @@
 --   local area = VCL.ScrollArea(parent, {
 --       width = 300, height = 200,        -- optional; otherwise anchor it
 --       scrollStep = 40,                  -- UI units per notch of the mouse wheel
---       scrollbar = "auto" | "never",     -- auto: a 12-unit gutter is always kept; the bar shows
---   })                                    -- only when the content is taller than the area
+--       scrollbar = "auto" | "hover" | "never", -- auto: a 12-unit gutter is always kept; the bar
+--   })                                    -- shows only when the content is taller than the area
 --   local content = area:GetContent()     -- put children here
 --   area:SetContentHeight(600)
 --
 -- Frames: the root (part "root") holds a ScrollFrame (the root less the gutter) whose scroll child
--- is the content frame, and a bar frame (part "scrollbar", 8 wide at the right edge) holding a
+-- is the content frame, and an unpainted bar layer (the root's size) holding the bar frame (part
+-- "scrollbar", 8 wide at the right edge), which holds a
 -- native vertical Slider. The slider's thumb texture is the library's white texture made
 -- invisible; the thumb frame (part "thumb", 6 wide) is anchored to it, so it moves with the value.
 -- The slider's value is the scroll offset. A `quiet` flag stops the slider and the scroll frame
 -- from echoing each other while the widget itself sets them.
+--
+-- scrollbar "hover" (since contract 0.8) lays the bar out as "auto" does (same gutter, so the
+-- content's width never jumps) but keeps it at alpha 0, with the slider not taking the mouse, until
+-- the bar is wanted: the pointer enters the area (the root, the scroll frame or the bar), or the
+-- wheel scrolls it. It fades in ("fast"), and while it shows a C_Timer polls every POLL seconds
+-- (never an OnUpdate) whether the pointer is still inside the area's rectangle (IsMouseOver, which
+-- counts the content's own children, such as a list's buttons, that take the pointer from us) or
+-- the thumb is being dragged. HIDE_DELAY seconds after neither is true it fades out ("standard")
+-- and the poll stops. Under reduced motion VCL.Animate jumps, so it just shows and hides. In hover
+-- mode the root is made motion-enabled (SetMouseMotionEnabled: OnEnter and OnLeave without
+-- taking clicks) so the pointer over the gutter counts.
 local _, ns = ...
 local VCL = ns.VCL
 if not VCL then
     return
 end
 
-local Widget, Paint = ns.Widget, ns.Paint
+local Widget, Paint, Animate = ns.Widget, ns.Paint, ns.Animate
 local max, min = math.max, math.min
 
 local GUTTER = 12
@@ -29,13 +41,18 @@ local BAR_WIDTH = 8
 local THUMB_WIDTH = 6
 local MIN_THUMB = 24
 local DEFAULT_STEP = 40
+local POLL = 0.1
+local HIDE_DELAY = 0.6
+local FADE_KEY = "scrollbarReveal"
+local MODES = { auto = true, hover = true, never = true }
 
 local function clamp(value, low, high)
     return max(low, min(high, value))
 end
 
 local function mode(area)
-    return area.vcl.props.scrollbar == "never" and "never" or "auto"
+    local value = area.vcl.props.scrollbar
+    return MODES[value] and value or "auto"
 end
 
 local function scrollStep(area)
@@ -49,8 +66,8 @@ end
 -- Reports wrong prop values once per SetProps; the widget falls back to the defaults.
 local function checkProps(changes)
     local bar = changes.scrollbar
-    if bar ~= nil and bar ~= "auto" and bar ~= "never" then
-        ns.Report('VCL.ScrollArea: scrollbar must be "auto" or "never", not ' .. tostring(bar))
+    if bar ~= nil and not MODES[bar] then
+        ns.Report('VCL.ScrollArea: scrollbar must be "auto", "hover" or "never", not ' .. tostring(bar))
     end
     local step = changes.scrollStep
     if step ~= nil and (type(step) ~= "number" or step <= 0) then
@@ -71,6 +88,154 @@ local function scrollTo(area, offset)
     offset = clamp(offset, 0, state.range)
     state.scroll:SetVerticalScroll(offset)
     setBarQuietly(state, offset)
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- scrollbar "hover"
+-- ---------------------------------------------------------------------------------------------
+
+-- The bar's alpha right now: the running fade's estimate (GetAlpha keeps the fade's start value
+-- until the group finishes), else the frame's alpha.
+local function currentAlpha(state)
+    local fade = state.fade
+    if fade then
+        local elapsed = GetTime() - fade.start
+        if fade.duration > 0 and elapsed >= 0 and elapsed < fade.duration then
+            return fade.from + (fade.to - fade.from) * elapsed / fade.duration
+        end
+    end
+    return ns.Secrets.Number(state.barLayer:GetAlpha(), 0)
+end
+
+local function stopPoll(state)
+    if state.poll then
+        state.poll:Cancel()
+        state.poll = nil
+    end
+    state.leftAt = nil
+end
+
+-- Shows (on) or hides the bar: the slider takes the mouse only while it shows. `instant` sets the
+-- alpha with no fade.
+local function setRevealed(area, on, instant)
+    local state = area.vcl
+    on = on and true or false
+    if state.revealed == on and not instant then
+        return
+    end
+    state.revealed = on
+    state.native:EnableMouse(on)
+    local target = on and 1 or 0
+    local from = currentAlpha(state)
+    if instant or from == target then
+        Animate.Stop(state.barLayer, FADE_KEY)
+        state.fade = nil
+        state.barLayer:SetAlpha(target)
+        return
+    end
+    local duration = on and "fast" or "standard"
+    local host = state.props.host
+    local fade = { from = from, to = target, start = GetTime(), duration = Animate.Duration(duration, host) }
+    state.fade = fade
+    state.barFade = Animate.Fade(state.barLayer, from, target, {
+        duration = duration,
+        smoothing = "IN_OUT",
+        key = FADE_KEY,
+        host = host,
+        onFinished = function()
+            if state.fade == fade then
+                state.fade = nil
+            end
+            state.barLayer:SetAlpha(target)
+        end,
+    })
+end
+
+-- True while the pointer is inside the area's rectangle, the content's children included. A secret
+-- or a failed answer counts as over: the bar stays, which is the careful side.
+local function pointerOver(area)
+    local ok, over = pcall(area.IsMouseOver, area)
+    if not ok or ns.Secrets.IsSecret(over) then
+        return true
+    end
+    return over == true
+end
+
+local poll
+
+local function schedulePoll(area)
+    local state = area.vcl
+    if not state.poll then
+        state.poll = C_Timer.NewTimer(POLL, function()
+            state.poll = nil
+            poll(area)
+        end)
+    end
+end
+
+function poll(area)
+    local state = area.vcl
+    if mode(area) ~= "hover" or not state.revealed then
+        stopPoll(state)
+        return
+    end
+    if not area:IsVisible() then
+        stopPoll(state)
+        setRevealed(area, false, true)
+        return
+    end
+    if pointerOver(area) or area:HasState("pressed") then
+        state.leftAt = nil
+    else
+        local now = GetTime()
+        state.leftAt = state.leftAt or now
+        if now - state.leftAt >= HIDE_DELAY then
+            stopPoll(state)
+            setRevealed(area, false)
+            return
+        end
+    end
+    schedulePoll(area)
+end
+
+-- The pointer or the wheel wants the bar: shows it and polls until it is no longer wanted.
+local function reveal(area)
+    local state = area.vcl
+    if mode(area) ~= "hover" or not state.bar:IsShown() then
+        return
+    end
+    state.leftAt = nil
+    setRevealed(area, true)
+    schedulePoll(area)
+end
+
+-- Brings the bar in line with the mode: hover keeps it hidden until wanted; auto and never show it
+-- plainly (whether the bar frame itself shows is update's work).
+local function syncHover(area)
+    local state = area.vcl
+    local hover = mode(area) == "hover"
+    if state.setMotion and state.motion ~= hover then
+        state.motion = hover
+        state.setMotion(area, hover)
+    end
+    if not hover then
+        if state.revealed ~= nil then
+            stopPoll(state)
+            Animate.Stop(state.barLayer, FADE_KEY)
+            state.fade, state.revealed = nil, nil
+            state.barLayer:SetAlpha(1)
+            state.native:EnableMouse(true)
+        end
+        return
+    end
+    if state.revealed == nil or not state.bar:IsShown() then
+        stopPoll(state)
+        setRevealed(area, false, true)
+    end
+    -- Content grew under a resting pointer: the bar may show now.
+    if state.bar:IsShown() and not state.revealed and area:IsVisible() and pointerOver(area) then
+        reveal(area)
+    end
 end
 
 -- The range, the thumb, the bar's visibility and a clamped scroll, from the current sizes.
@@ -96,7 +261,8 @@ local function update(area)
     state.thumbTexture:SetSize(BAR_WIDTH, length)
     state.thumb:SetSize(THUMB_WIDTH, length)
 
-    state.bar:SetShown(mode(area) == "auto" and range > 0)
+    state.bar:SetShown(mode(area) ~= "never" and range > 0)
+    syncHover(area)
 end
 
 -- Anchors the scroll frame for the current gutter, sizes the content's width, then updates.
@@ -177,6 +343,7 @@ end
 
 local function onWheel(area, delta)
     scrollTo(area, area:GetScroll() - delta * scrollStep(area))
+    reveal(area)
 end
 
 --- Creates a ScrollArea widget. See the header comment for props.
@@ -186,6 +353,11 @@ function VCL.ScrollArea(parent, props)
     local state = Widget.Init(area, "ScrollArea", props, apply)
     state.range = 0
     state.box = Paint.Box(area)
+    -- Looked up under pcall: the test stubs refuse methods they do not have.
+    local found, setMotion = pcall(function()
+        return area.SetMouseMotionEnabled
+    end)
+    state.setMotion = found and type(setMotion) == "function" and setMotion or nil
 
     local scroll = CreateFrame("ScrollFrame", nil, area)
     local content = CreateFrame("Frame", nil, scroll)
@@ -194,7 +366,12 @@ function VCL.ScrollArea(parent, props)
     scroll:EnableMouseWheel(true)
     state.scroll, state.content = scroll, content
 
-    local bar = CreateFrame("Frame", nil, area)
+    -- An unpainted layer over the area that holds the bar: scrollbar "hover" fades it, since
+    -- painting sets the bar's and the thumb's own alpha (a part's opacity).
+    local barLayer = CreateFrame("Frame", nil, area)
+    barLayer:SetAllPoints(area)
+    state.barLayer = barLayer
+    local bar = CreateFrame("Frame", nil, barLayer)
     bar:SetPoint("TOPRIGHT", area, "TOPRIGHT", 0, 0)
     bar:SetPoint("BOTTOMRIGHT", area, "BOTTOMRIGHT", 0, 0)
     bar:SetWidth(BAR_WIDTH)
@@ -251,6 +428,20 @@ function VCL.ScrollArea(parent, props)
     end)
     native:SetScript("OnEnter", function()
         Widget.SetState(area, "highlighted", true)
+        reveal(area)
+    end)
+    -- scrollbar "hover": the pointer entering any of our frames shows the bar; the poll decides
+    -- when it leaves (a child taking the pointer sends OnLeave here while it is still inside).
+    area:SetScript("OnEnter", reveal)
+    scroll:SetScript("OnEnter", function()
+        reveal(area)
+    end)
+    area:SetScript("OnHide", function(self)
+        local s = self.vcl
+        stopPoll(s)
+        if s.revealed then
+            setRevealed(self, false, true)
+        end
     end)
     native:SetScript("OnLeave", function()
         Widget.SetState(area, "highlighted", false)

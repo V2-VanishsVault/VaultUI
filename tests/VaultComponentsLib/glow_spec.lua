@@ -29,7 +29,10 @@ local WORLD = {
 }
 
 -- A session with spies on every AnimationGroup the glows play and every timer made.
-local function boot()
+-- With options.refuseScroll every texture's client refuses TextureCoordTranslation (as Forever
+-- 1.60.1 does) and answers GetTexCoord from the stub's _texCoord.
+local function boot(options)
+    options = options or {}
     local session = Harness.new()
     session:boot({ "VaultComponentsLib" })
     local env = session.env
@@ -43,6 +46,27 @@ local function boot()
         local createTexture = frame.CreateTexture
         frame.CreateTexture = function(self, ...)
             local texture = createTexture(self, ...)
+            if options.refuseScroll then
+                local makeGroup = texture.CreateAnimationGroup
+                texture.CreateAnimationGroup = function(region, ...)
+                    local g = makeGroup(region, ...)
+                    local create = g.CreateAnimation
+                    g.CreateAnimation = function(gg, kind, ...)
+                        if kind == "TextureCoordTranslation" then
+                            error("refused")
+                        end
+                        return create(gg, kind, ...)
+                    end
+                    return g
+                end
+                texture.GetTexCoord = function(region)
+                    local c = region._texCoord or { 0, 1, 0, 1 }
+                    if #c == 4 then
+                        return c[1], c[3], c[1], c[4], c[2], c[3], c[2], c[4]
+                    end
+                    return unpack(c)
+                end
+            end
             spy.textures[self] = spy.textures[self] or {}
             table.insert(spy.textures[self], texture)
             return texture
@@ -542,5 +566,135 @@ describe("VCL.Glow visibility and reduced motion", function()
         assert.are.equal(1, #regions)
         assert.is_not_nil(regions[1]:GetTexture():find("soft%-shadow"))
         assert.are.equal(0.8, regions[1]:GetAlpha())
+    end)
+end)
+
+-- The owner's report of 2026-12-19: marching ants and the pillar's noise did not move (the client
+-- refuses the scroll), the light pillar was a solid white bar, and the flash was easy to miss.
+describe("VCL.Glow on a client that refuses scrolls", function()
+    local function tick(ns, seconds)
+        local ticker = ns.Animate.ticker
+        local fn = ticker and ticker:GetScript("OnUpdate")
+        if fn then
+            fn(ticker, seconds)
+        end
+    end
+
+    local function byTexture(spy, root, path)
+        for _, t in ipairs(spy.textures[gateOf(root)] or {}) do
+            if t:IsShown() and t:GetTexture():find(path, 1, true) then
+                return t
+            end
+        end
+    end
+
+    it("marches the ants from the shared ticker, and Stop puts the strips back", function()
+        local session, VCL, ns, env, spy = boot({ refuseScroll = true })
+        local host = newHost(env)
+        assert.is_not_nil(VCL.Glow.Start(host, "marching-ants"))
+        local strips = shownTextures(spy, rootsOf(host)[1])
+        assert.are.equal(4, #strips)
+        local before = {}
+        for i, strip in ipairs(strips) do
+            before[i] = { strip:GetTexCoord() }
+        end
+        tick(ns, 0.25)
+        for i, strip in ipairs(strips) do
+            local now = { strip:GetTexCoord() }
+            assert.are_not.same(before[i], now, "strip " .. i)
+        end
+        host:Hide()
+        local hidden = { strips[1]:GetTexCoord() }
+        tick(ns, 0.25)
+        assert.are.same(hidden, { strips[1]:GetTexCoord() })
+        host:Show()
+        VCL.Glow.Stop(host)
+        assert.is_nil(ns.Animate.ticker:GetScript("OnUpdate"))
+        assert.are.same({}, session:errors())
+    end)
+
+    it("drifts the light pillar's noise upward", function()
+        local _, VCL, ns, env, spy = boot({ refuseScroll = true })
+        local host = newHost(env)
+        assert.is_not_nil(VCL.Glow.Start(host, "light-pillar"))
+        local noise = byTexture(spy, rootsOf(host)[1], "noise")
+        local _, v0 = noise:GetTexCoord()
+        tick(ns, 1)
+        local _, v1 = noise:GetTexCoord()
+        -- The coordinates grow on v, so the texture's content climbs the beam.
+        assert.is_true(v1 > v0, "the noise moves on v")
+    end)
+end)
+
+describe("VCL.Glow light pillar", function()
+    it("fades upward from the host and never adds up past 0.85 in dark mode", function()
+        local _, VCL, _, env, spy = boot()
+        local host = newHost(env)
+        VCL.Glow.Start(host, "light-pillar", { color = "$primary" })
+        local root = rootsOf(host)[1]
+        local bottom = 0
+        for _, t in ipairs(shownTextures(spy, root)) do
+            local g = t._gradient
+            assert.is_not_nil(g, t:GetTexture())
+            assert.are.equal("VERTICAL", g[1])
+            -- minColor is the bottom of a VERTICAL gradient: lit at the host, clear at the top.
+            assert.is_true(g[2][4] > 0)
+            assert.are.equal(0, g[3][4])
+            assert.are.equal("ADD", t:GetBlendMode())
+            bottom = bottom + g[2][4]
+        end
+        assert.is_true(bottom <= 0.85, "the layers add up to " .. bottom)
+    end)
+
+    it("blends instead of adding in light mode, where added light turns white", function()
+        local _, VCL, _, env, spy = boot()
+        VCL.SetMode("light")
+        local host = newHost(env)
+        VCL.Glow.Start(host, "light-pillar", { color = "$primary" })
+        for _, t in ipairs(shownTextures(spy, rootsOf(host)[1])) do
+            assert.are.equal("BLEND", t:GetBlendMode())
+        end
+    end)
+end)
+
+describe("VCL.Glow flash replay (opts.replay)", function()
+    it("repeats the flash every `replay` seconds while shown, as a preview needs", function()
+        local _, VCL, _, env, spy = boot()
+        local host = newHost(env)
+        VCL.Glow.Start(host, "flash", { replay = 1.5 })
+        local group = spy.groups[1]
+        assert.are.equal(2, #group._animations)
+        assert.are.equal("REPEAT", group._looping)
+        local length = 0
+        for _, anim in ipairs(group._animations) do
+            length = math.max(length, (anim._delay or 0) + anim._duration + (anim._endDelay or 0))
+        end
+        assert.is_true(math.abs(length - 1.5) < 1e-9, "one cycle is " .. length)
+        assert.is_true(group:IsPlaying())
+        host:Hide()
+        assert.is_false(group:IsPlaying())
+        host:Show()
+        assert.is_true(group:IsPlaying())
+    end)
+
+    it("plays once without replay, or with a replay that is not a plain number above the flash", function()
+        local _, VCL, _, env, spy = boot()
+        for _, replay in ipairs({ false, 0, -1, "often" }) do
+            local host = newHost(env)
+            VCL.Glow.Start(host, "flash", { replay = replay })
+            local group = spy.byRegion[shownTextures(spy, rootsOf(host)[1])[1]]
+            assert.are.equal("NONE", group._looping or "NONE", tostring(replay))
+        end
+    end)
+end)
+
+describe("VCL.Glow default color", function()
+    it("tints a glow with no color in $primary, not white (there is no $highlight token)", function()
+        local _, VCL, ns, env, spy = boot()
+        local host = newHost(env)
+        VCL.Glow.Start(host, "border-glow")
+        local halo = shownTextures(spy, rootsOf(host)[1])[1]
+        local r, g, b = ns.Color.Resolve("$primary", ns.Style.Tokens(ns.Style.Active()))
+        assert.are.same({ r, g, b, 1 }, halo._vertex)
     end)
 end)

@@ -724,29 +724,305 @@ describe("ApplyText fonts (since contract 0.8)", function()
         assert.are.equal("Fonts\\ARIALN.TTF", (fs:GetFont()))
     end)
 
-    it("sets the game font when SetFont throws or returns false, and reports the path once", function()
-        local session, _, ns, env = boot()
+    -- A font string whose SetFont fails for `failing` paths: "error" raises, false returns false.
+    -- `failing` can change during the test (a font that loads later).
+    local function flaky(env, failing)
         local fs = fontString(env)
         local original = fs.SetFont
-        local bad = "Interface\\AddOns\\X\\broken.ttf"
+        fs.calls = {}
         fs.SetFont = function(self, font, size, flags)
-            if font == bad then
+            self.calls[#self.calls + 1] = font
+            if failing[font] == "error" then
                 error("cannot load")
-            end
-            if font == "Interface\\AddOns\\X\\false.ttf" then
+            elseif failing[font] == false then
                 return false
             end
             return original(self, font, size, flags)
         end
-        local tokens = withFonts(ns, { sans = bad })
-        ns.Paint.ApplyText(fs, {}, tokens)
-        assert.same({ "Fonts\\FRIZQT__.TTF", 12, "" }, { fs:GetFont() })
-        ns.Paint.ApplyText(fs, {}, tokens)
-        assert.are.equal(1, #session:errors())
-        assert.is_not_nil(string.find(session:errors()[1], bad, 1, true))
-        ns.Paint.ApplyText(fs, {}, withFonts(ns, { sans = "Interface\\AddOns\\X\\false.ttf" }))
-        assert.are.equal("Fonts\\FRIZQT__.TTF", (fs:GetFont()))
+        return fs
+    end
+
+    local BROKEN = "Interface\\AddOns\\X\\broken.ttf"
+    local REFUSED = "Interface\\AddOns\\X\\false.ttf"
+
+    it("sets the game font when SetFont throws or returns false, and reports only after every retry fails", function()
+        local session, _, ns, env = boot()
+        local failing = { [BROKEN] = "error", [REFUSED] = false }
+        local a, b = flaky(env, failing), flaky(env, failing)
+        ns.Paint.ApplyText(a, {}, withFonts(ns, { sans = BROKEN }))
+        ns.Paint.ApplyText(b, {}, withFonts(ns, { sans = REFUSED }))
+        assert.same({ "Fonts\\FRIZQT__.TTF", 12, "" }, { a:GetFont() })
+        assert.are.equal("Fonts\\FRIZQT__.TTF", (b:GetFont()))
+        -- Not yet: the font may load a moment later (ADR-0061).
+        assert.are.same({}, session:errors())
+        session:flush()
+        local errors = session:errors()
+        assert.are.equal(2, #errors)
+        local text = table.concat(errors, "\n")
+        assert.is_not_nil(string.find(text, BROKEN, 1, true))
+        assert.is_not_nil(string.find(text, REFUSED, 1, true))
+        -- The first try plus one per retry delay, then the game font after each failed try.
+        local tries = 0
+        for _, font in ipairs(a.calls) do
+            if font == BROKEN then
+                tries = tries + 1
+            end
+        end
+        assert.are.equal(5, tries)
+        assert.are.equal("Fonts\\FRIZQT__.TTF", (a:GetFont()))
+        -- A font already reported is not tried again later, nor reported twice.
+        local c = flaky(env, failing)
+        ns.Paint.ApplyText(c, {}, withFonts(ns, { sans = BROKEN }))
+        session:flush()
+        assert.are.equal(1, #c.calls - 1) -- one try, then the game font
         assert.are.equal(2, #session:errors())
+    end)
+
+    it("sets the font on a retry when it loads a moment later, and reports nothing", function()
+        local session, _, ns, env = boot()
+        local failing = { [NEXT] = false }
+        local fs = flaky(env, failing)
+        ns.Paint.ApplyText(fs, { fontSize = "lg" }, withFonts(ns, { sans = "atkinson-next" }, false))
+        assert.are.equal("Fonts\\FRIZQT__.TTF", (fs:GetFont()))
+        failing[NEXT] = nil -- the login has finished
+        session:flush()
+        local font, size = fs:GetFont()
+        assert.are.equal(NEXT, font)
+        assert.are.equal(ns.Style.Tokens("Base").fontSize.lg, size)
+        assert.are.same({}, session:errors())
+    end)
+
+    it("drops a waiting retry when the font string is painted again", function()
+        local session, _, ns, env = boot()
+        local failing = { [BROKEN] = false }
+        local fs = flaky(env, failing)
+        ns.Paint.ApplyText(fs, {}, withFonts(ns, { sans = BROKEN }))
+        ns.Paint.ApplyText(fs, {}, withFonts(ns, { sans = "Fonts\\ARIALN.TTF" }))
+        failing[BROKEN] = nil
+        session:flush()
+        -- The retry would have set BROKEN over the newer paint.
+        assert.are.equal("Fonts\\ARIALN.TTF", (fs:GetFont()))
+        assert.are.same({}, session:errors())
+    end)
+
+    -- First use: the first time a font path is set in a session its glyphs may not be ready, and
+    -- the text draws empty until painted again (Forever 1.60.1, a fresh client start). So every
+    -- font string that took the path before a short timer fires gets the font, and its text, again.
+    local function counted(env)
+        local fs = fontString(env)
+        fs.fonts, fs.texts = {}, {}
+        local setFont, setText = fs.SetFont, fs.SetText
+        fs.SetFont = function(self, font, ...)
+            self.fonts[#self.fonts + 1] = font
+            return setFont(self, font, ...)
+        end
+        fs.SetText = function(self, text)
+            self.texts[#self.texts + 1] = text
+            return setText(self, text)
+        end
+        return fs
+    end
+
+    local function count(list, value)
+        local n = 0
+        for _, v in ipairs(list) do
+            if v == value then
+                n = n + 1
+            end
+        end
+        return n
+    end
+
+    it("sets a font again, with its text, on every font string of the path's first use", function()
+        local session, _, ns, env = boot()
+        local tokens = withFonts(ns, { sans = "atkinson-next" })
+        local a, b = counted(env), counted(env)
+        ns.Paint.ApplyText(a, { fontSize = "lg" }, tokens)
+        a:SetText("Appearance")
+        ns.Paint.ApplyText(b, {}, tokens)
+        b:SetText("Developer")
+        assert.are.equal(1, count(a.fonts, NEXT))
+        session:flush()
+        assert.are.equal(2, count(a.fonts, NEXT))
+        assert.are.equal(2, count(b.fonts, NEXT))
+        assert.same({ NEXT, ns.Style.Tokens("Base").fontSize.lg, "" }, { a:GetFont() })
+        assert.are.equal("Appearance", a:GetText())
+        assert.are.equal(2, count(a.texts, "Appearance"))
+        assert.are.equal(2, count(b.texts, "Developer"))
+        -- Only the first use: later paints of the path, on new or old font strings, are left alone.
+        local c = counted(env)
+        ns.Paint.ApplyText(c, {}, tokens)
+        ns.Paint.ApplyText(a, {}, tokens)
+        session:flush()
+        assert.are.equal(1, count(c.fonts, NEXT))
+        assert.are.equal(3, count(a.fonts, NEXT))
+        assert.are.same({}, session:errors())
+    end)
+
+    it("does not set a first-use font over a newer font", function()
+        local session, _, ns, env = boot()
+        local fs = counted(env)
+        ns.Paint.ApplyText(fs, {}, withFonts(ns, { sans = "atkinson-next" }))
+        ns.Paint.ApplyText(fs, { font = "Fonts\\ARIALN.TTF" }, ns.Style.Tokens("Base"))
+        session:flush()
+        assert.are.equal(1, count(fs.fonts, NEXT))
+        assert.are.equal("Fonts\\ARIALN.TTF", (fs:GetFont()))
+    end)
+
+    it("sets only the font again, not the text, on a font string that shows a secret", function()
+        local session, _, ns, env = boot()
+        local fs = counted(env)
+        ns.Paint.ApplyText(fs, {}, withFonts(ns, { sans = "atkinson-next" }))
+        local secret = Harness.secret("Arthas")
+        fs:SetText(secret)
+        session:flush()
+        assert.are.equal(2, count(fs.fonts, NEXT))
+        assert.are.equal(1, #fs.texts)
+        assert.are.equal(secret, fs:GetText())
+        assert.are.same({}, session:errors())
+    end)
+
+    it("sets the game font and retries when the first-use repaint's SetFont fails", function()
+        local session, _, ns, env = boot()
+        local failing = {}
+        local fs = flaky(env, failing)
+        ns.Paint.ApplyText(fs, {}, withFonts(ns, { sans = "atkinson-next" }))
+        fs:SetText("Appearance")
+        failing[NEXT] = false -- the repaint's SetFont is refused
+        session:flush(1) -- only the first-use timer
+        assert.are.equal("Fonts\\FRIZQT__.TTF", (fs:GetFont()))
+        failing[NEXT] = nil -- it loads a moment later
+        session:flush()
+        assert.are.equal(NEXT, (fs:GetFont()))
+        assert.are.equal("Appearance", fs:GetText())
+        assert.are.same({}, session:errors())
+    end)
+
+    it("leaves a font string with no text without text", function()
+        local session, _, ns, env = boot()
+        local fs = counted(env)
+        ns.Paint.ApplyText(fs, {}, withFonts(ns, { sans = "atkinson-next" }))
+        session:flush()
+        assert.are.equal(2, count(fs.fonts, NEXT))
+        assert.are.equal(0, #fs.texts)
+    end)
+
+    -- The first-use batch is keyed on (path, size, flags), not the path alone (2026-12-19): the
+    -- client may load glyphs per size, so the nav labels drew empty when their path had already
+    -- been used at another size.
+    it("repaints the first use of a new size or new flags of a path already used", function()
+        local session, _, ns, env = boot()
+        local tokens = withFonts(ns, { sans = "atkinson-next" })
+        local title = counted(env)
+        ns.Paint.ApplyText(title, { fontSize = "xl" }, tokens)
+        title:SetText("VaultUI")
+        session:flush()
+        assert.are.equal(2, count(title.fonts, NEXT))
+        -- The same path at another size: a new key, so a new batch.
+        local a, b = counted(env), counted(env)
+        ns.Paint.ApplyText(a, {}, tokens)
+        a:SetText("Appearance")
+        ns.Paint.ApplyText(b, {}, tokens)
+        b:SetText("Developer")
+        assert.are.equal(1, count(a.fonts, NEXT))
+        session:flush()
+        assert.are.equal(2, count(a.fonts, NEXT))
+        assert.are.equal(2, count(b.fonts, NEXT))
+        assert.are.equal(2, count(a.texts, "Appearance"))
+        assert.same({ NEXT, ns.Style.Tokens("Base").fontSize.base, "" }, { a:GetFont() })
+        -- The same path and size with other flags: a new key too.
+        local outlined = counted(env)
+        ns.Paint.ApplyText(outlined, { flags = "OUTLINE" }, tokens)
+        session:flush()
+        assert.are.equal(2, count(outlined.fonts, NEXT))
+        assert.same({ NEXT, ns.Style.Tokens("Base").fontSize.base, "OUTLINE" }, { outlined:GetFont() })
+        -- Each key batches once per session: the title's size and the labels' size are done.
+        local c, d = counted(env), counted(env)
+        ns.Paint.ApplyText(c, { fontSize = "xl" }, tokens)
+        ns.Paint.ApplyText(d, {}, tokens)
+        session:flush()
+        assert.are.equal(1, count(c.fonts, NEXT))
+        assert.are.equal(1, count(d.fonts, NEXT))
+        assert.are.same({}, session:errors())
+    end)
+
+    it("does not repaint a batched size over a newer paint of the same path at another size", function()
+        local session, _, ns, env = boot()
+        local tokens = withFonts(ns, { sans = "atkinson-next" })
+        local base = ns.Style.Tokens("Base").fontSize
+        ns.Paint.ApplyText(counted(env), {}, tokens) -- the base size's first use
+        session:flush()
+        local fs = counted(env)
+        ns.Paint.ApplyText(fs, { fontSize = "lg" }, tokens) -- lg joins a batch
+        ns.Paint.ApplyText(fs, {}, tokens) -- then base, already done
+        session:flush()
+        assert.same({ NEXT, base.base, "" }, { fs:GetFont() })
+        assert.are.equal(2, count(fs.fonts, NEXT))
+    end)
+
+    -- A font string in a hidden frame (the window builds its navigation before it shows) waits:
+    -- it is repainted on the first poll after it shows, so the repaint comes after a first draw.
+    it("repaints a font string that was hidden when the batch ran once it shows", function()
+        local session, _, ns, env = boot()
+        local tokens = withFonts(ns, { sans = "atkinson-next" })
+        local holder = env.CreateFrame("Frame", nil, env.UIParent)
+        holder:Hide()
+        local hidden = holder:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        hidden.fonts = {}
+        local setFont = hidden.SetFont
+        hidden.SetFont = function(self, font, ...)
+            self.fonts[#self.fonts + 1] = font
+            return setFont(self, font, ...)
+        end
+        local shown = counted(env)
+        ns.Paint.ApplyText(hidden, {}, tokens)
+        hidden:SetText("Appearance")
+        ns.Paint.ApplyText(shown, {}, tokens)
+        session:flush(1) -- the batch only
+        assert.are.equal(2, count(shown.fonts, NEXT))
+        assert.are.equal(1, count(hidden.fonts, NEXT)) -- still hidden: waits
+        session:flush(3) -- a few polls while hidden
+        assert.are.equal(1, count(hidden.fonts, NEXT))
+        holder:Show()
+        session:flush(1) -- the next poll
+        assert.are.equal(2, count(hidden.fonts, NEXT))
+        assert.are.equal("Appearance", hidden:GetText())
+        -- Nothing left waiting: no more polls.
+        assert.are.equal(0, #session.world.timers)
+        assert.are.same({}, session:errors())
+    end)
+
+    it("gives up on a font string that stays hidden, and never on one painted with another font", function()
+        local session, _, ns, env = boot()
+        local tokens = withFonts(ns, { sans = "atkinson-next" })
+        local holder = env.CreateFrame("Frame", nil, env.UIParent)
+        holder:Hide()
+        local fs = holder:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        fs.fonts = {}
+        local setFont = fs.SetFont
+        fs.SetFont = function(self, font, ...)
+            self.fonts[#self.fonts + 1] = font
+            return setFont(self, font, ...)
+        end
+        ns.Paint.ApplyText(fs, {}, tokens)
+        session:flush(1000)
+        -- The polls stop: a bounded wait, then the font string is dropped.
+        assert.are.equal(0, #session.world.timers)
+        holder:Show()
+        session:flush()
+        assert.are.equal(1, count(fs.fonts, NEXT))
+        -- A waiting font string painted with another font since is dropped at the next poll.
+        local other = withFonts(ns, { sans = "atkinson-next" })
+        local holder2 = env.CreateFrame("Frame", nil, env.UIParent)
+        holder2:Hide()
+        local fs2 = holder2:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        ns.Paint.ApplyText(fs2, { flags = "OUTLINE" }, other)
+        session:flush(1)
+        ns.Paint.ApplyText(fs2, { font = "Fonts\\ARIALN.TTF" }, other)
+        holder2:Show()
+        session:flush()
+        assert.are.equal("Fonts\\ARIALN.TTF", (fs2:GetFont()))
+        assert.are.equal(0, #session.world.timers)
     end)
 end)
 
@@ -901,7 +1177,7 @@ describe("Paint: frame (since contract 0.8)", function()
             radius = "lg",
             mask = true,
             frame = {},
-            layers = { { texture = "face-a" }, { texture = "thumb-dome", area = "inner", inset = "1" } },
+            layers = { { texture = "face-a" }, { texture = "face-a", area = "inner", inset = "1" } },
         }, ns.Style.Tokens("Base"))
         assert.are.same({ { "TOPLEFT", 0, 0 }, { "BOTTOMRIGHT", 0, 0 } }, offsets(box.layers[1]))
         local i = 2 + ns.Style.Tokens("Base").space["1"]

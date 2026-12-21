@@ -1,31 +1,43 @@
 -- The VaultUI style: VaultUI's look, set as VaultComponentsLib's global style while this module is
 -- on (ADR-0006), so every VaultComponentsLib widget, other authors' too, takes it.
 --
--- The look is VCL.Theme (ADR-0023) with four player settings, saved in this module's settings
--- slice (handle.db) in the active profile:
---   accent   the primary and highlight slots: primary buttons, focus rings, input borders, and
---            the hover fill of ghost and outline buttons
---   surface  the surface slot: backgrounds, cards, popovers, text, muted areas and borders
+-- The look is VCL.Theme (ADR-0023) with these player settings, saved in this module's settings
+-- slice (handle.db) in the active profile. Four colors (Style.COLOR_KEYS, in the order the
+-- Appearance page shows them):
+--   accent     the primary and highlight slots: primary buttons, focus rings, input borders, and
+--              the hover fill of ghost and outline buttons
+--   secondary  the secondary slot: secondary buttons and the secondary tint (V2 default strawberry)
+--   tertiary   the tertiary slot: tertiary buttons and the tertiary tint (V2 default purple)
+--   surface    the surface slot: backgrounds, cards, popovers, text, muted areas and borders.
+--              The player sees it as "Background" (the Appearance page, /vui background); the
+--              saved key and the setting's name stay "surface", since saved data and other
+--              AddOns use them, and /vui surface stays as an alias
 --   mode           "dark" or "light", applied with VCL.SetMode
 --   reducedMotion  true, false, or "default", applied with VCL.Animate.SetReducedMotion.
 --                  "default" (the saved default) follows the game's Motion Sickness setting
 --                  (ADR-0056); true or false is the player's own choice and wins
 -- and four font settings (build spec vcl-media.md section 5.1), VaultUI's font tokens:
 --   fontSans       the body text: the `sans` and `sansBold` tokens, so one choice sets both weights
---   fontDisplay    headings: the `display` token
+--   fontDisplay    headings and the window title: the `display` token. A headings-only family
+--                  with its own bold file (Fredoka) gives the token that file's path, so headings
+--                  draw its bold weight
 --   fontMono       the `mono` token
 --   fontCondensed  the `condensed` token
 -- Each is a family key of VCL.Fonts ("atkinson-next"), "game" (the game's own font), or
 -- "lsm:<name>", a font another AddOn registered with LibSharedMedia (the Fonts page offers those
 -- under "Show all"). An unknown or disabled family is kept and drawn with the game font (VCL.Fonts
 -- falls back); a missing LibSharedMedia name gives the game font.
--- The two colors are each a V2 family name ("amber") or a hex color ("#ff8800"). A hex color becomes a custom
--- family named vaultuiaccent or vaultuisurface: the hex sets the hue, and the palette sets each
--- shade's lightness. The other slots keep V2's families.
+-- The four colors are each a V2 family name ("amber") or a hex color ("#ff8800"). A hex color
+-- becomes a custom family named vaultuiaccent, vaultuisecondary, vaultuitertiary or
+-- vaultuisurface: the hex sets the hue, and the palette sets each shade's lightness. The other
+-- slots (destructive, success, warning, info) keep V2's families.
 -- The style passes these as `theme` options to VCL.RegisterStyle, so the library rebuilds the
--- colors, contrast rules included, whenever a color family changes.
+-- colors, contrast rules included, whenever a color family changes. It also overrides one
+-- component recipe: headings (VCL.Text's heading variant) are plain $foreground, not gradient
+-- text (COMPONENTS).
 -- VaultUI's settings window changes all four; the slash commands in Core/Slash.lua change the
--- colors and the mode too: /vui accent, /vui surface, /vui colors, /vui mode (ADR-0044). Another
+-- colors and the mode too: /vui accent, /vui secondary, /vui tertiary, /vui background (alias
+-- /vui surface), /vui colors, /vui mode (ADR-0044). Another
 -- AddOn that calls VCL.SetMode directly changes the mode for the session only and does not change
 -- the saved mode. The module applies mode and reduced
 -- motion when it turns on and when the profile changes; turning it off leaves them as they are,
@@ -46,14 +58,21 @@ local L = ns.L
 local STYLE = "VaultUI"
 
 -- The font defaults are the owner's answer of 2026-12-18: Atkinson Hyperlegible Next is VaultUI's
--- text font (the library's own default stays the game font).
+-- text font (the library's own default stays the game font). Headings are Fredoka, drawn in its
+-- SemiBold file (the owner's request of 2026-12-19, "Use Fredoka for Headings"). Fredoka has
+-- Latin letters only: on ruRU, koKR, zhCN and zhTW VCL.Fonts does not register it, so headings
+-- there draw the game font while the setting keeps its key.
 local DEFAULTS = {
-    accent = "amber",
+    -- Azure, V2's own primary and the library's default, in both modes (the owner's answer of
+    -- 2026-12-19, ADR-0062; ADR-0023 had amber, which reads 2.06:1 on the light background).
+    accent = "azure",
+    secondary = "strawberry",
+    tertiary = "purple",
     surface = "neutral",
     mode = "dark",
     reducedMotion = "default",
     fontSans = "atkinson-next",
-    fontDisplay = "game",
+    fontDisplay = "fredoka",
     fontMono = "atkinson-mono",
     fontCondensed = "plex-condensed",
 }
@@ -68,12 +87,21 @@ local LSM_PREFIX = "lsm:"
 -- The two CVars behind the game's Motion Sickness checkbox.
 local GAME_CVARS = { "CameraKeepCharacterCentered", "CameraReduceUnexpectedMovement" }
 -- The custom family each setting registers when it holds a hex color.
-local CUSTOM_FAMILY = { accent = "vaultuiaccent", surface = "vaultuisurface" }
+local CUSTOM_FAMILY = {
+    accent = "vaultuiaccent",
+    secondary = "vaultuisecondary",
+    tertiary = "vaultuitertiary",
+    surface = "vaultuisurface",
+}
+-- The theme role each color setting's swatch shows: its main fill.
+local SWATCH_ROLE = { accent = "primary", secondary = "secondary", tertiary = "tertiary", surface = "background" }
 
 local Style = {}
 Style.DEFAULTS = DEFAULTS
 Style.KEYS = {
     "accent",
+    "secondary",
+    "tertiary",
     "surface",
     "mode",
     "reducedMotion",
@@ -82,6 +110,8 @@ Style.KEYS = {
     "fontMono",
     "fontCondensed",
 }
+-- The color settings, in the order the Appearance page shows them.
+Style.COLOR_KEYS = { "accent", "secondary", "tertiary", "surface" }
 Style.FONT_KEYS = { "fontSans", "fontDisplay", "fontMono", "fontCondensed" }
 
 local vault
@@ -89,6 +119,11 @@ local vault
 local function trim(text)
     return string.match(text, "^%s*(.-)%s*$")
 end
+
+-- Font families that left the font sets, each read as the family that replaced it. JetBrains Mono
+-- left VaultUI Media on 2026-12-19 for Fira Code (the owner's request), so a player who chose it
+-- keeps a mono font with Cyrillic and the command glyph rather than the game font.
+local RENAMED_FAMILY = { ["jetbrains-mono"] = "fira-code" }
 
 -- A font setting's saved form: a family key in lower case ("atkinson-next"),
 -- "game", or "lsm:<name>" with the LibSharedMedia name as written. nil for anything else.
@@ -116,12 +151,12 @@ local function parseFont(key, value)
     end
     -- Never a slash: Paint reads a value with a slash as a file path.
     if string.match(lower, "^[%w][%w%-_:%.]*$") then
-        return lower
+        return RENAMED_FAMILY[lower] or lower
     end
     return nil
 end
 
---- A setting value in its saved form. accent and surface: a V2 family name in lower case, or
+--- A setting value in its saved form. accent, secondary, tertiary and surface: a V2 family name in lower case, or
 --- "#rrggbb". mode: "dark" or "light". reducedMotion: true, false, or "default" (follow the
 --- game's Motion Sickness setting). "default" gives the setting's default. Font settings: a
 --- family key, "game" or "lsm:<name>" (see the top of this file). Returns nil for anything else.
@@ -295,10 +330,16 @@ local function currentFamily(key)
     return value
 end
 
---- The VCL.Theme options the settings give: { primary, highlight, surface }.
+--- The VCL.Theme options the settings give: { primary, highlight, secondary, tertiary, surface }.
 function Style.Options()
     local accent = currentFamily("accent")
-    return { primary = accent, highlight = accent, surface = currentFamily("surface") }
+    return {
+        primary = accent,
+        highlight = accent,
+        secondary = currentFamily("secondary"),
+        tertiary = currentFamily("tertiary"),
+        surface = currentFamily("surface"),
+    }
 end
 
 --- The theme the VaultUI style shows now: VCL.Theme(Style.Options()), built fresh each call.
@@ -306,10 +347,10 @@ function Style.Theme()
     return VCL.Theme(Style.Options())
 end
 
---- The hex color of a setting's main color in the current mode: the primary fill for the
---- accent, the background for the surface.
+--- The hex color of a color setting's main color in the current mode: the primary fill for the
+--- accent, the secondary and tertiary fills, the background for the surface.
 function Style.Swatch(key)
-    local role = key == "accent" and "primary" or "background"
+    local role = SWATCH_ROLE[key] or "background"
     local mode = VCL.GetMode() == "light" and "light" or "dark"
     return VCL.Color.ToHex(VCL.Palette.Get(Style.Theme()[mode][role]))
 end
@@ -329,11 +370,42 @@ function Style.FontValue(value)
     return value
 end
 
+-- The `display` token's value for a family key: a headings-only family whose bold file differs
+-- from its regular one gives the bold file's path while that file is usable (Fredoka: SemiBold
+-- rather than Medium). Any other value is passed on as it is, so a family that is unknown,
+-- turned off or not usable in this game language falls back to the game font in VCL.Fonts as
+-- before. A path draws at scale 1, not the family's scale (Fredoka's is 0.992).
+local function headingValue(value)
+    local fonts = VCL.Fonts
+    if type(value) ~= "string" or not fonts or value == "game" or string.find(value, "[\\/]") then
+        return value
+    end
+    local family
+    for _, info in ipairs(fonts.Families()) do
+        if info.key == value then
+            family = info
+            break
+        end
+    end
+    if not (family and family.headingsOnly and family.regular and family.bold) then
+        return value
+    end
+    local boldPath, _, ok = fonts.Path(value, true)
+    local regularPath = fonts.Path(value, false)
+    if not ok or boldPath == regularPath then
+        return value
+    end
+    return boldPath
+end
+
 --- VaultUI's font tokens, from the four font settings: { sans, sansBold, display, mono, condensed }.
 function Style.FontTokens()
     local out = {}
     for _, key in ipairs(Style.FONT_KEYS) do
         local value = Style.FontValue(Style.Get(key))
+        if key == "fontDisplay" then
+            value = headingValue(value)
+        end
         for _, token in ipairs(FONT_TOKENS[key]) do
             out[token] = value
         end
@@ -341,17 +413,36 @@ function Style.FontTokens()
     return out
 end
 
+-- The VaultUI style's component recipes, merged over Base's (VaultComponentsLib's Core/Style.lua).
+-- Headings are plain (the owner's request of 2026-12-20: "Remove the gradient from the headings.
+-- White/Black should do fine. With the gradient dividers the gradient text is just too much."):
+-- the Text heading variant drops Base's stops (`stops = false` removes a field) and draws in
+-- $foreground, which meets 4.5:1 on $background and $card by the theme's contrast rules. Size xl,
+-- the display font and the divider are Base's and stay. Base itself keeps its gradient heading,
+-- the library's default for other styles.
+local COMPONENTS = {
+    Text = {
+        variants = {
+            variant = {
+                heading = { text = { stops = false, color = "$foreground" } },
+            },
+        },
+    },
+}
+
 --- Registers the custom families the settings need and registers the VaultUI style again, with
---- the font tokens. Every widget restyles on the next frame; call it again after a font family is
---- turned on or off, since the files a family resolves to change.
+--- the font tokens and COMPONENTS. Every widget restyles on the next frame; call it again after a
+--- font family is turned on or off, since the files a family resolves to change.
 function Style.Apply()
-    familyFor("accent", Style.Get("accent"))
-    familyFor("surface", Style.Get("surface"))
+    for _, key in ipairs(Style.COLOR_KEYS) do
+        familyFor(key, Style.Get(key))
+    end
     VCL.RegisterStyle(STYLE, {
         label = "VaultUI",
         inherits = "Base",
         theme = Style.Options(),
         tokens = { font = Style.FontTokens() },
+        components = COMPONENTS,
     })
 end
 
@@ -384,6 +475,8 @@ end
 vault = ns.Kernel.RegisterInternal("Style", {
     defaults = {
         accent = DEFAULTS.accent,
+        secondary = DEFAULTS.secondary,
+        tertiary = DEFAULTS.tertiary,
         surface = DEFAULTS.surface,
         mode = DEFAULTS.mode,
         reducedMotion = DEFAULTS.reducedMotion,
@@ -461,9 +554,28 @@ vault:RegisterCommand("setAccent", {
     description = L["Sets VaultUI's accent color: a V2 color family name or a hex color."],
     run = setCommand("accent"),
 })
+-- The id keeps the setting's name (surface); the player reads "background".
 vault:RegisterCommand("setSurface", {
-    label = L["Set the surface color"],
-    description = L["Sets VaultUI's surface color: a V2 color family name or a hex color."],
+    label = L["Set the background color"],
+    description = L["Sets VaultUI's background color: a V2 color family name or a hex color."],
+    run = setCommand("surface"),
+})
+
+-- Since plugin API 0.3 (ADR-0062).
+vault:RegisterCommand("setSecondary", {
+    label = L["Set the secondary color"],
+    description = L["Sets VaultUI's secondary color: a V2 color family name or a hex color."],
+    run = setCommand("secondary"),
+})
+vault:RegisterCommand("setTertiary", {
+    label = L["Set the tertiary color"],
+    description = L["Sets VaultUI's tertiary color: a V2 color family name or a hex color."],
+    run = setCommand("tertiary"),
+})
+-- The documented name for the background color; vaultui.setSurface stays as its alias.
+vault:RegisterCommand("setBackground", {
+    label = L["Set the background color"],
+    description = L["Sets VaultUI's background color: a V2 color family name or a hex color."],
     run = setCommand("surface"),
 })
 

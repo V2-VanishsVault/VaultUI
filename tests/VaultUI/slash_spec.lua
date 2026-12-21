@@ -37,7 +37,7 @@ describe("the /vui command", function()
         local from = #session:chat()
         session.env.SlashCmdList.VAULTUI("help")
         local text = chatSince(session, from)
-        assert.matches("version 0%.0%.0, plugin API 0%.2", text)
+        assert.matches("version 0%.0%.0, plugin API 0%.3", text)
         assert.matches("/vui opens the window%. Commands: /vui help, ", text)
         local _, count = string.gsub(text, "/vui plugins", "")
         assert.are.equal(1, count)
@@ -155,6 +155,53 @@ describe("the /vui command", function()
         session.env.SlashCmdList.VAULTUI("help")
         local text = chatSince(session, from)
         assert.matches("/vui mode %[dark|light|default%], /vui gallery", text)
+        assert.same({}, session:errors())
+    end)
+    it("/vui help lists the four colors, with background, not surface, as the documented name", function()
+        local session = Harness.new()
+        session:boot({ "VaultComponentsLib", "VaultUI" })
+        local from = #session:chat()
+        session.env.SlashCmdList.VAULTUI("help")
+        local text = chatSince(session, from)
+        assert.matches(
+            "/vui accent %[color%], /vui secondary %[color%], /vui tertiary %[color%], /vui background %[color%], /vui colors",
+            text
+        )
+        assert.is_nil(string.find(text, "/vui surface", 1, true))
+        assert.same({}, session:errors())
+    end)
+
+    it("/vui secondary, /vui tertiary and /vui background set their colors and refresh the window", function()
+        local session = Harness.new()
+        session:boot({ "VaultComponentsLib", "VaultUI" })
+        local ns = session.ns.VaultUI
+        local Style = ns.Modules.Style
+        local refreshed = 0
+        local refresh = ns.Window.Refresh
+        ns.Window.Refresh = function(...)
+            refreshed = refreshed + 1
+            return refresh(...)
+        end
+        local from = #session:chat()
+        session.env.SlashCmdList.VAULTUI("secondary teal")
+        session.env.SlashCmdList.VAULTUI("tertiary #336699")
+        session.env.SlashCmdList.VAULTUI("background slate")
+        local text = chatSince(session, from)
+        assert.matches("secondary: teal", text)
+        assert.matches("tertiary: #336699", text)
+        assert.matches("Tertiary buttons use #%x+ in this mode", text)
+        assert.matches("background: slate", text)
+        assert.are.equal("teal", Style.Get("secondary"))
+        assert.are.equal("#336699", Style.Get("tertiary"))
+        assert.are.equal("slate", Style.Get("surface"))
+        assert.are.equal(3, refreshed)
+        -- The old name still works: saved scripts and macros use it.
+        session.env.SlashCmdList.VAULTUI("surface gray")
+        assert.are.equal("gray", Style.Get("surface"))
+        assert.are.equal(4, refreshed)
+        -- A refused value does not refresh.
+        session.env.SlashCmdList.VAULTUI("secondary nope")
+        assert.are.equal(4, refreshed)
         assert.same({}, session:errors())
     end)
 end)

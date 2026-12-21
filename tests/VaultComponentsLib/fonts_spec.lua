@@ -321,7 +321,8 @@ describe("VCL.Fonts.Families", function()
         for _, info in ipairs(VCL.Fonts.Families()) do
             keys[#keys + 1] = info.key
         end
-        assert.same({ "atkinson-next", "ru", "plex-condensed", "atkinson-mono", "latin" }, keys)
+        -- fredoka is a core family since 2026-12-19 (group clean, label "Fredoka" sorts after Atkinson).
+        assert.same({ "atkinson-next", "fredoka", "ru", "plex-condensed", "atkinson-mono", "latin" }, keys)
         local mono = VCL.Fonts.Families("mono")
         assert.are.equal(1, #mono)
         mono[1].label = "changed"
@@ -499,5 +500,158 @@ describe("VCL.Fonts.Status (since contract 0.8, ADR-0054)", function()
         session.world.unknownFiles[MONO] = nil
         assert.are.equal("refused", VCL.Fonts.Status("atkinson-mono"))
         assert.same({}, session:errors())
+    end)
+end)
+
+-- The warm-up: at PLAYER_LOGIN every registered, enabled, usable font file is set on a hidden font
+-- string of the library's own, with text, so the client loads each file before a widget uses it.
+describe("VCL.Fonts warm-up", function()
+    -- Records every font string made after this call: the paths set on each and whether its
+    -- frame is shown. A session loaded but not logged in, so the spec can fire PLAYER_LOGIN.
+    local function recording(opts)
+        opts = opts or {}
+        local session = Harness.new({ saved = opts.saved and { VaultComponentsLibDB = opts.saved } or nil })
+        local env = session.env
+        local made = {}
+        local create = env.CreateFrame
+        env.CreateFrame = function(...)
+            local frame = create(...)
+            local createFS = frame.CreateFontString
+            frame.CreateFontString = function(self, ...)
+                local fs = createFS(self, ...)
+                fs.fontCalls = {}
+                fs.holder = self
+                local setFont = fs.SetFont
+                fs.SetFont = function(target, path, ...)
+                    target.fontCalls[#target.fontCalls + 1] = path
+                    return setFont(target, path, ...)
+                end
+                made[#made + 1] = fs
+                return fs
+            end
+            return frame
+        end
+        session:load("VaultComponentsLib")
+        local function counts()
+            local out = {}
+            for _, fs in ipairs(made) do
+                for _, path in ipairs(fs.fontCalls) do
+                    out[path] = (out[path] or 0) + 1
+                end
+            end
+            return out
+        end
+        return session, env.LibStub("VaultComponentsLib-1.0"), made, counts
+    end
+
+    -- The paths of every registered family's files.
+    local function registeredPaths(VCL)
+        local out = {}
+        for _, info in ipairs(VCL.Fonts.Families()) do
+            if info.registered then
+                for _, bold in ipairs({ false, true }) do
+                    local path, _, ok = VCL.Fonts.Path(info.key, bold)
+                    if ok then
+                        out[path] = true
+                    end
+                end
+            end
+        end
+        return out
+    end
+
+    it("sets each registered, enabled font file once at login, on a hidden font string with text", function()
+        local session, VCL, made, counts = recording({ saved = savedTable() })
+        assert.are.same({}, counts()) -- nothing before the login
+        session:fire("PLAYER_LOGIN")
+        session:flush()
+        local expected = registeredPaths(VCL)
+        assert.is_true(expected[NEXT])
+        assert.is_true(expected[NEXT_BOLD])
+        local seen = counts()
+        for path in pairs(expected) do
+            assert.are.equal(1, seen[path], path)
+        end
+        for path in pairs(seen) do
+            assert.is_true(expected[path], path)
+        end
+        for _, fs in ipairs(made) do
+            if #fs.fontCalls > 0 then
+                assert.is_false(fs.holder:IsShown())
+                assert.are.equal("Aa", fs:GetText())
+            end
+        end
+        -- A second login event (or a reload of the event) warms nothing twice.
+        session:fire("PLAYER_LOGIN")
+        for path in pairs(expected) do
+            assert.are.equal(1, counts()[path], path)
+        end
+    end)
+
+    it("skips a disabled family", function()
+        local session, _, _, counts = recording({ saved = savedTable({ ["atkinson-next"] = true }) })
+        session:fire("PLAYER_LOGIN")
+        assert.is_nil(counts()[NEXT])
+        assert.is_nil(counts()[NEXT_BOLD])
+        assert.are.equal(1, counts()[PLEX_BOLD])
+    end)
+
+    it("reports nothing when a file fails to load during the warm-up", function()
+        local session, _, _, counts = recording({ saved = savedTable() })
+        session.world.fontResults = { [NEXT] = "error", [NEXT_BOLD] = false }
+        session:fire("PLAYER_LOGIN")
+        session:flush()
+        assert.are.equal(1, counts()[NEXT])
+        assert.are.equal(1, counts()[NEXT_BOLD])
+        assert.are.same({}, session:errors())
+    end)
+
+    it("warms a pack's files when the pack registers after login, and a family enabled later", function()
+        local session, VCL, _, counts = recording({ saved = savedTable({ ["plex-condensed"] = true }) })
+        session:fire("PLAYER_LOGIN")
+        assert.is_nil(counts()[PLEX_BOLD])
+        assert.is_true(VCL.Fonts.AddCatalog(pack()))
+        assert.are.equal(1, counts()["Interface\\AddOns\\TestPack\\Fonts\\Ru\\Ru-Regular.ttf"])
+        assert.are.equal(1, counts()["Interface\\AddOns\\TestPack\\Fonts\\Latin\\Latin-Bold.ttf"])
+        VCL.Fonts.Enable("plex-condensed")
+        assert.are.equal(1, counts()[PLEX_BOLD])
+    end)
+
+    it("warms at load when the library loads after the login (IsLoggedIn already true)", function()
+        for _, saved in ipairs({ savedTable(), false }) do
+            local session = Harness.new({ saved = saved and { VaultComponentsLibDB = saved } or nil })
+            local env = session.env
+            env.IsLoggedIn = function()
+                return true
+            end
+            local seen = {}
+            local create = env.CreateFrame
+            env.CreateFrame = function(...)
+                local frame = create(...)
+                local createFS = frame.CreateFontString
+                frame.CreateFontString = function(self, ...)
+                    local fs = createFS(self, ...)
+                    local setFont = fs.SetFont
+                    fs.SetFont = function(target, path, ...)
+                        seen[path] = (seen[path] or 0) + 1
+                        return setFont(target, path, ...)
+                    end
+                    return fs
+                end
+                return frame
+            end
+            session:load("VaultComponentsLib")
+            assert.are.equal(1, seen[NEXT], tostring(saved and "saved" or "no saved table"))
+            assert.are.equal(1, seen[NEXT_BOLD])
+            assert.are.same({}, session:errors())
+        end
+    end)
+
+    it("does not warm a pack added before login until the login", function()
+        local session, VCL, _, counts = recording({ saved = savedTable() })
+        assert.is_true(VCL.Fonts.AddCatalog(pack()))
+        assert.is_nil(counts()["Interface\\AddOns\\TestPack\\Fonts\\Ru\\Ru-Regular.ttf"])
+        session:fire("PLAYER_LOGIN")
+        assert.are.equal(1, counts()["Interface\\AddOns\\TestPack\\Fonts\\Ru\\Ru-Regular.ttf"])
     end)
 end)

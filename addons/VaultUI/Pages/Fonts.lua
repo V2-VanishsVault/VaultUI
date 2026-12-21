@@ -337,7 +337,7 @@ local function buildChoosers(page)
     local block = CreateFrame("Frame", nil, page.content)
     block:SetSize(kit.CONTENT_WIDTH, 10)
     local stack = kit.Stack(block, { width = kit.CONTENT_WIDTH })
-    kit.Section(stack, L["Use for VaultUI"])
+    kit.Section(stack, L["Use for VaultUI"], nil, "use")
     s.choosers = {}
     for _, info in ipairs(CHOOSERS) do
         local line = CreateFrame("Frame", nil, block)
@@ -454,14 +454,18 @@ local function build(page)
     buildControls(page)
     buildChoosers(page)
     s.cjkLine = kit.Label(page.content, L[CJK_TEXT], kit.CONTENT_WIDTH)
-    s.listHeading = VCL.Text(page.content, { text = L["Fonts"], size = "lg" })
+    s.listHeading = kit.Heading(page.content, L["Fonts"])
+    kit.BindSection(page.content, "fonts", s.listHeading)
     buildReload(page)
     s.stack = kit.Stack(page.content, { width = kit.CONTENT_WIDTH })
     s.rowPool = kit.Pool(function()
         return createRow(page)
     end)
+    -- The list's group headings are Kit headings like every other (the owner's feedback of
+    -- 2026-12-19; plain $foreground since 2026-12-20); the stack measures each, so its xl height is
+    -- taken into account.
     s.headingPool = kit.Pool(function()
-        return VCL.Text(page.content, { text = "", size = "base", tone = "muted" })
+        return kit.Heading(page.content, "")
     end)
 end
 
@@ -519,7 +523,10 @@ local function refresh(page)
         local h = s.headingPool:Acquire()
         h:SetProps({ text = text })
         h:Show()
-        stack:Add(h, 20)
+        if #s.headings > 0 then
+            stack:Space(kit.GAP)
+        end
+        stack:Add(h)
         s.headings[#s.headings + 1] = text
     end
     local function addRow(row)
@@ -558,6 +565,12 @@ ns.Window.AddPage({
     group = "settings",
     order = 15,
     controlsHeight = 74,
+    -- Sections, in order: links under the page's item while it is current (Core/Window.lua).
+    -- Their ids are part of plugin API 0.3, like the page id.
+    sections = {
+        { id = "use", title = L["Use for VaultUI"] },
+        { id = "fonts", title = L["Fonts"] },
+    },
     build = build,
     refresh = refresh,
 })

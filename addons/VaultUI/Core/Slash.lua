@@ -7,14 +7,19 @@
 --   /vui plugins                  modules and plugins with their state
 --   /vui profile [name]           show or switch the profile
 --   /vui accent [color]           show or set the accent color (a V2 family, a hex color or "default")
---   /vui surface [color]          show or set the surface color
+--   /vui secondary [color]        show or set the secondary color
+--   /vui tertiary [color]         show or set the tertiary color
+--   /vui background [color]       show or set the background color (the Style module's surface
+--                                 setting)
+--   /vui surface [color]          an alias of /vui background, kept for saved macros and older
+--                                 docs; not listed in /vui help
 --   /vui colors                   list the V2 color families
 --   /vui mode [dark|light|default] show or set the color mode, saved in the profile
 --   /vui gallery                  open the window at the Components page (a developer page)
 --
 -- VaultComponentsLib has no slash command of its own (ADR-0044): /vui is the one command.
--- An unknown word prints what /vui help prints. After a successful accent, surface, mode or
--- profile change, the window (when it exists) reads its values again.
+-- An unknown word prints what /vui help prints. After a successful color, mode or profile change,
+-- the window (when it exists) reads its values again.
 local _, ns = ...
 local L = ns.L
 local say = ns.Say
@@ -66,24 +71,42 @@ function handlers.profile(arg)
     end
 end
 
--- The line that shows a color setting's value.
+-- The line that shows a color setting's value. The surface setting is "background" to the player.
 local SHOW = {
     accent = function(value)
         return string.format(L["accent: %s"], value)
     end,
+    secondary = function(value)
+        return string.format(L["secondary: %s"], value)
+    end,
+    tertiary = function(value)
+        return string.format(L["tertiary: %s"], value)
+    end,
     surface = function(value)
-        return string.format(L["surface: %s"], value)
+        return string.format(L["background: %s"], value)
     end,
 }
+
+-- The command the usage line names for each setting.
+local COMMAND = { accent = "accent", secondary = "secondary", tertiary = "tertiary", surface = "background" }
+
+-- Locale keys too long for one line.
+local HUE_NOTE = " in this mode. A hex color sets the hue; the palette sets each shade's lightness."
+local PRIMARY_SWATCH = "Primary buttons use %s" .. HUE_NOTE
+local SECONDARY_SWATCH = "Secondary buttons use %s" .. HUE_NOTE
+local TERTIARY_SWATCH = "Tertiary buttons use %s" .. HUE_NOTE
 
 -- After a hex color: the color the player will really see. The hex sets the hue only, so a
 -- very light or dark hex looks different on buttons.
 local SWATCH = {
     accent = function(hex)
-        return string.format(
-            L["Buttons use %s in this mode. A hex color sets the hue; the palette sets each shade's lightness."],
-            hex
-        )
+        return string.format(L[PRIMARY_SWATCH], hex)
+    end,
+    secondary = function(hex)
+        return string.format(L[SECONDARY_SWATCH], hex)
+    end,
+    tertiary = function(hex)
+        return string.format(L[TERTIARY_SWATCH], hex)
     end,
     surface = function(hex)
         return string.format(
@@ -101,7 +124,12 @@ local function colorSetting(key, arg)
     end
     if arg == "" then
         say(SHOW[key](Style.Get(key)))
-        say(string.format(L["usage: /vui %s <color family, #hex or default>; /vui colors lists the families"], key))
+        say(
+            string.format(
+                L["usage: /vui %s <color family, #hex or default>; /vui colors lists the families"],
+                COMMAND[key]
+            )
+        )
         return
     end
     local ok, result = Style.Set(key, arg)
@@ -122,9 +150,20 @@ function handlers.accent(arg)
     colorSetting("accent", arg)
 end
 
-function handlers.surface(arg)
+function handlers.secondary(arg)
+    colorSetting("secondary", arg)
+end
+
+function handlers.tertiary(arg)
+    colorSetting("tertiary", arg)
+end
+
+function handlers.background(arg)
     colorSetting("surface", arg)
 end
+
+-- The old name of /vui background, kept as an alias.
+handlers.surface = handlers.background
 
 function handlers.colors()
     local names = {}
@@ -173,7 +212,8 @@ end
 
 -- The help line's locale key, split only to fit the line length.
 local HELP = "/vui opens the window. Commands: /vui help, /vui version, /vui plugins, /vui profile [name], "
-    .. "/vui accent [color], /vui surface [color], /vui colors, /vui mode [dark|light|default], /vui gallery"
+    .. "/vui accent [color], /vui secondary [color], /vui tertiary [color], /vui background [color], "
+    .. "/vui colors, /vui mode [dark|light|default], /vui gallery"
 
 function handlers.help()
     handlers.version()

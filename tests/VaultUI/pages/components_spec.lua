@@ -71,11 +71,12 @@ describe("the Components page", function()
     it("builds every section and refreshes with no error", function()
         local session, ns, VCL = boot()
         ensureAbout(ns)
-        -- Record every heading (Text widgets created in size lg) and every scroll area line.
+        -- Record every heading (Text widgets created in the heading variant, since 2026-12-19) and
+        -- every scroll area line.
         local headings, lines = {}, 0
         local text = VCL.Text
         VCL.Text = function(parent, props)
-            if props and props.size == "lg" then
+            if props and props.variant == "heading" then
                 headings[props.text] = true
             end
             if props and type(props.text) == "string" and string.match(props.text, "^Line %d+$") then
@@ -163,6 +164,49 @@ describe("the Components page", function()
         assert.is_false(w.selectMd:IsOpen())
         assert.are.equal("Last event: Select: value = third", eventText(page))
 
+        assert.same({}, session:errors())
+    end)
+
+    it(
+        "shows nav sub-items and the mark (since contract 0.8): a sub-item click marks it and keeps its parent",
+        function()
+            local session, _, _, page = open()
+            local nav = page.state.widgets.tabsNav
+            local first, intro, details =
+                trigger(nav, "first"), trigger(nav, "first-intro"), trigger(nav, "first-details")
+            assert.are.equal(0, first.vcl.props.indent)
+            assert.are.equal(1, intro.vcl.props.indent)
+            assert.are.equal(1, details.vcl.props.indent)
+            assert.are.equal("first", nav:GetValue())
+            assert.are.equal("first-intro", nav:GetMarked())
+            session:script(details, "OnClick", "LeftButton")
+            assert.are.equal("Last event: Tabs: value = first-details, previous = first", eventText(page))
+            -- As the window's sidebar does: the page stays selected and the section is marked.
+            assert.are.equal("first", nav:GetValue())
+            assert.are.equal("first-details", nav:GetMarked())
+            assert.is_true(details.vcl.props.marked)
+            assert.is_false(intro.vcl.props.marked)
+            assert.same({}, session:errors())
+        end
+    )
+
+    it("shows the icon switch (since contract 0.8): the mode toggle, a primary one and a disabled one", function()
+        local session, _, _, page = open()
+        local w = page.state.widgets
+        local mode = w.switchMode
+        assert.are.equal("lg", mode:GetProp("size"))
+        assert.are.equal("secondary", mode:GetProp("tone"))
+        assert.are.equal("moon", mode:GetProp("onIcon"))
+        assert.are.equal("sun", mode:GetProp("offIcon"))
+        -- Off: the sun on the thumb; a 42 x 21 well.
+        assert.are.equal("sun", mode.vcl.thumbIcon.vcl.name)
+        assert.are.same({ 42, 21 }, { mode.vcl.track:GetWidth(), mode.vcl.track:GetHeight() })
+        session:script(mode, "OnClick", "LeftButton")
+        assert.are.equal("Last event: Switch: checked = true", eventText(page))
+        assert.are.equal("moon", mode.vcl.thumbIcon.vcl.name)
+        assert.is_nil(w.switchModePrimary:GetProp("tone"))
+        assert.are.equal("sun", w.switchModePrimary:GetProp("offIcon"))
+        assert.is_true(w.switchModeDisabled:IsDisabled())
         assert.same({}, session:errors())
     end)
 
@@ -281,6 +325,50 @@ describe("the Components page", function()
         -- A click writes the event line.
         session:script(buttons[#variants + 3], "OnClick", "LeftButton")
         assert.are.equal("Last event: Button: variant = tertiary, size = sm, button = LeftButton", eventText(page))
+        assert.same({}, session:errors())
+    end)
+
+    it("shows the Separator in both variants, the glow one horizontal and vertical", function()
+        local session, _, _, page = open()
+        local widgets = page.state.widgets
+        for _, name in ipairs({ "separator", "separatorVertical", "separatorGlow", "separatorGlowVertical" }) do
+            assert.are.equal("Separator", widgets[name].vcl.component, name)
+        end
+        assert.is_nil(widgets.separator.vcl.halo)
+        assert.are.equal("glow", widgets.separatorGlow:GetProp("variant"))
+        assert.are.equal("vertical", widgets.separatorGlowVertical:GetProp("orientation"))
+        assert.is_true(widgets.separatorGlow.vcl.halo:IsShown())
+        assert.is_true(widgets.separatorGlowVertical.vcl.halo:IsShown())
+        assert.same({}, session:errors())
+    end)
+
+    it("shows the gradient additions of contract 0.8: separator, heading divider and nav gradient", function()
+        local session, _, _, page = open()
+        local widgets = page.state.widgets
+        -- The gradient Separator, horizontal and vertical, fading to the page body ($card).
+        for _, name in ipairs({ "separatorGradient", "separatorGradientVertical" }) do
+            local separator = widgets[name]
+            assert.are.equal("Separator", separator.vcl.component, name)
+            assert.are.equal("gradient", separator:GetProp("variant"), name)
+            assert.are.equal("$card", separator:GetProp("on"), name)
+            assert.is_nil(separator.vcl.halo, name)
+        end
+        assert.are.equal("vertical", widgets.separatorGradientVertical:GetProp("orientation"))
+        assert.is_true(widgets.separatorGradient.vcl.paint.gradientCanvas.used > 0)
+        -- A heading with its divider, as wide as the column, measured with it.
+        local heading = widgets.headingDivider
+        assert.are.equal("heading", heading:GetProp("variant"))
+        assert.is_true(heading:GetProp("divider"))
+        assert.are.equal(page.kit.CONTENT_WIDTH, heading:GetDivider():GetWidth())
+        assert.are.equal("$card", heading:GetDivider():GetProp("on"))
+        assert.is_true(heading:GetStringHeight() > 12)
+        -- A nav list with the sidebar's selected gradient: no indicator on the selected item.
+        local nav = widgets.tabsNavGradient
+        assert.are.equal("nav", nav:GetProp("variant"))
+        assert.are.equal(4, #nav:GetProp("selectedGradient"))
+        local selected = trigger(nav, nav:GetValue())
+        assert.is_true(selected.vcl.box.gradientCanvas.used > 0)
+        assert.is_true(selected.vcl.indicator == nil or not selected.vcl.indicator:IsShown())
         assert.same({}, session:errors())
     end)
 

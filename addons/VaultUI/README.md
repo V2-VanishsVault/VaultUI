@@ -8,9 +8,15 @@ Status: early development (0.x). Today it holds the plugin kernel, the VaultUI s
 
 Type `/vui` to open the window, and `/vui` again (or its X at the top right, or Escape) to close it. The minimap's AddOns button has a VaultUI entry that does the same on a left-click. Drag the title bar to move the window; it remembers where you left it and which page you were on.
 
-The bar at the top shows your accent color as a swatch and switches the mode from any page: click the swatch ("Change colors") to open the Appearance page and pick colors there, and click Dark or Light to switch the mode.
+The window is drawn as a card in your accent color ([ADR-0063](../../docs/decisions/ADR-0063-the-vaultui-window-as-a-card.md)): a thin accent frame all round, a title bar shaded from the accent, light at the top and dark at the bottom ([ADR-0064](../../docs/decisions/ADR-0064-headings-header-gradient-and-mode-switch.md)); for bright accents such as yellows, oranges and greens the title bar is a bright shade with dark text instead, so it never turns muddy ([ADR-0066](../../docs/decisions/ADR-0066-title-band-per-hue-selected-item-gradient-and-heading-dividers.md)), glowing accent lines under the title bar and the page controls, a page area a shade lighter than the navigation beside it, and a dark glow around it so it stands out from the game. All of it follows your Accent and Background colors and the mode.
 
-The pages: **Appearance** sets the accent and surface by clicking a color in a palette grid (or typing a hex color), and the mode, with live examples of buttons and text in every state; **Fonts** picks VaultUI's fonts and manages the font list (below); **Motion** plays each animation, shows every bar effect, preset, bar texture and glow, and turns on reduced motion; **About** shows the versions, your modules and plugins, and the launchers, and resets the window's position.
+The bar at the top switches the mode from any page: click the switch (a sun in light mode, a moon in dark mode). Colors are picked on the Appearance page, the first item in the navigation; the selected color in each grid is marked by four glowing corners (Corner Lock), which stay still when motion is reduced ([ADR-0065](../../docs/decisions/ADR-0065-section-links-corner-lock-selection-and-glow-fixes.md)). The switch in the title bar is the only mode control: the Appearance page has no Mode row ([ADR-0066](../../docs/decisions/ADR-0066-title-band-per-hue-selected-item-gradient-and-heading-dividers.md)).
+
+When a page has two or more sections, their headings are listed under the page's name in the navigation, a little indented, while that page shows (other pages show only their own name). The selected page's row is filled with your Accent, Secondary and Tertiary colors, fading to black at its right end, darkened where needed so its label stays readable ([ADR-0066](../../docs/decisions/ADR-0066-title-band-per-hue-selected-item-gradient-and-heading-dividers.md)). Click one to jump to that section. As you scroll the page, a thin mark in the navigation shows which section you are in. With the developer pages on, the navigation scrolls when the list is taller than the window; its scroll bar stays hidden until the pointer is over the navigation or you scroll it with the wheel ([ADR-0068](../../docs/decisions/ADR-0068-a-scroll-bar-that-shows-on-hover.md)). Other AddOns can open the window at a section with the `vaultui.openWindow` named command, for example `page = "appearance#buttons"`; the section ids are listed in [contracts/VaultUI.lua](contracts/VaultUI.lua).
+
+Every page title and section heading is drawn large, in the headings font, in plain white in dark mode and near-black in light mode ([ADR-0069](../../docs/decisions/ADR-0069-plain-headings-and-a-fredoka-window-title.md); before that, the headings were colored from your Accent to your Secondary to your Tertiary color, [ADR-0064](../../docs/decisions/ADR-0064-headings-header-gradient-and-mode-switch.md)). The title "VaultUI" in the title bar is drawn in the headings font too. A thin line under each heading fades in from black, runs through the same three colors and fades out again (in light mode it fades into the page instead of black) ([ADR-0066](../../docs/decisions/ADR-0066-title-band-per-hue-selected-item-gradient-and-heading-dividers.md)).
+
+The pages: **Appearance** sets the accent, secondary, tertiary and background colors by clicking a color in a palette grid (or typing a hex color), with live examples of buttons and text in every state below them (the colors and the examples scroll together); **Fonts** picks VaultUI's fonts and manages the font list (below); **Motion** plays each animation, shows every bar effect, preset, bar texture and glow, and turns on reduced motion; **About** shows the versions, your modules and plugins, and the launchers, and resets the window's position.
 
 **Developer pages** are for AddOn authors and testers, and are hidden until you turn on "Show developer pages" on the About page (saved for your whole account): Palette, Textures (the library's textures, and each texture pack, such as VaultUI Media's, under its own heading with its LibSharedMedia names), Gradients, Class colors, Media, Components (every VaultComponentsLib component in every state, all 15 Button variants included; `/vui gallery` opens it too) and Testing (a test error, the launcher's clicks, a test LibSharedMedia entry, the Probes section and the web look probes).
 
@@ -18,7 +24,7 @@ The window works in combat. Escape closes it out of combat only: during combat, 
 
 ## Fonts
 
-VaultUI draws its text in **Atkinson Hyperlegible Next**, a font made to be easy to read, with Atkinson Hyperlegible Mono for code and IBM Plex Sans Condensed Bold for numbers on bars. Headings keep the game's own font. These three come with VaultComponentsLib. The optional **VaultUI Media** AddOn adds more: Source Sans 3, Lexend, JetBrains Mono, Exo 2, Oxanium and Cinzel (for headings only).
+VaultUI draws its text in **Atkinson Hyperlegible Next**, a font made to be easy to read, with Atkinson Hyperlegible Mono for code and IBM Plex Sans Condensed Bold for numbers on bars. Headings are drawn in **Fredoka** SemiBold, a rounded, friendly face ([ADR-0067](../../docs/decisions/ADR-0067-overpass-public-sans-fira-code-and-fredoka.md)); pick "Game default" under Headings to keep the game's own font. These four come with VaultComponentsLib. The optional **VaultUI Media** AddOn adds more: Source Sans 3, Lexend, Overpass, Public Sans, Fira Code (for code), Exo 2, Oxanium and Cinzel (for headings only). If you had chosen JetBrains Mono, which VaultUI Media no longer ships, VaultUI uses Fira Code instead. Fira Code's ligatures (such as `=>` drawn as one arrow) are not expected to show in game: the characters draw one by one.
 
 The **Fonts** page (right after Appearance):
 
@@ -28,14 +34,14 @@ The **Fonts** page (right after Appearance):
 
 To use a font of your own, add it with any AddOn that registers fonts with LibSharedMedia. It is listed under From other AddOns, and "Show all" offers it in the dropdowns. The game does not let AddOns read your disk, so VaultUI cannot import font files itself.
 
-Russian clients: the two Atkinson fonts have no Russian letters, so VaultUI uses the game's font for body text and code until you choose Source Sans 3, JetBrains Mono or Exo 2 (from VaultUI Media). IBM Plex Sans Condensed has them, so numbers on bars keep it. Korean and Chinese clients keep the game's fonts: none of these fonts has their characters.
+Russian clients: the two Atkinson fonts and Fredoka have no Russian letters, so VaultUI uses the game's font for body text, code and headings until you choose Source Sans 3, Overpass, Fira Code or Exo 2 (from VaultUI Media). IBM Plex Sans Condensed has them, so numbers on bars keep it. Korean and Chinese clients keep the game's fonts: none of these fonts has their characters.
 
 ## Bar effects and glows
 
 The **Motion** page has two more stages:
 
 - **Bars:** every bar effect and preset of VaultComponentsLib at once, with a Level slider and a Ping button, and "Use my health" to drive them from your real health. Below, every bar texture with its name in other AddOns' menus (they come from VaultUI Media).
-- **Glows:** every glow at once, on icons and on a small ground scene, with Intensity, Speed and a Gate switch that hides and shows them all.
+- **Glows:** every glow at once, on icons and on a small ground scene, with Intensity, Speed and a Gate switch that hides and shows them all. Flash repeats every 1.5 seconds so you can see it more than once.
 
 An effect that cannot be shown says why, for example "Needs the media AddOn". Reduced motion stops the looping effects and turns the glows into a still border glow.
 
@@ -55,27 +61,33 @@ Below it, **Web look probes** check the library's default look: whether the focu
 | `/vui plugins` | Lists modules and plugins with their state |
 | `/vui profile` | Shows the active profile; `/vui profile <name>` switches to another |
 | `/vui accent <color>` | Sets the accent color: primary buttons, focus rings, the focused frame of inputs and dropdowns, outline and ghost buttons, switches and selected tabs |
-| `/vui surface <color>` | Sets the surface color: backgrounds, panels, text and borders |
+| `/vui secondary <color>` | Sets the secondary color: secondary buttons and the secondary tint |
+| `/vui tertiary <color>` | Sets the tertiary color: tertiary buttons and the tertiary tint |
+| `/vui background <color>` | Sets the background color: backgrounds, panels, text and borders. `/vui surface` is the old name and still works |
 | `/vui colors` | Lists the color families you can use |
 | `/vui mode <dark, light or default>` | Sets the color mode, saved in your profile; `/vui mode` alone shows it |
 | `/vui gallery` | Opens the Components page, every component in every state (a developer page) |
 
 ## Colors and motion
 
-VaultUI's colors come from the V2 Color Palette. Two settings choose them, and both are saved in your profile:
+VaultUI's colors come from the V2 Color Palette. Four settings choose them, all saved in your profile ([ADR-0062](../../docs/decisions/ADR-0062-window-and-style-feedback-round.md) added Secondary and Tertiary and renamed Surface to Background on screen):
 
-- **Accent** (default `amber`) sets the primary and highlight colors (ADR-0023): primary buttons (their face, frame and shadow), focus rings, the focused frame of inputs and dropdowns, the tint of outline and ghost buttons, the switch's well and the selected tab. Secondary, tertiary, success, info, warning and destructive buttons keep V2's own colors (strawberry, purple, forest, sky, amber and crimson).
-- **Surface** (default `neutral`) colors backgrounds, panels, popups, text and borders.
+- **Accent** (default `azure`) sets the primary and highlight colors (ADR-0023): primary buttons (their face, frame and shadow), focus rings, the focused frame of inputs and dropdowns, the tint of outline and ghost buttons, the switch's well and the selected tab. Success, info, warning and destructive buttons keep V2's own colors (forest, sky, amber and crimson).
+- **Secondary** (default `strawberry`) colors secondary buttons and the secondary tint.
+- **Tertiary** (default `purple`) colors tertiary buttons and the tertiary tint.
+- **Background** (default `neutral`) colors backgrounds, panels, popups, text and borders. Its saved name is still `surface`, so profiles, macros and other AddOns that use that name keep working.
 
 Each takes one of the palette's 30 color families, such as `amber`, `forest`, `azure`, `slate` or `rose` (`/vui colors` lists them all), or any hex color such as `#ff8800`. `/vui accent default` goes back to the default. Every VaultUI window updates at once, in both light and dark mode, and text is kept readable against its background whatever you pick, on hover and when pressed too.
 
-A hex color becomes a full family of shades at that color's hue. Your color sets the hue, and its saturation peaks at the middle shade; the palette sets how light each shade is. So a very light or very dark hex color, such as `#ffff00` or `#123456`, looks darker or lighter on buttons than the hex itself. After a hex color, `/vui accent` and `/vui surface` print the color the buttons or backgrounds really use.
+A hex color becomes a full family of shades at that color's hue. Your color sets the hue, and its saturation peaks at the middle shade; the palette sets how light each shade is. So a very light or very dark hex color, such as `#ffff00` or `#123456`, looks darker or lighter on buttons than the hex itself. After a hex color, each command prints the color the buttons or backgrounds really use.
 
-Change them on the window's Appearance page or its top bar, or with the slash commands. On the Appearance page, Accent and Surface each have a grid of the 30 families, each swatch painted with that family's middle shade (step 50); click one to use it, and hover it for its name. The chosen family is outlined and named beside the grid. The field beside the grid takes a hex color such as `#ff8800`, and Reset goes back to the default. Other AddOns and buttons can use the named commands `vaultui.setAccent` and `vaultui.setSurface` with `{ color = "forest" }`.
+Change them on the window's Appearance page or its top bar, or with the slash commands. On the Appearance page, Accent, Secondary, Tertiary and Background each have a grid of the 30 families, each swatch painted with that family's middle shade (step 50); click one to use it, and hover it for its name. The chosen family is outlined and named beside the grid. The field beside the grid takes a hex color such as `#ff8800`, and Reset goes back to the default. The Palette developer page also has "Use as accent", "Use as secondary", "Use as tertiary" and "Use as background" buttons for the selected color. Other AddOns and buttons can use the named commands `vaultui.setAccent`, `vaultui.setSecondary`, `vaultui.setTertiary` and `vaultui.setBackground` with `{ color = "forest" }` (the last three since plugin API 0.3; `vaultui.setSurface` still works for the background).
+
+The navigation's group headings ("Developer") are drawn larger, in the heading font, in plain white (dark mode) or near-black (light mode), with the same thin gradient line under it ([ADR-0069](../../docs/decisions/ADR-0069-plain-headings-and-a-fredoka-window-title.md)).
 
 Two more settings, also saved in your profile:
 
-- **Mode:** dark (the default) or light, on the top bar or the Appearance page.
+- **Mode:** dark (the default) or light, with the switch on the top bar or `/vui mode`.
 - **Reduce motion:** on the Motion page. Animations then jump straight to their end. By default it follows the game's own Options > Accessibility > Motion Sickness setting, and changes with it at once. Once you set it on the Motion page, your choice wins; click "Follow the game" to go back.
 
 `/vui mode dark`, `/vui mode light` or `/vui mode default` sets the mode from chat and saves it the same way. `/vui gallery` opens the Components page (a developer page). `/vui version` also prints VaultComponentsLib's version, style and mode.
@@ -127,6 +139,10 @@ end
 ```
 
 The page ids are `appearance`, `fonts`, `motion`, `about`, `palette`, `textures`, `gradients`, `classcolors`, `media`, `components` and `testing`. A developer page opens About instead while developer pages are off. A plugin that relies on the command asks for `needs = { 0, 2 }`; any other AddOn checks with `VCL.HasCommand`, as above.
+
+Plugin API 0.3 adds the Style module's secondary and tertiary color settings (saved keys `secondary` and `tertiary`) and the slash commands `/vui secondary`, `/vui tertiary` and `/vui background` (`/vui surface` stays as an alias). A plugin that relies on them asks for `needs = { 0, 3 }`. VaultUI is unreleased, so nothing is deprecated yet.
+
+VaultUI needs VaultComponentsLib contract 0.8. It checks for the library functions it uses when it loads; with an older library it says the library is too old and the window stays shut.
 
 ## License
 

@@ -175,12 +175,14 @@ local function build(page)
     local function line()
         return kit.Label(content, "")
     end
+    -- Section headings: the library's heading Text, plain $foreground, on the $card body (Kit.Heading).
     local function heading(text)
-        return VCL.Text(content, { text = text, size = "lg" })
+        return kit.Heading(content, text)
     end
 
     s.refusedLine = line()
     s.versionsHeading = heading(L["Versions"])
+    kit.BindSection(content, "versions", s.versionsHeading)
     s.vaultLine = line()
     s.libraryLine = line()
     s.lightningLine = line()
@@ -188,14 +190,17 @@ local function build(page)
     s.styleLine = line()
 
     s.modulesHeading = heading(L["Modules and plugins"])
+    kit.BindSection(content, "modules", s.modulesHeading)
     s.linePool = kit.Pool(line)
     s.featuresLine = kit.Label(content, "", width)
 
     s.launchersHeading = heading(L["Launchers"])
+    kit.BindSection(content, "launchers", s.launchersHeading)
     s.compartmentLine = line()
     s.brokerLine = line()
 
     s.developerHeading = heading(L["Developer pages"])
+    kit.BindSection(content, "developer", s.developerHeading)
     s.developerSwitch = VCL.Switch(content, {
         size = "md",
         label = L["Show developer pages"],
@@ -210,6 +215,7 @@ local function build(page)
     s.developerCaption = kit.Caption(content, L[DEVELOPER_CAPTION_KEY], width)
 
     s.windowHeading = heading(L["Window"])
+    kit.BindSection(content, "window", s.windowHeading)
     s.resetButton = VCL.Button(content, {
         label = L["Reset window position"],
         variant = "neutral",
@@ -229,6 +235,15 @@ ns.Window.AddPage({
     group = "settings",
     order = 30,
     controlsHeight = 0,
+    -- Sections, in order: links under the page's item while it is current (Core/Window.lua).
+    -- Their ids are part of plugin API 0.3, like the page id.
+    sections = {
+        { id = "versions", title = L["Versions"] },
+        { id = "modules", title = L["Modules and plugins"] },
+        { id = "launchers", title = L["Launchers"] },
+        { id = "developer", title = L["Developer pages"] },
+        { id = "window", title = L["Window"] },
+    },
     build = build,
     refresh = layout,
 })

@@ -995,18 +995,244 @@ end
 
 local failedFonts = {} -- failedFonts[path] = true: reported once per session
 
--- SetFont under pcall (contract 0.8 rule): when it throws or returns false, the game font is set
--- instead and the failing path is reported once per session.
-local function setFont(target, font, size, flags)
-    local ok, result = pcall(target.SetFont, target, font, size, flags)
-    if ok and result ~= false then
-        return true
-    end
+-- A font that fails while the player logs in can load a moment later (seen on Forever 1.60.1
+-- build 71542: Atkinson failed once at login, and the same SetFont returned true after it;
+-- ADR-0061). So a failed font string shows the game font, waits in `pendingFonts` and is tried
+-- again after each of RETRY_DELAYS seconds. Only a font that still fails then is reported.
+-- Weak keys: a font string that is thrown away does not stay here.
+local pendingFonts = setmetatable({}, { __mode = "k" }) -- [target] = { font, size, flags, tries }
+local RETRY_DELAYS = { 1, 2, 4, 8 }
+local retryStep = 0 -- which RETRY_DELAYS entry the next retry uses; 0 while none is scheduled
+
+local function reportFont(font)
     if not failedFonts[font] then
         failedFonts[font] = true
         ns.Report("VaultComponentsLib: could not load font " .. tostring(font) .. "; using the game font")
     end
+end
+
+local function trySetFont(target, font, size, flags)
+    local ok, result = pcall(target.SetFont, target, font, size, flags)
+    return ok and result ~= false
+end
+
+-- First use: the first time a font is set in a session, SetFont can succeed while the glyphs are
+-- not ready yet, and the text draws empty until it is painted again (Forever 1.60.1 build 71542,
+-- a fresh client start: the selected nav tab in sansBold showed no label on the first /vui). So
+-- every font string that takes a font during its first use joins a batch, and one shared timer,
+-- FIRST_USE_DELAY seconds later, sets the font again on each and re-sets its text. Only the first
+-- batch per font, never every paint. VCL.Fonts also warms each registered file at login
+-- (Core/Fonts.lua, at one size); this covers whatever the warm-up did not.
+--
+-- A font here is the key (path, size, flags), not the path alone (since contract 0.8, amended
+-- 2026-12-19): the client appears to load glyphs per size, and the nav labels that were not
+-- selected drew empty when their path had already been used at another size. Each key batches
+-- once per session, so the set of keys is bounded by the sizes and flags in use.
+--
+-- A font string that is hidden when its batch runs (a window builds its pages before it shows)
+-- waits in `firstUseHidden` and is repainted at the first poll after it shows: polls every
+-- FIRST_USE_POLL seconds, at most FIRST_USE_POLLS of them after the last font string joined the
+-- wait, then the rest are dropped. A font string painted with another font since is dropped too.
+local FIRST_USE_DELAY = 0.5
+local FIRST_USE_POLL = 1
+local FIRST_USE_POLLS = 60
+local currentKey = setmetatable({}, { __mode = "k" }) -- [target] = the key its last paint asked for
+local firstUse = {} -- firstUse[key] = "batch" while its first batch waits, then "done"
+local firstUseBatch = setmetatable({}, { __mode = "k" }) -- [target] = { key, font, size, flags }
+local firstUseHidden = setmetatable({}, { __mode = "k" }) -- [target] = want, waiting to be shown
+local firstUseScheduled = false
+local hiddenPolls = 0 -- polls run since a font string last joined the wait
+local hiddenScheduled = false
+local scheduleRetry -- defined with the retry below
+
+-- The first-use key of a font: path, size and flags.
+local function fontKey(font, size, flags)
+    return tostring(font) .. "\031" .. tostring(size) .. "\031" .. tostring(flags or "")
+end
+
+-- True only when the target says plainly that it is not visible. No IsVisible, an error or a
+-- secret answer counts as visible, so the repaint runs as before.
+local function isHidden(target)
+    if not target.IsVisible then
+        return false
+    end
+    local ok, visible = pcall(target.IsVisible, target)
+    if not ok or ns.Secrets.IsSecret(visible) then
+        return false
+    end
+    return not visible
+end
+
+-- Sets the font again on one target and re-sets its text, unless it was painted with another
+-- font since (or waits for a retry of one).
+local function repaintOne(target, want)
+    if currentKey[target] ~= want.key then
+        return
+    end
+    if trySetFont(target, want.font, want.size, want.flags) then
+        -- Re-set the text so the client lays it out with the loaded glyphs. Only on a font
+        -- string (an EditBox would fire OnTextChanged), and never a secret: its font only.
+        -- The secret check comes before any comparison (ADR-0016).
+        if target.GetObjectType and target:GetObjectType() == "FontString" then
+            local got, text = pcall(target.GetText, target)
+            if got and not ns.Secrets.IsSecret(text) and type(text) == "string" and text ~= "" then
+                pcall(target.SetText, target, "")
+                pcall(target.SetText, target, text)
+            end
+        end
+    else
+        -- A refused SetFont may have left the font string in any state: the game font, then
+        -- the ADR-0061 retry (no new entry is added to firstUseBatch here).
+        pcall(target.SetFont, target, STANDARD_TEXT_FONT, want.size, want.flags)
+        if not failedFonts[want.font] then
+            pendingFonts[target] = { font = want.font, size = want.size, flags = want.flags, tries = 0 }
+        end
+    end
+end
+
+local pollHidden
+
+local function scheduleHiddenPoll()
+    if hiddenScheduled or not next(firstUseHidden) then
+        return
+    end
+    hiddenScheduled = true
+    C_Timer.After(FIRST_USE_POLL, pollHidden)
+end
+
+pollHidden = function()
+    hiddenScheduled = false
+    hiddenPolls = hiddenPolls + 1
+    for target, want in pairs(firstUseHidden) do
+        if currentKey[target] ~= want.key then
+            firstUseHidden[target] = nil
+        elseif not isHidden(target) then
+            firstUseHidden[target] = nil
+            repaintOne(target, want)
+        end
+    end
+    if hiddenPolls >= FIRST_USE_POLLS then
+        for target in pairs(firstUseHidden) do
+            firstUseHidden[target] = nil
+        end
+    end
+    if scheduleRetry then
+        scheduleRetry()
+    end
+    scheduleHiddenPoll()
+end
+
+local function repaintFirstUse()
+    firstUseScheduled = false
+    local waiting = false
+    for target, want in pairs(firstUseBatch) do
+        firstUseBatch[target] = nil
+        if currentKey[target] == want.key then
+            if isHidden(target) then
+                firstUseHidden[target] = want
+                waiting = true
+            else
+                repaintOne(target, want)
+            end
+        end
+    end
+    if waiting then
+        hiddenPolls = 0
+        scheduleHiddenPoll()
+    end
+    if scheduleRetry then
+        scheduleRetry()
+    end
+    for key, state in pairs(firstUse) do
+        if state == "batch" then
+            firstUse[key] = "done"
+        end
+    end
+end
+
+-- Called after every SetFont that took: joins the key's first-use batch while it is open.
+local function noteFontSet(target, font, size, flags)
+    local key = fontKey(font, size, flags)
+    currentKey[target] = key
+    local state = firstUse[key]
+    if state == "done" or font == STANDARD_TEXT_FONT then
+        return
+    end
+    if not (C_Timer and C_Timer.After) then
+        firstUse[key] = "done"
+        return
+    end
+    firstUse[key] = "batch"
+    local want = firstUseBatch[target]
+    if want then
+        want.key, want.font, want.size, want.flags = key, font, size, flags
+    else
+        firstUseBatch[target] = { key = key, font = font, size = size, flags = flags }
+    end
+    if not firstUseScheduled then
+        firstUseScheduled = true
+        C_Timer.After(FIRST_USE_DELAY, repaintFirstUse)
+    end
+end
+
+local retryFonts
+
+scheduleRetry = function()
+    if retryStep > 0 or not next(pendingFonts) then
+        return
+    end
+    if not (C_Timer and C_Timer.After) then
+        -- No timer: report at once, as before the retry existed.
+        for target, want in pairs(pendingFonts) do
+            pendingFonts[target] = nil
+            reportFont(want.font)
+        end
+        return
+    end
+    retryStep = 1
+    C_Timer.After(RETRY_DELAYS[1], retryFonts)
+end
+
+retryFonts = function()
+    for target, want in pairs(pendingFonts) do
+        want.tries = want.tries + 1
+        if trySetFont(target, want.font, want.size, want.flags) then
+            pendingFonts[target] = nil
+            noteFontSet(target, want.font, want.size, want.flags)
+        else
+            -- A refused SetFont may have left the font string in any state: the game font again.
+            pcall(target.SetFont, target, STANDARD_TEXT_FONT, want.size, want.flags)
+            if want.tries >= #RETRY_DELAYS then
+                pendingFonts[target] = nil
+                reportFont(want.font)
+            end
+        end
+    end
+    if next(pendingFonts) then
+        retryStep = math.min(retryStep + 1, #RETRY_DELAYS)
+        C_Timer.After(RETRY_DELAYS[retryStep], retryFonts)
+    else
+        retryStep = 0
+    end
+end
+
+-- SetFont under pcall (contract 0.8 rule): when it throws or returns false, the game font is set
+-- instead. The font is tried again a few times (above) and reported once per session only when
+-- every try fails. A later paint of the same font string replaces or clears its pending retry.
+local function setFont(target, font, size, flags)
+    if trySetFont(target, font, size, flags) then
+        pendingFonts[target] = nil
+        noteFontSet(target, font, size, flags)
+        return true
+    end
+    currentKey[target] = fontKey(font, size, flags)
     pcall(target.SetFont, target, STANDARD_TEXT_FONT, size, flags)
+    if failedFonts[font] then
+        pendingFonts[target] = nil
+        return false
+    end
+    pendingFonts[target] = { font = font, size = size, flags = flags, tries = 0 }
+    scheduleRetry()
     return false
 end
 

@@ -7,6 +7,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { deflateRawSync } from "node:zlib";
 import {
   build,
   catalog,
@@ -26,6 +27,7 @@ import {
   readManifest,
   sha256,
   type Target,
+  unzipMember,
   validateManifest,
 } from "./fonts.ts";
 
@@ -142,6 +144,74 @@ export function fixtureFont(opts: FixtureOptions = {}): Uint8Array {
 }
 
 // ---------------------------------------------------------------------------------------------
+// A tiny zip writer for fixtures (local headers, central directory, end record; no zip64)
+
+function le16(n: number): number[] {
+  return [n & 0xff, (n >> 8) & 0xff];
+}
+function le32(n: number): number[] {
+  return [n & 0xff, (n >>> 8) & 0xff, (n >>> 16) & 0xff, (n >>> 24) & 0xff];
+}
+
+/** A zip holding `members` (name -> bytes), deflated unless `stored`. CRC fields are left 0. */
+export function fixtureZip(members: Record<string, Uint8Array>, stored = false): Uint8Array {
+  const local: number[] = [];
+  const central: number[] = [];
+  let count = 0;
+  for (const [name, bytes] of Object.entries(members)) {
+    const data = stored ? bytes : new Uint8Array(deflateRawSync(bytes));
+    const nameBytes = [...new TextEncoder().encode(name)];
+    const method = stored ? 0 : 8;
+    const offset = local.length;
+    local.push(
+      ...le32(0x04034b50),
+      ...le16(20),
+      ...le16(0),
+      ...le16(method),
+      ...le32(0),
+      ...le32(0),
+      ...le32(data.length),
+      ...le32(bytes.length),
+      ...le16(nameBytes.length),
+      ...le16(0),
+      ...nameBytes,
+      ...data,
+    );
+    central.push(
+      ...le32(0x02014b50),
+      ...le16(20),
+      ...le16(20),
+      ...le16(0),
+      ...le16(method),
+      ...le32(0),
+      ...le32(0),
+      ...le32(data.length),
+      ...le32(bytes.length),
+      ...le16(nameBytes.length),
+      ...le16(0),
+      ...le16(0),
+      ...le16(0),
+      ...le16(0),
+      ...le32(0),
+      ...le32(offset),
+      ...nameBytes,
+    );
+    count++;
+  }
+  const end = [
+    ...le32(0x06054b50),
+    ...le16(0),
+    ...le16(0),
+    ...le16(count),
+    ...le16(count),
+    ...le32(central.length),
+    ...le32(local.length),
+    ...le16(0),
+  ];
+  return new Uint8Array([...local, ...central, ...end]);
+}
+
+// ---------------------------------------------------------------------------------------------
 // A small manifest in a temporary folder
 
 const dirs: string[] = [];
@@ -233,6 +303,50 @@ async function fetched() {
   await fetchAll(s.manifest, s.get, s.dirs);
   build(s.manifest, s.dirs);
   return s;
+}
+
+const ZIP_URL = "https://github.com/foundry/code/releases/download/6.2/Code_v6.2.zip";
+const rawCode = (path: string) =>
+  `https://raw.githubusercontent.com/foundry/code/${COMMIT}/${path}`;
+
+/** setup() plus a media family whose two files come from one release zip. */
+function zipSetup() {
+  const s = setup();
+  const regular = fixtureFont({ xHeight: 0.5 });
+  const bold = fixtureFont({ xHeight: 0.5, weight: 700 });
+  const zip = fixtureZip({
+    "ttf/": new Uint8Array(),
+    "ttf/Code-Regular.ttf": regular,
+    "ttf/Code-Bold.ttf": bold,
+    "variable_ttf/Code-VF.ttf": fixtureFont({ variable: true }),
+  });
+  const base = (over: Partial<FontEntry>, font: Uint8Array) =>
+    entry(
+      {
+        family: "code",
+        familyName: "Code",
+        folder: "Code",
+        group: "mono",
+        target: "media",
+        repository: "https://github.com/foundry/code",
+        url: ZIP_URL,
+        zipSha256: sha256(zip),
+        licenceUrl: rawCode("LICENSE"),
+        licenceFile: "LICENSE",
+        ...over,
+      },
+      font,
+    );
+  s.manifest.files.push(
+    base({ key: "code-regular", name: "Vault Code", zipMember: "ttf/Code-Regular.ttf" }, regular),
+    base(
+      { key: "code-bold", name: "Vault Code Bold", weight: 700, zipMember: "ttf/Code-Bold.ttf" },
+      bold,
+    ),
+  );
+  s.served.set(ZIP_URL, zip);
+  s.served.set(rawCode("LICENSE"), LICENCE_TEXT);
+  return { ...s, zip, regular, bold };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -332,11 +446,15 @@ describe("manifest", () => {
   test("the real fonts.json is well formed, foundry-only and pinned", () => {
     const m = readManifest();
     expect(validateManifest(m)).toEqual([]);
-    expect(m.files.length).toBe(14);
+    // 21 since 2026-12-19: JetBrains Mono out; Fredoka (core), Overpass, Public Sans and Fira Code
+    // (media) in, two weights each.
+    expect(m.files.length).toBe(21);
     for (const e of m.files) {
       expect(e.url).not.toContain("/google/fonts/");
       expect(e.sha256).toMatch(/^[0-9a-f]{64}$/);
+      if (e.zipMember) expect(e.zipSha256).toMatch(/^[0-9a-f]{64}$/);
     }
+    expect(m.files.some((e) => e.family === "jetbrains-mono")).toBe(false);
     expect(m.files.some((e) => e.key === "atkinson-next-regular" && e.target === "core")).toBe(
       true,
     );
@@ -356,6 +474,53 @@ describe("manifest", () => {
     expect(bad({ licence: "MIT" as never }).join()).toContain("licence");
     expect(bad({ licence: "Apache-2.0", licenceFile: "OFL.txt" }).join()).toContain("LICENSE.txt");
     expect(bad({ url: raw("fonts/X.otf") }).join()).toContain(".ttf");
+  });
+
+  test("a release-zip pin needs the family's own release URL, a .ttf member and its zip hash", () => {
+    const s = zipSetup();
+    expect(validateManifest(s.manifest)).toEqual([]);
+    const code = s.manifest.files.find((e) => e.key === "code-regular");
+    if (!code) throw new Error("no entry");
+    const bad = (over: Partial<FontEntry>) => validateManifest({ files: [{ ...code, ...over }] });
+    expect(
+      bad({ url: "https://github.com/someone/else/releases/download/6.2/Code_v6.2.zip" }).join(),
+    ).toContain("release asset of the entry's repository");
+    expect(bad({ url: "https://example.com/Code_v6.2.zip" }).join()).toContain("release asset");
+    expect(bad({ url: `${ZIP_URL.slice(0, -4)}.tar.gz` }).join()).toContain(".zip");
+    expect(bad({ zipMember: "ttf/Code-Regular.otf" }).join()).toContain("zipMember");
+    expect(bad({ zipMember: "../Code-Regular.ttf" }).join()).toContain("zipMember");
+    expect(bad({ zipMember: "/ttf/Code-Regular.ttf" }).join()).toContain("zipMember");
+    expect(bad({ zipSha256: undefined }).join()).toContain("zipSha256");
+    // A zip field without a member is refused: the pin would be half a zip pin.
+    const plain = s.manifest.files[0];
+    if (!plain) throw new Error("no entry");
+    expect(validateManifest({ files: [{ ...plain, zipSha256: "0".repeat(64) }] }).join()).toContain(
+      "zipSha256 needs zipMember",
+    );
+  });
+
+  test("licenceFile may be LICENSE, the name some repositories use", () => {
+    const s = zipSetup();
+    const code = s.manifest.files.find((e) => e.key === "code-regular");
+    if (!code) throw new Error("no entry");
+    expect(validateManifest({ files: [code] })).toEqual([]);
+    expect(validateManifest({ files: [{ ...code, licenceFile: "COPYING" }] }).join()).toContain(
+      "licenceFile",
+    );
+  });
+});
+
+describe("unzipMember", () => {
+  test("extracts a deflated and a stored member byte for byte", () => {
+    const font = fixtureFont({ xHeight: 0.47 });
+    expect(unzipMember(fixtureZip({ "a/F.ttf": font }), "a/F.ttf")).toEqual(font);
+    expect(unzipMember(fixtureZip({ "a/F.ttf": font }, true), "a/F.ttf")).toEqual(font);
+  });
+
+  test("refuses a missing member and a file that is not a zip", () => {
+    const zip = fixtureZip({ "a/F.ttf": fixtureFont() });
+    expect(() => unzipMember(zip, "a/G.ttf")).toThrow(/no member a\/G\.ttf/);
+    expect(() => unzipMember(new TextEncoder().encode("<html>"), "a/F.ttf")).toThrow(/not a zip/);
   });
 });
 
@@ -396,6 +561,76 @@ describe("fetch", () => {
       ),
     };
     await expect(fetchAll(m, s.get, s.dirs)).rejects.toThrow(/variable font/);
+  });
+
+  test("a release-zip pin checks the zip's hash and the member's, then writes the member", async () => {
+    const s = zipSetup();
+    await fetchAll(s.manifest, s.get, s.dirs);
+    const code = s.manifest.files.find((e) => e.key === "code-bold");
+    if (!code) throw new Error("no entry");
+    expect(fontPath(code, s.dirs)).toBe(join(s.dirs.media, "Code", "Code-Bold.ttf"));
+    expect(new Uint8Array(readFileSync(fontPath(code, s.dirs)))).toEqual(s.bold);
+    expect(existsSync(join(s.dirs.media, "Code", "LICENSE"))).toBe(true);
+    expect(existsSync(join(s.dirs.media, "Code", "Code_v6.2.zip"))).toBe(false);
+    const n = readFileSync(join(s.dirs.media, "Code", "NOTICE.md"), "utf8");
+    expect(n).toContain(ZIP_URL);
+    expect(n).toContain(sha256(s.zip));
+    expect(n).toContain("`ttf/Code-Regular.ttf`");
+    build(s.manifest, s.dirs);
+    expect(check(s.manifest, s.dirs)).toEqual([]);
+  });
+
+  test("a release zip that does not match its zipSha256 stops it and writes nothing", async () => {
+    const s = zipSetup();
+    s.served.set(ZIP_URL, fixtureZip({ "ttf/Code-Regular.ttf": s.regular }));
+    await expect(fetchAll(s.manifest, s.get, s.dirs)).rejects.toThrow(/zipSha256/);
+    expect(existsSync(s.dirs.media)).toBe(false);
+  });
+
+  test("a member that does not match its sha256 stops it and writes nothing", async () => {
+    const s = zipSetup();
+    const m = {
+      files: s.manifest.files.map((e) =>
+        e.key === "code-bold" ? { ...e, sha256: "0".repeat(64) } : e,
+      ),
+    };
+    await expect(fetchAll(m, s.get, s.dirs)).rejects.toThrow(/ttf\/Code-Bold\.ttf does not match/);
+    expect(existsSync(s.dirs.media)).toBe(false);
+  });
+
+  test("a release-zip entry without zipSha256 counts as not pinned", async () => {
+    const s = zipSetup();
+    const m = {
+      files: s.manifest.files.map((e) => (e.key === "code-bold" ? { ...e, zipSha256: "" } : e)),
+    };
+    await expect(fetchAll(m, s.get, s.dirs)).rejects.toThrow(/not pinned/);
+  });
+
+  test("pin fills the zip's hash and the member's", async () => {
+    const s = zipSetup();
+    const m = {
+      files: s.manifest.files.map((e) => ({
+        ...e,
+        sha256: "",
+        zipSha256: e.zipMember ? "" : undefined,
+      })),
+    };
+    const pinned = await pin(m, s.get, "2026-01-02");
+    const code = pinned.files.find((e) => e.key === "code-regular");
+    expect(code?.zipSha256).toBe(sha256(s.zip));
+    expect(code?.sha256).toBe(sha256(s.regular));
+    expect(code?.version).toBe("Version 1.000");
+    expect(pinned.files[0]?.zipSha256).toBeUndefined();
+  });
+
+  test("pin refuses a member that is a variable font", async () => {
+    const s = zipSetup();
+    const m = {
+      files: s.manifest.files.map((e) =>
+        e.key === "code-bold" ? { ...e, zipMember: "variable_ttf/Code-VF.ttf" } : e,
+      ),
+    };
+    await expect(pin(m, s.get)).rejects.toThrow(/variable font/);
   });
 
   test("pin fills hashes and the version from the file", async () => {

@@ -1,6 +1,21 @@
 -- The Appearance page (Pages/Appearance.lua; window spec section 4.1, controls from build spec
--- select-and-swatch-picker.md sections 5 and 6): the swatch pickers, the hex Inputs, Reset, the mode
--- tabs, the status line and the live preview.
+-- select-and-swatch-picker.md sections 5 and 6): the four color rows (Accent, Secondary, Tertiary,
+-- Background) with their swatch pickers, hex Inputs and Resets, the status line and the live
+-- preview. The Mode row is gone (the owner's request of 2026-12-19: the window header's Switch sets
+-- the mode). Since the 2026-12-19 change the colors sit at the top of the scrolling body
+-- with the examples, so the whole page scrolls as one.
+
+-- The color rows in the order the page shows them: the Style setting and the label.
+local ROWS = {
+    { key = "accent", label = "Accent" },
+    { key = "secondary", label = "Secondary" },
+    { key = "tertiary", label = "Tertiary" },
+    { key = "surface", label = "Background" },
+}
+-- The colors block at the top of the body: four 54-unit rows, then the one-line status line.
+local COLORS_HEIGHT = 232
+-- The page frame below its 60-unit title and description (Core/Window.lua).
+local PAGE_HEIGHT, HEADER_HEIGHT = 512, 60
 
 local function boot()
     local session = Harness.new()
@@ -18,15 +33,6 @@ local function specOf(ns, id)
     for _, spec in ipairs(ns.Window.Pages()) do
         if spec.id == id then
             return spec
-        end
-    end
-    return nil
-end
-
-local function trigger(tabs, value)
-    for _, t in ipairs(tabs.vcl.triggers) do
-        if t.vcl.item.value == value then
-            return t
         end
     end
     return nil
@@ -59,19 +65,122 @@ local function outlineBox(picker)
     return { x, -y, top:GetWidth(), left:GetHeight() }
 end
 
+-- The cell the selection glow is on, or nil (SwatchPicker's state.glow).
+local function glowCell(picker)
+    local glow = picker.vcl.glow
+    return glow and glow.cell or nil
+end
+
+-- Wraps VCL.Glow.Start and Stop: calls.Start and calls.Stop list { args... } in order.
+local function spyGlow(VCL)
+    local calls = { Start = {}, Stop = {} }
+    for _, name in ipairs({ "Start", "Stop" }) do
+        local original = VCL.Glow[name]
+        VCL.Glow[name] = function(...)
+            local list = calls[name]
+            list[#list + 1] = { ... }
+            return original(...)
+        end
+    end
+    return calls
+end
+
+local function clearCalls(calls)
+    for _, list in pairs(calls) do
+        for i = #list, 1, -1 do
+            list[i] = nil
+        end
+    end
+end
+
+-- A session with the glow spied on before the window opens at Appearance.
+local function bootSpied()
+    local session = Harness.new()
+    session:boot({ "VaultComponentsLib", "VaultUI" })
+    local ns = session.ns.VaultUI
+    local VCL = session.env.LibStub("VaultComponentsLib-1.0")
+    local calls = spyGlow(VCL)
+    ns.Window.Open("appearance")
+    return session, ns, VCL, ns.Window.Page("appearance"), calls
+end
+
+-- The Start calls on `cell`.
+local function startsOn(calls, cell)
+    local out = {}
+    for _, call in ipairs(calls.Start) do
+        if call[1] == cell then
+            out[#out + 1] = call
+        end
+    end
+    return out
+end
+
 local function status(page)
     return page.state.statusLine:GetProp("text")
 end
 
 describe("the Appearance page", function()
-    it("registers as appearance, a settings page at order 10 with a 140-tall controls band", function()
+    it("registers as appearance, a settings page at order 10 with no controls band", function()
         local _, ns = boot()
         local spec = specOf(ns, "appearance")
         assert.is_not_nil(spec)
         assert.are.equal("settings", spec.group)
         assert.are.equal(10, spec.order)
-        assert.are.equal(140, spec.controlsHeight)
+        assert.are.equal(0, tonumber(spec.controlsHeight) or 0)
         assert.are.equal("Appearance", spec.title)
+    end)
+
+    it("the body takes the page's full height below the header, with no band separator", function()
+        local _, _, _, page = boot()
+        local _, relative, _, x, y = page.body:GetPoint(1)
+        assert.are.equal(page.frame, relative)
+        assert.same({ 0, -HEADER_HEIGHT }, { x, y })
+        assert.are.equal(PAGE_HEIGHT - HEADER_HEIGHT, page.body:GetHeight())
+        assert.are.equal(0, page.controls:GetHeight())
+    end)
+
+    it("the colors scroll with the examples: they sit at the top of the body's content", function()
+        local _, _, _, page = boot()
+        local colors = page.state.colors
+        assert.is_not_nil(colors)
+        local point, relative, relativePoint, x, y = colors:GetPoint(1)
+        assert.same({ "TOPLEFT", page.content, "TOPLEFT", 0, 0 }, { point, relative, relativePoint, x, y })
+        assert.are.equal(COLORS_HEIGHT, colors:GetHeight())
+        for _, info in ipairs(ROWS) do
+            local row = page.state.rows[info.key]
+            for _, region in ipairs({ row.label, row.name, row.picker, row.input, row.reset }) do
+                assert.are.equal(colors, region:GetParent(), info.key)
+            end
+        end
+        assert.are.equal(colors, page.state.statusLine:GetParent())
+        assert.is_nil(page.state.mode, "no Mode row")
+        assert.is_nil(page.state.modeLabel, "no Mode label")
+    end)
+
+    it("the content height holds the colors and every example, more than the body shows", function()
+        local _, _, _, page = boot()
+        local height = page.content:GetHeight()
+        -- The examples start below the colors and the section break.
+        local _, _, _, _, headsY = page.state.matrixHeads:GetPoint(1)
+        assert.is_true(-headsY > COLORS_HEIGHT, "the Button heads start below the colors")
+        -- A separator breaks the colors from the examples, with room on both sides.
+        local rule = page.state.colorsBreak
+        assert.is_not_nil(rule)
+        local _, ruleParent, _, ruleX, ruleY = rule:GetPoint(1)
+        assert.are.equal(page.content, ruleParent)
+        assert.are.equal(0, ruleX)
+        assert.is_true(-ruleY > COLORS_HEIGHT and -ruleY < -headsY)
+        -- A divider, so it is the window's glowing accent line (the owner's request of 2026-12-19).
+        assert.are.equal("glow", rule:GetProp("variant"))
+        assert.is_not_nil(rule.vcl.halo, "the glow's halo is drawn")
+        -- The last example (the surfaces row, 72 tall) ends at the content's bottom.
+        local surface = page.state.surfaces[1]
+        local line = surface:GetParent()
+        local _, relative, _, _, lineY = line:GetPoint(1)
+        assert.are.equal(page.content, relative)
+        assert.are.equal(-lineY + 72, height)
+        assert.is_true(height > COLORS_HEIGHT + 400)
+        assert.is_true(height > page.body:GetHeight())
     end)
 
     it("builds and refreshes with no error", function()
@@ -85,18 +194,51 @@ describe("the Appearance page", function()
         -- A family leaves the Input empty: the picker and the name show it.
         assert.are.equal("", page.state.rows.accent.input:GetValue())
         assert.are.equal("", page.state.rows.surface.input:GetValue())
-        assert.are.equal("Amber", page.state.rows.accent.name:GetProp("text"))
+        assert.are.equal("Azure", page.state.rows.accent.name:GetProp("text"))
         assert.are.equal("Neutral", page.state.rows.surface.name:GetProp("text"))
-        assert.are.equal("amber", page.state.rows.accent.picker:GetSelected())
+        assert.are.equal("azure", page.state.rows.accent.picker:GetSelected())
         assert.are.equal("neutral", page.state.rows.surface.picker:GetSelected())
+        assert.are.equal("Strawberry", page.state.rows.secondary.name:GetProp("text"))
+        assert.are.equal("Purple", page.state.rows.tertiary.name:GetProp("text"))
+        assert.are.equal("strawberry", page.state.rows.secondary.picker:GetSelected())
+        assert.are.equal("purple", page.state.rows.tertiary.picker:GetSelected())
     end)
 
-    it("lays out the band: nothing passes x 664 or y 140", function()
+    it("shows four color rows, Accent, Secondary, Tertiary and Background, 54 apart, then the status", function()
         local _, _, _, page = boot()
-        local controls = page.controls
+        local colors = page.state.colors
+        for i, info in ipairs(ROWS) do
+            local row = page.state.rows[info.key]
+            assert.is_not_nil(row, info.key)
+            assert.are.equal(info.label, row.label:GetProp("text"))
+            local _, relative, _, x, y = row.picker:GetPoint(1)
+            assert.are.equal(colors, relative)
+            assert.same({ 104, -(i - 1) * 54 }, { x, y }, info.key)
+            local _, _, _, ix = row.input:GetPoint(1)
+            local _, _, _, rx = row.reset:GetPoint(1)
+            assert.same({ 468, 580 }, { ix, rx })
+        end
+        assert.are.equal(4, #page.state.order)
+        for i, info in ipairs(ROWS) do
+            assert.are.equal(info.key, page.state.order[i].key)
+        end
+        -- The player never reads "Surface" on this page.
+        assert.are.equal("Background", page.state.rows.surface.label:GetProp("text"))
+        -- The status line takes the Mode row's place, from the pickers' column to the column's end.
+        local _, relative, _, statusX, statusY = page.state.statusLine:GetPoint(1)
+        assert.are.equal(colors, relative)
+        assert.same({ 104, -216 }, { statusX, statusY })
+        assert.are.equal(548, page.state.statusLine:GetProp("width"))
+    end)
+
+    it("lays out the colors: nothing passes the 652-unit content column or y 232", function()
+        local _, ns, _, page = boot()
+        local colors = page.state.colors
+        local right = ns.WindowKit.CONTENT_WIDTH
+        assert.are.equal(652, right)
         local function check(region, width, height)
             local point, relative, relativePoint, x, y = region:GetPoint(1)
-            assert.are.equal(controls, relative)
+            assert.are.equal(colors, relative)
             assert.are.equal("TOPLEFT", relativePoint)
             local w = width or region:GetWidth()
             local h = height or region:GetHeight()
@@ -105,27 +247,32 @@ describe("the Appearance page", function()
             if point == "LEFT" then
                 top = top - h / 2
             end
-            assert.is_true(left >= 0 and left + w <= 664, "x " .. tostring(left) .. " + " .. tostring(w))
-            assert.is_true(top >= 0 and top + h <= 140, "y " .. tostring(top) .. " + " .. tostring(h))
+            assert.is_true(left >= 0 and left + w <= right, "x " .. tostring(left) .. " + " .. tostring(w))
+            assert.is_true(top >= 0 and top + h <= COLORS_HEIGHT, "y " .. tostring(top) .. " + " .. tostring(h))
         end
-        for _, key in ipairs({ "accent", "surface" }) do
-            local row = page.state.rows[key]
+        for _, info in ipairs(ROWS) do
+            local row = page.state.rows[info.key]
             assert.same({ 356, 44 }, { row.picker:GetWidth(), row.picker:GetHeight() })
             check(row.picker)
             check(row.input)
             check(row.reset, math.min(72, row.reset:GetWidth()))
             assert.is_true(row.reset:GetWidth() <= 72)
         end
-        check(page.state.mode, 160)
-        check(page.state.statusLine, 384, 32)
+        check(page.state.statusLine, 548, 16)
+        -- Rows do not overlap: each starts below the last one's picker.
+        for i = 2, #ROWS do
+            local _, _, _, _, above = page.state.rows[ROWS[i - 1].key].picker:GetPoint(1)
+            local _, _, _, _, below = page.state.rows[ROWS[i].key].picker:GetPoint(1)
+            assert.is_true(-below >= -above + 44)
+        end
     end)
 
     it("each picker has the 30 V2 families in order, each painted with its step 50", function()
         local session, _, VCL, page = boot()
         local names = families(VCL)
         assert.are.equal(30, #names)
-        for _, key in ipairs({ "accent", "surface" }) do
-            local cells = page.state.rows[key].picker.vcl.cells
+        for _, info in ipairs(ROWS) do
+            local cells = page.state.rows[info.key].picker.vcl.cells
             assert.are.equal(30, #cells)
             for i, cell in ipairs(cells) do
                 assert.are.equal(names[i], cell.vclName)
@@ -143,18 +290,19 @@ describe("the Appearance page", function()
         assert.same({}, session:errors())
     end)
 
-    it("a swatch click sets the family, refreshes, and moves the outline", function()
+    it("a swatch click sets the family, refreshes, and moves the selection glow", function()
         local session, ns, _, page = boot()
         local Style = ns.Modules.Style
         local row = page.state.rows.accent
-        local amber = cellOf(row.picker, "amber")
-        assert.same({ amber.vclX - 3, amber.vclY - 3, 26, 26 }, outlineBox(row.picker))
+        local azure = cellOf(row.picker, "azure")
+        assert.are.equal(azure, glowCell(row.picker))
+        assert.is_nil(outlineBox(row.picker), "the glow replaces the outline")
         click(session, cellOf(row.picker, "forest"))
         assert.are.equal("forest", Style.Get("accent"))
         assert.are.equal("forest", row.picker:GetSelected())
         assert.are.equal("Forest", row.name:GetProp("text"))
-        local cell = cellOf(row.picker, "forest")
-        assert.same({ cell.vclX - 3, cell.vclY - 3, 26, 26 }, outlineBox(row.picker))
+        assert.are.equal(cellOf(row.picker, "forest"), glowCell(row.picker))
+        assert.is_nil(outlineBox(row.picker))
         click(session, cellOf(page.state.rows.surface.picker, "slate"))
         assert.are.equal("slate", Style.Get("surface"))
         assert.are.equal("slate", page.state.rows.surface.picker:GetSelected())
@@ -164,32 +312,33 @@ describe("the Appearance page", function()
         assert.same({}, session:errors())
     end)
 
-    it("the outline follows a change made elsewhere, like /vui accent", function()
+    it("the selection glow follows a change made elsewhere, like /vui accent", function()
         local session, ns, _, page = boot()
-        ns.Modules.Style.Set("accent", "azure")
+        ns.Modules.Style.Set("accent", "forest")
         ns.Window.Refresh()
         local row = page.state.rows.accent
-        assert.are.equal("azure", row.picker:GetSelected())
-        assert.are.equal("Azure", row.name:GetProp("text"))
-        local cell = cellOf(row.picker, "azure")
-        assert.same({ cell.vclX - 3, cell.vclY - 3, 26, 26 }, outlineBox(row.picker))
+        assert.are.equal("forest", row.picker:GetSelected())
+        assert.are.equal("Forest", row.name:GetProp("text"))
+        assert.are.equal(cellOf(row.picker, "forest"), glowCell(row.picker))
         assert.same({}, session:errors())
     end)
 
-    it("a hex value shows Custom #rrggbb, no outline, and the hex in the Input", function()
+    it("a hex value shows Custom #rrggbb, no glow or outline, and the hex in the Input", function()
         local session, ns, _, page = boot()
         local Style = ns.Modules.Style
         Style.Set("accent", "#ff8800")
         ns.Window.Refresh()
         local row = page.state.rows.accent
         assert.is_nil(row.picker:GetSelected())
+        assert.is_nil(glowCell(row.picker))
         assert.is_nil(outlineBox(row.picker))
         assert.are.equal("#ff8800", row.input:GetValue())
         assert.are.equal("Custom " .. Style.Swatch("accent"), row.name:GetProp("text"))
-        -- Back to a family: the Input empties and the outline returns.
+        -- Back to a family: the Input empties and the glow returns.
         click(session, cellOf(row.picker, "teal"))
         assert.are.equal("", row.input:GetValue())
         assert.are.equal("teal", row.picker:GetSelected())
+        assert.are.equal(cellOf(row.picker, "teal"), glowCell(row.picker))
         assert.same({}, session:errors())
     end)
 
@@ -225,7 +374,7 @@ describe("the Appearance page", function()
         local session, ns, _, page = boot()
         local input = page.state.rows.accent.input
         session:type(input, "#ff8")
-        assert.are.equal("amber", ns.Modules.Style.Get("accent"))
+        assert.are.equal("azure", ns.Modules.Style.Get("accent"))
         assert.are.equal("", status(page))
         session:script(input, "OnEnterPressed")
         assert.are.equal("#ffff88", ns.Modules.Style.Get("accent"))
@@ -238,7 +387,7 @@ describe("the Appearance page", function()
         local input = page.state.rows.accent.input
         session:type(input, "fore")
         session:type(input, "#ff88")
-        assert.are.equal("amber", ns.Modules.Style.Get("accent"))
+        assert.are.equal("azure", ns.Modules.Style.Get("accent"))
         assert.are.equal("", status(page))
         assert.is_false(input:HasState("invalid"))
         assert.same({}, session:errors())
@@ -249,7 +398,7 @@ describe("the Appearance page", function()
         local input = page.state.rows.accent.input
         session:type(input, "zinc")
         session:script(input, "OnEnterPressed")
-        assert.are.equal("amber", ns.Modules.Style.Get("accent"))
+        assert.are.equal("azure", ns.Modules.Style.Get("accent"))
         assert.are.equal(ns.Modules.Style.UnknownColorText("zinc"), status(page))
         assert.is_true(input:HasState("invalid"))
         -- The next change clears the mark and the status line.
@@ -266,19 +415,24 @@ describe("the Appearance page", function()
         Style.Set("surface", "#123456")
         click(session, page.state.rows.accent.reset)
         click(session, page.state.rows.surface.reset)
-        assert.are.equal("amber", Style.Get("accent"))
+        assert.are.equal("azure", Style.Get("accent"))
         assert.are.equal("neutral", Style.Get("surface"))
         assert.same({}, session:errors())
     end)
 
-    it("the mode tabs set the mode, and refresh reads it again", function()
+    -- The owner: "There is no need for the Mode setting. We provide that same feature in the window
+    -- header." The page has no Mode row or label; the header's Switch changes the mode, and the page
+    -- follows it on refresh.
+    it("has no Mode row: the window header's Switch sets the mode and the page follows", function()
         local session, ns, VCL, page = boot()
-        click(session, trigger(page.state.mode, "light"))
+        assert.is_nil(page.state.mode)
+        assert.is_nil(page.state.modeLabel)
+        local mode = ns.Window.ThemeBar().mode
+        assert.is_true(mode:GetChecked())
+        session:script(mode, "OnClick", "LeftButton")
+        session:flush()
         assert.are.equal("light", ns.Modules.Style.Get("mode"))
         assert.are.equal("light", VCL.GetMode())
-        VCL.SetMode("dark")
-        ns.Window.Refresh()
-        assert.are.equal("dark", page.state.mode:GetValue())
         assert.same({}, session:errors())
     end)
 
@@ -293,6 +447,56 @@ describe("the Appearance page", function()
         input:ClearFocus()
         ns.Window.Refresh()
         assert.are.equal("#123456", input:GetValue())
+    end)
+
+    it("the Secondary and Tertiary rows work like Accent: swatch, typing, Enter, invalid, Reset", function()
+        local session, ns, _, page = boot()
+        local Style = ns.Modules.Style
+        for _, key in ipairs({ "secondary", "tertiary" }) do
+            local row = page.state.rows[key]
+            click(session, cellOf(row.picker, "teal"))
+            assert.are.equal("teal", Style.Get(key))
+            assert.are.equal("Teal", row.name:GetProp("text"))
+            session:type(row.input, "forest")
+            assert.are.equal("forest", Style.Get(key))
+            session:type(row.input, "#336699")
+            assert.are.equal("#336699", Style.Get(key))
+            session:type(row.input, "#ff8")
+            assert.are.equal("#336699", Style.Get(key))
+            session:script(row.input, "OnEnterPressed")
+            assert.are.equal("#ffff88", Style.Get(key))
+            assert.are.equal("Custom " .. Style.Swatch(key), row.name:GetProp("text"))
+            session:type(row.input, "zinc")
+            session:script(row.input, "OnEnterPressed")
+            assert.are.equal("#ffff88", Style.Get(key))
+            assert.is_true(row.input:HasState("invalid"))
+            assert.are.equal(Style.UnknownColorText("zinc"), status(page))
+            session:type(row.input, "zin")
+            assert.is_false(row.input:HasState("invalid"))
+            assert.are.equal("", status(page))
+            row.input:ClearFocus()
+            click(session, row.reset)
+            assert.are.equal(Style.DEFAULTS[key], Style.Get(key))
+            assert.are.equal("outline-neutral", row.reset:GetProp("variant"))
+        end
+        -- Accent is untouched.
+        assert.are.equal("azure", Style.Get("accent"))
+        assert.same({}, session:errors())
+    end)
+
+    it("refresh leaves a focused Secondary or Tertiary Input alone", function()
+        local _, ns, _, page = boot()
+        for _, key in ipairs({ "secondary", "tertiary" }) do
+            local input = page.state.rows[key].input
+            input:SetFocus()
+            input:SetValue("half typed")
+            ns.Modules.Style.Set(key, "#123456")
+            ns.Window.Refresh()
+            assert.are.equal("half typed", input:GetValue())
+            input:ClearFocus()
+            ns.Window.Refresh()
+            assert.are.equal("#123456", input:GetValue())
+        end
     end)
 
     it("draws the Button matrix: every variant in five columns with the documented forceStates", function()
@@ -363,8 +567,8 @@ describe("the Appearance page", function()
         local session, ns, _, page = boot()
         ns.Modules.Style.handle:Disable("test")
         ns.Window.Refresh()
-        for _, key in ipairs({ "accent", "surface" }) do
-            local row = page.state.rows[key]
+        for _, info in ipairs(ROWS) do
+            local row = page.state.rows[info.key]
             assert.is_true(row.input:IsDisabled())
             assert.is_true(row.picker:IsDisabled())
             assert.is_true(row.picker:GetAlpha() < 1)
@@ -372,13 +576,302 @@ describe("the Appearance page", function()
         end
         -- A disabled swatch ignores clicks.
         click(session, cellOf(page.state.rows.accent.picker, "forest"))
-        assert.are.equal("amber", ns.Modules.Style.Get("accent"))
-        assert.is_true(page.state.mode:IsDisabled())
+        assert.are.equal("azure", ns.Modules.Style.Get("accent"))
         assert.are.equal("The Style module is turned off, so its colors cannot change.", status(page))
         -- A click that slips through is refused and explained the same way.
         page.state.rows.accent.reset:SetDisabled(false)
         click(session, page.state.rows.accent.reset)
         assert.are.equal("The Style module is turned off, so its colors cannot change.", status(page))
         assert.same({}, session:errors())
+    end)
+end)
+
+-- The owner's request of 2026-12-19: the selected swatch shows the Corner Lock glow instead of the
+-- plain outline. Its color reads on the swatch it sits on; it stops when the selection moves, when
+-- the page hides and when the window hides, and starts again on show. The outline stays as the
+-- fallback when VCL.Glow is missing or Start fails.
+describe("the Appearance page's selection glow", function()
+    it("starts a Corner Lock glow on each selected swatch, with its own key and owner", function()
+        local session, _, _, page, calls = bootSpied()
+        for _, info in ipairs(ROWS) do
+            local row = page.state.rows[info.key]
+            local cell = glowCell(row.picker)
+            assert.is_not_nil(cell, info.key)
+            assert.are.equal(row.picker:GetSelected(), cell.vclName)
+            local started = startsOn(calls, cell)
+            assert.are.equal(1, #started, info.key)
+            assert.are.equal("corner-lock", started[1][2])
+            local opts = started[1][3]
+            assert.are.equal("vaultui-swatch-selected", opts.key)
+            assert.are.equal("VaultUI swatches", opts.owner)
+            assert.is_true(opts.color == "$foreground" or opts.color == "$background", tostring(opts.color))
+            assert.is_nil(outlineBox(row.picker), info.key .. ": no outline beside the glow")
+        end
+        assert.same({}, session:errors())
+    end)
+
+    it("stops the old glow when the selection moves, and leaves a steady selection alone", function()
+        local session, ns, _, page, calls = bootSpied()
+        local row = page.state.rows.accent
+        local azure = cellOf(row.picker, "azure")
+        clearCalls(calls)
+        ns.Window.Refresh()
+        assert.are.equal(0, #calls.Start, "a refresh with nothing changed starts nothing")
+        assert.are.equal(0, #calls.Stop)
+        click(session, cellOf(row.picker, "forest"))
+        assert.same({ azure, "vaultui-swatch-selected" }, calls.Stop[1])
+        local forest = cellOf(row.picker, "forest")
+        assert.are.equal(1, #startsOn(calls, forest))
+        assert.are.equal(forest, glowCell(row.picker))
+        assert.same({}, session:errors())
+    end)
+
+    -- Review of 2026-12-19: a disabled control does not move. With the Style module off the
+    -- pickers are disabled, so the selection shows as the still outline, not the Corner Lock glow.
+    it("a disabled picker (Style module off) runs no glow: its selection shows as the outline", function()
+        local session, ns, _, page, calls = bootSpied()
+        clearCalls(calls)
+        ns.Modules.Style.handle:Disable("test")
+        ns.Window.Refresh()
+        assert.are.equal(0, #calls.Start, "no glow starts on a disabled picker")
+        assert.are.equal(#ROWS, #calls.Stop, "each running glow stops")
+        for _, info in ipairs(ROWS) do
+            local picker = page.state.rows[info.key].picker
+            assert.is_true(picker:IsDisabled())
+            assert.is_nil(glowCell(picker), info.key)
+            assert.is_not_nil(picker:GetSelected(), info.key .. " keeps its selection")
+            assert.is_not_nil(outlineBox(picker), info.key .. " shows the outline")
+        end
+        clearCalls(calls)
+        ns.Window.Refresh()
+        assert.are.equal(0, #calls.Start, "a refresh while disabled starts nothing")
+        -- Enabled again (as SetDisabled(false) does when the module turns back on): the glow returns.
+        local picker = page.state.rows.accent.picker
+        picker:SetDisabled(false)
+        assert.are.equal(1, #calls.Start)
+        assert.is_not_nil(glowCell(picker))
+        assert.is_nil(outlineBox(picker))
+        assert.same({}, session:errors())
+    end)
+
+    it("a hex color selects no swatch: its glow stops and none starts", function()
+        local session, ns, _, page, calls = bootSpied()
+        local row = page.state.rows.secondary
+        local before = glowCell(row.picker)
+        clearCalls(calls)
+        ns.Modules.Style.Set("secondary", "#ff8800")
+        ns.Window.Refresh()
+        assert.same({ before, "vaultui-swatch-selected" }, calls.Stop[1])
+        assert.are.equal(0, #calls.Start)
+        assert.is_nil(glowCell(row.picker))
+        assert.is_nil(outlineBox(row.picker))
+        assert.same({}, session:errors())
+    end)
+
+    it("stops every glow when the page hides or the window hides, and starts them on show", function()
+        local session, ns, _, page, calls = bootSpied()
+        local cells = {}
+        for _, info in ipairs(ROWS) do
+            cells[info.key] = glowCell(page.state.rows[info.key].picker)
+        end
+        clearCalls(calls)
+        ns.Window.ShowPage("about")
+        assert.are.equal(#ROWS, #calls.Stop, "one Stop per picker as the page hides")
+        for _, info in ipairs(ROWS) do
+            assert.is_nil(glowCell(page.state.rows[info.key].picker))
+        end
+        clearCalls(calls)
+        ns.Window.ShowPage("appearance")
+        for _, info in ipairs(ROWS) do
+            assert.are.equal(1, #startsOn(calls, cells[info.key]), info.key .. " starts again")
+        end
+        clearCalls(calls)
+        ns.Window.Close()
+        assert.are.equal(#ROWS, #calls.Stop, "the window hiding hides the page")
+        clearCalls(calls)
+        ns.Window.Open()
+        assert.are.equal(#ROWS, #calls.Start)
+        assert.same({}, session:errors())
+    end)
+
+    -- Corner Lock's brackets sit on the cell's edge, 1.5 units out (size 0.75): their strokes lie
+    -- almost wholly on the page's $card around the cell, not on the cell. Every family's step 50 in
+    -- both modes: the color reads at 3:1 on that $card (WCAG's non-text contrast), and it is the end
+    -- that contrasts more with the card.
+    it("colors the glow so it reads at 3:1 on the $card around every family's swatch in both modes", function()
+        local session, ns, VCL, page, calls = bootSpied()
+        local row = page.state.rows.tertiary
+        local checked = 0
+        for _, mode in ipairs({ "dark", "light" }) do
+            ns.Modules.Style.Set("mode", mode)
+            for _, family in ipairs(VCL.Palette.Families()) do
+                clearCalls(calls)
+                ns.Modules.Style.Set("tertiary", family.name)
+                ns.Window.Refresh()
+                local cell = cellOf(row.picker, family.name)
+                assert.are.equal(cell, glowCell(row.picker), family.name)
+                local started = startsOn(calls, cell)
+                local color = started[#started] and started[#started][3].color or row.picker.vcl.glow.color
+                local tokens = VCL.ResolveStyle(VCL.GetGlobalStyle(), "Surface", {}).tokens
+                local cr, cg, cb = VCL.Color.Resolve("$card", tokens)
+                local function onCardOf(ref)
+                    local r, g, b = VCL.Color.Resolve(ref, tokens)
+                    return VCL.Color.Contrast(r, g, b, cr, cg, cb)
+                end
+                local r, g, b = VCL.Color.Resolve(color, tokens)
+                local onCard = VCL.Color.Contrast(r, g, b, cr, cg, cb)
+                assert.is_true(onCard >= 3, family.name .. " " .. mode .. ": " .. color .. " at " .. onCard .. ":1")
+                for _, other in ipairs({ "$foreground", "$background" }) do
+                    assert.is_true(onCardOf(color) >= onCardOf(other), family.name .. " " .. mode)
+                end
+                checked = checked + 1
+            end
+        end
+        assert.are.equal(#VCL.Palette.Families() * 2, checked)
+        assert.same({}, session:errors())
+    end)
+
+    -- The library reads the color once at Start, so a mode change, which changes what $foreground
+    -- resolves to, starts the glow again even though its reference is the same.
+    it("a mode change starts the glow again in the new mode's color", function()
+        local session, ns, VCL, page, calls = bootSpied()
+        local row = page.state.rows.accent
+        ns.Modules.Style.Set("accent", "wheat")
+        ns.Modules.Style.Set("mode", "dark")
+        ns.Window.Refresh()
+        local dark = row.picker.vcl.glow.rgb
+        clearCalls(calls)
+        ns.Modules.Style.Set("mode", "light")
+        ns.Window.Refresh()
+        local light = row.picker.vcl.glow.rgb
+        assert.are_not.same(dark, light)
+        assert.are.equal("wheat", row.picker:GetSelected())
+        local cell = cellOf(row.picker, "wheat")
+        assert.are.equal(1, #startsOn(calls, cell))
+        local tokens = VCL.ResolveStyle(VCL.GetGlobalStyle(), "Surface", {}).tokens
+        local r, g, b = VCL.Color.Resolve(startsOn(calls, cell)[1][3].color, tokens)
+        assert.same({ r, g, b }, light)
+        assert.same({}, session:errors())
+    end)
+
+    -- The owner's report of 2026-12-19: "The glow is not displaying on the secondary and background
+    -- colors that are selected" (it showed on Accent and Tertiary). The glow ran on all four; on
+    -- strawberry and neutral it was colored $background, chosen against the cell's fill, while its
+    -- brackets are drawn on the $card around the cell: 1.14:1 in dark mode, so it could not be seen.
+    -- Every picker must show a running Corner Lock that reads on the $card, after each of these.
+    it("all four pickers show a visible Corner Lock on their selection, whatever happened before", function()
+        local session, ns, VCL, page, calls = bootSpied()
+        local function check(how)
+            local tokens = VCL.ResolveStyle(VCL.GetGlobalStyle(), "Surface", {}).tokens
+            local cr, cg, cb = VCL.Color.Resolve("$card", tokens)
+            for _, info in ipairs(ROWS) do
+                local picker = page.state.rows[info.key].picker
+                local name = ns.Modules.Style.Get(info.key)
+                local cell = cellOf(picker, name)
+                local label = how .. ", " .. info.key .. " " .. tostring(name)
+                assert.are.equal(cell, glowCell(picker), label .. ": the glow is on the selection")
+                assert.is_nil(outlineBox(picker), label .. ": no outline")
+                -- Running: the last Start or Stop on that cell was a Start.
+                local last
+                for _, call in ipairs(calls.Start) do
+                    if call[1] == cell then
+                        last = call
+                    end
+                end
+                assert.is_not_nil(last, label .. ": started")
+                assert.are.equal("corner-lock", last[2], label)
+                local r, g, b = VCL.Color.Resolve(last[3].color, tokens)
+                local c = VCL.Color.Contrast(r, g, b, cr, cg, cb)
+                assert.is_true(c >= 3, label .. ": " .. last[3].color .. " at " .. c .. ":1 on $card")
+            end
+        end
+        for _, mode in ipairs({ "dark", "light" }) do
+            ns.Modules.Style.Set("mode", mode)
+            ns.Window.Refresh()
+            check(mode .. " after Open")
+            for _, info in ipairs(ROWS) do
+                click(session, cellOf(page.state.rows[info.key].picker, "forest"))
+                check(mode .. " after a pick in " .. info.key)
+                click(session, page.state.rows[info.key].reset)
+                check(mode .. " after a reset in " .. info.key)
+            end
+            ns.Window.Refresh()
+            check(mode .. " after Refresh")
+            ns.Window.ShowPage("fonts")
+            ns.Window.ShowPage("appearance")
+            check(mode .. " after the page hid and showed")
+            ns.Window.Close()
+            ns.Window.Open()
+            check(mode .. " after the window hid and showed")
+        end
+        assert.same({}, session:errors())
+    end)
+
+    -- Under reduced motion VCL.Glow builds every glow as a still border-glow: the selection still
+    -- shows, without movement. The page starts it again when reduced motion turns on or off.
+    it("under reduced motion the selection still shows, as the library's still glow", function()
+        local session, ns, VCL, page, calls = bootSpied()
+        local row = page.state.rows.accent
+        clearCalls(calls)
+        ns.Modules.Style.Set("reducedMotion", true)
+        ns.Window.Refresh()
+        assert.is_true(VCL.Animate.IsReducedMotion())
+        local cell = cellOf(row.picker, "azure")
+        assert.are.equal(1, #startsOn(calls, cell), "started again, now still")
+        assert.are.equal(cell, glowCell(row.picker))
+        assert.is_true(row.picker.vcl.glow.still)
+        assert.is_nil(outlineBox(row.picker))
+        clearCalls(calls)
+        ns.Modules.Style.Set("reducedMotion", false)
+        ns.Window.Refresh()
+        assert.are.equal(1, #startsOn(calls, cell), "and moving again")
+        assert.is_false(row.picker.vcl.glow.still)
+        assert.same({}, session:errors())
+    end)
+
+    it("falls back to the outline when VCL.Glow is missing", function()
+        local session = Harness.new()
+        session:boot({ "VaultComponentsLib", "VaultUI" })
+        local ns = session.ns.VaultUI
+        local VCL = session.env.LibStub("VaultComponentsLib-1.0")
+        local glow = VCL.Glow
+        VCL.Glow = nil
+        ns.Window.Open("appearance")
+        local row = ns.Window.Page("appearance").state.rows.accent
+        local azure = cellOf(row.picker, "azure")
+        assert.is_nil(glowCell(row.picker))
+        assert.same({ azure.vclX - 3, azure.vclY - 3, 26, 26 }, outlineBox(row.picker))
+        click(session, cellOf(row.picker, "forest"))
+        local forest = cellOf(row.picker, "forest")
+        assert.same({ forest.vclX - 3, forest.vclY - 3, 26, 26 }, outlineBox(row.picker))
+        VCL.Glow = glow
+        assert.same({}, session:errors())
+    end)
+
+    it("falls back to the outline when Start refuses (nil) or raises (reported)", function()
+        local session, _, VCL, page = bootSpied()
+        local row = page.state.rows.accent
+        local start = VCL.Glow.Start
+        VCL.Glow.Start = function()
+            return nil, "cap"
+        end
+        click(session, cellOf(row.picker, "forest"))
+        local forest = cellOf(row.picker, "forest")
+        assert.is_nil(glowCell(row.picker))
+        assert.same({ forest.vclX - 3, forest.vclY - 3, 26, 26 }, outlineBox(row.picker))
+        assert.same({}, session:errors())
+        VCL.Glow.Start = function()
+            error("glow broke")
+        end
+        click(session, cellOf(row.picker, "teal"))
+        local teal = cellOf(row.picker, "teal")
+        assert.is_nil(glowCell(row.picker))
+        assert.same({ teal.vclX - 3, teal.vclY - 3, 26, 26 }, outlineBox(row.picker))
+        assert.are.equal(1, #session:errors(), "the error is reported, not hidden")
+        -- Once Start works again, the glow replaces the outline.
+        VCL.Glow.Start = start
+        click(session, cellOf(row.picker, "azure"))
+        assert.are.equal(cellOf(row.picker, "azure"), glowCell(row.picker))
+        assert.is_nil(outlineBox(row.picker))
     end)
 end)

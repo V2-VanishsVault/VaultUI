@@ -39,13 +39,13 @@ The API is grouped into **surfaces** (ADR-0034): Commands, Components, Tokens an
 | `VCL.Button` | A button with a label. Variants: the filled tones `default` (primary), `secondary`, `tertiary`, `success`, `info`, `warning` and `destructive`; the tinted outlines `outline` (primary), `outline-primary`, `outline-secondary` and `outline-tertiary`; `outline-neutral` (and its older name `neutral`); `ghost` and `link`. Sizes `xs`, `sm`, `md`, `lg` and `xl` (22 to 44 units tall) |
 | `VCL.IconButton` | A square button showing one icon, with its label as a tooltip; the same variants and sizes as Button |
 | `VCL.Surface` | A box with a fill, a rounded frame and corners: `card`, `muted` (no frame), `popover`, `inset` or `window` |
-| `VCL.Text` | A font string with a size, tone and alignment; it shows secret text without reading it |
-| `VCL.Separator` | A thin horizontal or vertical line |
-| `VCL.Switch` | An on and off switch with an optional label |
+| `VCL.Text` | A font string with a size, tone and alignment; it shows secret text without reading it. Since 0.8, `variant = "heading"` makes a large heading in the `display` font, colored letter by letter from the primary to the secondary to the tertiary color, and `gradient` colors any text along your own colors ([ADR-0064](../../docs/decisions/ADR-0064-headings-header-gradient-and-mode-switch.md)). Since 0.8, `divider = true` draws a thin gradient line under the text, `dividerWidth` long, and its measured height includes it ([ADR-0066](../../docs/decisions/ADR-0066-title-band-per-hue-selected-item-gradient-and-heading-dividers.md)) |
+| `VCL.Separator` | A thin horizontal or vertical line. `variant = "glow"` (since 0.8) draws it in the primary color with a soft glow on both sides ([ADR-0063](../../docs/decisions/ADR-0063-the-vaultui-window-as-a-card.md)). `variant = "gradient"` (since 0.8) draws a 2-unit line through your `stops`, by default black, primary, secondary, tertiary and black; pass `on`, the surface under it, so that in light mode its ends fade into that surface ([ADR-0066](../../docs/decisions/ADR-0066-title-band-per-hue-selected-item-gradient-and-heading-dividers.md)) |
+| `VCL.Switch` | An on and off switch with an optional label. Since 0.8 it can carry icons (`onIcon`, `offIcon`), take the secondary color (`tone = "secondary"`) and come in a larger size `lg` ([ADR-0064](../../docs/decisions/ADR-0064-headings-header-gradient-and-mode-switch.md)) |
 | `VCL.Slider` | A horizontal slider with a minimum, maximum and step |
 | `VCL.Input` | A one-line text field, with a placeholder and an invalid look |
-| `VCL.Tabs` | A list of tabs, horizontal or vertical, in the `segmented` or `nav` look. It draws the list only; showing the matching content is up to you. Each tab is a `TabsTrigger` |
-| `VCL.ScrollArea` | A scrolling frame with its own thin scroll bar and the mouse wheel |
+| `VCL.Tabs` | A list of tabs, horizontal or vertical, in the `segmented` or `nav` look. It draws the list only; showing the matching content is up to you. Each tab is a `TabsTrigger`. Since 0.8 a vertical list's item can be a sub-item (`indent = 1`), drawn smaller and a little in, and one item can carry a quieter **mark** beside the selection (`SetMarked`, `GetMarked`), for example the section in view ([ADR-0065](../../docs/decisions/ADR-0065-section-links-corner-lock-selection-and-glow-fixes.md)). Since 0.8, `selectedGradient` fills the selected tab with a gradient instead of the wash and bar; the label is white or near-black, whichever reads 4.5:1, or set it with `selectedForeground`. `VCL.ReadableGradient(stops, { mode = "dark" })` gives the same choice for your own gradients ([ADR-0066](../../docs/decisions/ADR-0066-title-band-per-hue-selected-item-gradient-and-heading-dividers.md)) |
+| `VCL.ScrollArea` | A scrolling frame with its own thin scroll bar and the mouse wheel. Since 0.8, `scrollbar = "hover"` keeps the bar hidden until the pointer is over the area or the wheel scrolls it, then fades it out after the pointer leaves ([ADR-0068](../../docs/decisions/ADR-0068-a-scroll-bar-that-shows-on-hover.md)) |
 | `VCL.Select` | A dropdown (since 0.8): a trigger showing the chosen option and a chevron, and a list of options with optional groups. Each option can be drawn in its own font; one that cannot load shows "(not loaded)". Each row is a `SelectItem` |
 
 Every component (since 0.7) takes `forceStates`, which shows states such as `hover` as always on, for previews.
@@ -59,7 +59,7 @@ Since contract 0.8 the built-in **Base** style looks like the components on the 
 - **Frames:** buttons, fields, cards, the Select list and the switch have a rounded frame 1.5 UI units wide (the web's 2 px), rounded to whole screen pixels so it is crisp on every side at any UI scale.
 - **Filled buttons** have a radial-gradient face in their tone (the warning face uses the warning family's step 40 in both modes, as the website does), a frame one shade brighter, and a soft shadow in their own color. On hover a brighter face fades in over about a third of a second. While pressed the button darkens slightly and shrinks to 98%, and a light ripple spreads from the pointer, cut to the button's rounded shape.
 - **Outline and ghost buttons** tint with the primary color. **Fields** (Input, the Select trigger, `outline-neutral`) have a field fill, a frame in the `input` color and, when focused or open, a frame in the ring color with a soft ring around it.
-- **The Switch** is a recessed well in the primary color with a silver dome thumb that slides. **Tabs** select with a muted primary fill, the primary at 18% (segmented), or a bar on the leading edge and bold text (nav).
+- **The Switch** is a recessed well in the primary color with a thumb that slides. The thumb is spun aluminium, not the website's white dome ([ADR-0062](../../docs/decisions/ADR-0062-window-and-style-feedback-round.md)): fine machined rings, a sheen along the light's diagonal and a narrow bevel (a lit rim at the top left, a shaded one at the bottom right), all in steps of V2's neutral gray. **Tabs** select with a muted primary fill, the primary at 18% (segmented), or a bar on the leading edge and bold text (nav).
 - An invalid **Input** has a destructive frame and a soft destructive ring, focused or not.
 - A `border` host prop (or a `parts` border) sets the width and color of a framed component's frame, and a `shadow` preset name (`shadow = "floating"`) replaces a button's own tone shadow.
 - Under reduced motion the hover face switches at once and there is no shrink, ripple or slide.
@@ -92,9 +92,40 @@ local switch = VCL.Switch(parent, {
 })
 ```
 
+A light and dark mode switch, as VaultUI's title bar has (since 0.8): the thumb shows a sun in light mode and a moon in dark mode, and the well shows the other icon.
+
+```lua
+local mode = VCL.Switch(parent, {
+    size = "lg",
+    tone = "secondary",
+    onIcon = "moon",
+    offIcon = "sun",
+    checked = VCL.GetMode() == "dark",
+    onCheckedChange = function(switch, details)
+        VCL.SetMode(details.checked and "dark" or "light")
+    end,
+})
+```
+
+A heading in the owner's gradient, on a card (since 0.8). Pass `on` the color the text sits on, so that in light mode each color is darkened until it reads:
+
+```lua
+local title = VCL.Text(card, { text = "Bags", variant = "heading", on = "$card" })
+print(title:GetPlainText()) -- "Bags"; GetText returns the colored string
+```
+
+For a font string that is not a Text, `VCL.GradientText(text, stops, { on = "$background" })` returns the same colored string. Build it again after a mode or color change.
+
+The same heading with a divider under it, as wide as its column (since 0.8). Pass a new stops table when you change stops: the gradients are cached by table:
+
+```lua
+local title = VCL.Text(card, { text = "Bags", variant = "heading", on = "$card", divider = true, dividerWidth = 300 })
+local line = VCL.Separator(card, { variant = "gradient", length = 300, on = "$card" })
+```
+
 ### Icons
 
-Nine icons are drawn as lines, with no texture files, so they stay sharp at any size and follow the theme's colors like text: `x`, `check`, `minus`, `plus`, `chevron-up`, `chevron-down`, `chevron-left`, `chevron-right` and (since 0.8) `command`, the macOS ⌘ key, so text can show "⌘ + C" whatever the font. `VCL.IconNames()` lists them. Use one through IconButton:
+Eleven icons are drawn as lines, with no texture files, so they stay sharp at any size and follow the theme's colors like text: `x`, `check`, `minus`, `plus`, `chevron-up`, `chevron-down`, `chevron-left`, `chevron-right` and (since 0.8) `command`, the macOS ⌘ key, so text can show "⌘ + C" whatever the font, and `sun` and `moon` for a mode switch. `VCL.IconNames()` lists them. Use one through IconButton:
 
 ```lua
 VCL.IconButton(parent, { icon = "x", label = "Close", variant = "ghost", size = "sm", onClick = function() frame:Hide() end })
@@ -130,7 +161,7 @@ The slots are `surface`, `primary`, `highlight`, `secondary`, `tertiary`, `destr
 
 Each fill also gets opaque hover and pressed colors, `"$primary-hover"` and `"$primary-pressed"`, one and two steps further from its text color. Recipes use them instead of a see-through fill such as `"$primary/90"`, which would blend with whatever is behind the button. If a style sets a fill token by hand, it should set the two state tokens too.
 
-Since contract 0.8 a theme also holds the default look's own roles, built from the same slots: for each tone (`primary`, `secondary`, `tertiary`, `success`, `info`, `warning`, `destructive`) its button frame and face colors (`$primary-edge`, `$primary-face`, `$primary-face-glow` and so on, and `$primary-face-foreground` for the label), the face's gradient color (`$primary-face-tone`: the role itself, except warning's step 40), the tints (`$primary-tint`, `-hover`, `-pressed`, `-border`, `-foreground`, also for secondary and tertiary), the segmented tabs' fill (`$primary-muted`, `-hover`, `-pressed`), the field colors (`$field`, `$field-hover`, `$field-pressed`, `$field-disabled`, `$field-ring`), `$ghost-hover`, `$outline-border`, `$popover-ring`, `$hover-wash`, `$press-wash`, the switch's well and thumb colors, and `$ripple`. These roles are colors (`{ r, g, b, 1 }` tables) rather than palette names, so code that reads `theme.dark` must not assume every value is a string. `VCL.Color.MixSRGB` and `VCL.Color.MixOKLCH` are the two mixes that build them.
+Since contract 0.8 a theme also holds the default look's own roles, built from the same slots: for each tone (`primary`, `secondary`, `tertiary`, `success`, `info`, `warning`, `destructive`) its button frame and face colors (`$primary-edge`, `$primary-face`, `$primary-face-glow` and so on, and `$primary-face-foreground` for the label), the face's gradient color (`$primary-face-tone`: the role itself, except warning's step 40), the tints (`$primary-tint`, `-hover`, `-pressed`, `-border`, `-foreground`, also for secondary and tertiary), the segmented tabs' fill (`$primary-muted`, `-hover`, `-pressed`), the field colors (`$field`, `$field-hover`, `$field-pressed`, `$field-disabled`, `$field-ring`), `$ghost-hover`, `$outline-border`, `$popover-ring`, `$hover-wash`, `$press-wash`, the switch's well and thumb colors (and, since ADR-0064, the icon switch's: the secondary well, its icons and the dome thumb), and `$ripple`. These roles are colors (`{ r, g, b, 1 }` tables) rather than palette names, so code that reads `theme.dark` must not assume every value is a string. `VCL.Color.MixSRGB` and `VCL.Color.MixOKLCH` are the two mixes that build them.
 
 Any other color can become a family too. `VCL.RegisterColorFamily("myaddonbrand", "#ff8800")` builds 19 steps at that color's hue, with V2's lightness for each step, so `"myaddonbrand-65"` works like `"amber-65"` and the family can fill any theme slot. The hex color sets the hue, and its saturation peaks at the middle step. The palette sets the lightness, so a very light or very dark hex color looks darker or lighter on buttons than the hex itself. Start the name with your AddOn's name: every AddOn shares one list of families. `VCL.Palette` lists the families and looks up colors.
 
@@ -156,15 +187,18 @@ root = { paddingX = "4", radius = "md" }, label = { fontSize = "base" }
 
 ## Fonts
 
-Since contract 0.8 the library ships three font families and lets other AddOns add more ([ADR-0045](../../docs/decisions/ADR-0045-ship-open-licensed-fonts-unmodified-as-an-exception.md), [ADR-0046](../../docs/decisions/ADR-0046-a-core-font-set-in-the-library-and-a-curated-set-in-a-media-addon.md), [ADR-0047](../../docs/decisions/ADR-0047-a-font-manager-page-with-reload-based-disable-and-typed-import.md), [ADR-0052](../../docs/decisions/ADR-0052-remove-font-import-from-the-font-manager.md)). The files are open-licensed fonts, unchanged, from each family's own repository, with the licence beside them in `Media/Fonts/<Family>/` (see [THIRD-PARTY](../../docs/THIRD-PARTY.md)).
+Since contract 0.8 the library ships four font families and lets other AddOns add more ([ADR-0045](../../docs/decisions/ADR-0045-ship-open-licensed-fonts-unmodified-as-an-exception.md), [ADR-0046](../../docs/decisions/ADR-0046-a-core-font-set-in-the-library-and-a-curated-set-in-a-media-addon.md), [ADR-0047](../../docs/decisions/ADR-0047-a-font-manager-page-with-reload-based-disable-and-typed-import.md), [ADR-0052](../../docs/decisions/ADR-0052-remove-font-import-from-the-font-manager.md), [ADR-0067](../../docs/decisions/ADR-0067-overpass-public-sans-fira-code-and-fredoka.md)). The files are open-licensed fonts, unchanged, from each family's own repository, with the licence beside them in `Media/Fonts/<Family>/` (see [THIRD-PARTY](../../docs/THIRD-PARTY.md)).
 
 | Family key | Family | Weights | LibSharedMedia name | Group |
 | --- | --- | --- | --- | --- |
 | `atkinson-next` | Atkinson Hyperlegible Next | Regular, Bold | Vault Atkinson Next, Vault Atkinson Next Bold | clean |
 | `atkinson-mono` | Atkinson Hyperlegible Mono | Regular | Vault Atkinson Mono | mono |
 | `plex-condensed` | IBM Plex Sans Condensed | Bold | Vault Plex Condensed Bold | condensed |
+| `fredoka` | Fredoka | Medium (in the regular slot), SemiBold (in the bold slot) | Vault Fredoka, Vault Fredoka SemiBold | clean, headings only |
 
-The optional **VaultUI Media** AddOn adds 10 more files (Source Sans 3, Lexend, JetBrains Mono, Exo 2, Oxanium, Cinzel, and the other weights of Plex Condensed and Atkinson Mono) through `VCL.Fonts.AddCatalog`. A family split across the two AddOns is one family; without the media AddOn its missing weight uses the weight that is there.
+Fredoka has Latin letters only, so it is not registered on Russian, Korean or Chinese clients.
+
+The optional **VaultUI Media** AddOn adds 15 more files (Source Sans 3, Lexend, Overpass, Public Sans, Fira Code, Exo 2, Oxanium, Cinzel, and the other weights of Plex Condensed and Atkinson Mono) through `VCL.Fonts.AddCatalog`. A family split across the two AddOns is one family; without the media AddOn its missing weight uses the weight that is there.
 
 **Font tokens.** A style's `font` tokens name a family key, `"game"` (the game's own font, `STANDARD_TEXT_FONT`) or a font file path. Every library default is `"game"`, so the library's look does not change; VaultUI sets its own.
 
@@ -175,7 +209,7 @@ The optional **VaultUI Media** AddOn adds 10 more files (Source Sans 3, Lexend, 
 | `condensed` | numbers on bars |
 | `display` | headings |
 
-A text part's `font` takes a token name or a path. With `fontNormalize` on (the default), text sizes are multiplied by the family's `scale`, so swapping fonts keeps text about the same apparent size. If the game cannot load a font, the text falls back to the game font and the failing path is reported once per session.
+A text part's `font` takes a token name or a path. With `fontNormalize` on (the default), text sizes are multiplied by the family's `scale`, so swapping fonts keeps text about the same apparent size. If the game cannot load a font, the text falls back to the game font; the font is tried again after 1, 2, 4 and 8 seconds, and only a path that still fails is reported, once per session ([ADR-0061](../../docs/decisions/ADR-0061-a-font-that-fails-to-load-is-tried-again-before-it-is-reported.md)). Because the first use of a font file after a fresh client start can draw no text, the library loads every registered font file on a hidden font string at login, and repaints the first labels that use each file half a second later ([ADR-0062](../../docs/decisions/ADR-0062-window-and-style-feedback-round.md)). Since [ADR-0064](../../docs/decisions/ADR-0064-headings-header-gradient-and-mode-switch.md) that is per file, size and outline, and a label that is hidden at that moment is repainted once it shows.
 
 **`VCL.Fonts`** (contract: [Fonts.lua](contracts/Fonts.lua)):
 
@@ -199,7 +233,7 @@ Fonts register with LibSharedMedia when the library's files load, before any Add
 
 ## Textures, layers and animation
 
-The library ships its own small textures (`Media/Textures/`, drawn by `scripts/textures.ts`): white, gloss, bevel-highlight, bevel-shade, inner-shadow, soft-radial, radial-cone, soft-shadow, noise, stripes, rounded rectangles for each corner radius, pill caps, and (since 0.8) small sprites the bar effects and glows use, such as glow-core, ring-soft, sheen-band and flow-noise. Since 0.8 there are also the default look's textures: the button face ramps (`face-a`, `face-b`, `face-c` and their `face-hover-` partners), the switch thumb (`thumb-body-inner`, `thumb-body-outer`, `thumb-dome`) and well (`well-shade`), the outline rings `focus-ring` and `field-ring`, and `round-10`. The library's textures must stay under 320 KiB (327,680 bytes; today 46 files, 304,508 bytes), so larger art goes into an optional media AddOn ([ADR-0048](../../docs/decisions/ADR-0048-texture-budgets-a-media-addon-and-a-bar-kind.md), raised by [ADR-0057](../../docs/decisions/ADR-0057-vaultcomponentslibs-default-look-follows-the-vanishs-vault-web-components.md)). An outline texture's manifest entry, and its `VCL.TextureList` entry, has `stroke`: its stroke width in texels. Each is a white shape whose strength is in its alpha. The game tints it with a vertex color and stacks it with a blend mode, so one set serves every color and theme: there is no need to bake a 3D look into a colored texture. They are also registered with LibSharedMedia as "Vault Gloss", "Vault Noise" and so on.
+The library ships its own small textures (`Media/Textures/`, drawn by `scripts/textures.ts`): white, gloss, bevel-highlight, bevel-shade, inner-shadow, soft-radial, radial-cone, soft-shadow, noise, stripes, rounded rectangles for each corner radius, pill caps, and (since 0.8) small sprites the bar effects and glows use, such as glow-core, ring-soft, sheen-band and flow-noise. Since 0.8 there are also the default look's textures: the button face ramps (`face-a`, `face-b`, `face-c` and their `face-hover-` partners), the switch thumb (`thumb-brushed`, `thumb-sheen`, `thumb-bevel-light`, `thumb-bevel-shade`) and well (`well-shade`), the outline rings `focus-ring` and `field-ring`, and `round-10`. The library's textures must stay under 320 KiB (327,680 bytes; today 47 files, 320,910 bytes), so larger art goes into an optional media AddOn ([ADR-0048](../../docs/decisions/ADR-0048-texture-budgets-a-media-addon-and-a-bar-kind.md), raised by [ADR-0057](../../docs/decisions/ADR-0057-vaultcomponentslibs-default-look-follows-the-vanishs-vault-web-components.md)). An outline texture's manifest entry, and its `VCL.TextureList` entry, has `stroke`: its stroke width in texels. Each is a white shape whose strength is in its alpha. The game tints it with a vertex color and stacks it with a blend mode, so one set serves every color and theme: there is no need to bake a 3D look into a colored texture. They are also registered with LibSharedMedia as "Vault Gloss", "Vault Noise" and so on.
 
 A recipe part draws them as `layers` above its fill:
 
@@ -261,7 +295,7 @@ VCL.Animate.Fade(frame, 0, 1, { duration = "fast" })
 
 Since contract 0.8, Animate also has:
 
-- **`kind = "scroll"`**: moves a texture's coordinates by `u` and `v` each cycle, for flowing fills. The texture must use wrap mode `"REPEAT"`. If the client refuses this animation type, or makes one without `SetOffset` (Forever 1.60.1 build 71542 does), `Play` returns nil without an error, and so does every scroll after it. Probe A1 on VaultUI's Testing page shows the client's answer.
+- **`kind = "scroll"`**: moves a texture's coordinates by `u` and `v` each cycle, for flowing fills. The texture must use wrap mode `"REPEAT"`. If the client refuses this animation type, or makes one without `SetOffset` (Forever 1.60.1 build 71542 does), `Play` returns nil without an error, and so does every scroll after it. Probe A1 on VaultUI's Testing page shows the client's answer. The library's own glows still move on such a client: inside the library, one shared ticker moves their texture coordinates while they show ([ADR-0065](../../docs/decisions/ADR-0065-section-links-corner-lock-selection-and-glow-fixes.md)). That ticker is not public.
 - **`VCL.Animate.Group(region, specs, opts)`**: several animations in one AnimationGroup, for example a slide and a fade together.
 - **`ambient`** and **`rest`**: a background loop. Under reduced motion it stops and leaves the region still at its `rest` alpha.
 - **`startDelay`**: seconds to wait once before the first cycle, on a timer that `Stop` cancels.
@@ -300,6 +334,7 @@ VCL.Glow.Stop(button)
 - A **gate** shows or hides a glow by a boolean that may be secret, without reading it (`VCL.Secrets.GateAlpha`). A plain false also stops the animations.
 - Caps: 40 glows per owner and 120 in all; `Start` returns nil and `"cap"`, `"needs-media"` or `"unknown"`.
 - Under reduced motion every glow shows as a still border glow.
+- `opts.replay` (seconds, since 0.8) repeats `flash` every `replay` seconds while shown, for previews; other effects ignore it. A glow with no color of its own uses `$primary`.
 
 Two helpers came with them in `VCL.Secrets`: `GateAlpha(container, value)` shows or hides a container by a boolean that may be secret, and `HasSecretAlpha(region)` says whether a region's alpha has become secret, so it is never read.
 

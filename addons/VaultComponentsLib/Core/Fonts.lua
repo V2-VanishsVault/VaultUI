@@ -25,6 +25,13 @@
 -- all of them, ruRU clients only files with Cyrillic, and koKR, zhCN and zhTW clients none. The
 -- language mask handed to LSM is Western (128), plus ruRU (2) for a file with Cyrillic.
 -- .luacheckrc lists neither yet (not this unit's file); the build report asks for both entries.
+--
+-- The warm-up: once the player has logged in (PLAYER_LOGIN, or at once when IsLoggedIn() is already
+-- true), every registered file is set on a hidden font string of our own, with some text, so the
+-- client loads each file before a widget uses it. On a fresh client start the first SetFont of an
+-- Atkinson file failed (ADR-0061) or drew no text. A file registered later (a pack added after
+-- login, a family enabled) is warmed when it registers. The warm-up never reports: a failure there
+-- is expected at worst, and the painter's retry covers a real one.
 -- luacheck: globals VaultComponentsLibDB, read globals GetLocale
 local addonName, ns = ...
 local VCL = ns.VCL
@@ -50,6 +57,10 @@ local reported = {} -- reported[message] = true: each report once per session
 local db -- VaultComponentsLibDB.fonts once ready
 local statusCache = {} -- statusCache[familyKey] = "unknown" | "refused": Status's file checks
 local probe -- the hidden FontString Validate uses
+local loggedIn = false -- the client can load fonts: PLAYER_LOGIN has fired
+local warmHolder -- the hidden frame that holds the warm-up font strings
+local warmPool = {} -- warmPool[path] = the font string that path was warmed on, once per session
+local WARM_TEXT = "Aa"
 
 Fonts.loadPath = nil
 
@@ -84,13 +95,50 @@ local function isDisabled(key)
     return db ~= nil and db.disabled[key] == true
 end
 
+-- Sets one registered, enabled, usable file on a hidden font string of our own, with text, once
+-- per session. Under pcall and never reported (see the top of this file).
+local function warmFile(file)
+    if not loggedIn or not file.registered or isDisabled(file.family) or not usableFile(file.cyrillic) then
+        return
+    end
+    local path = file.path
+    if warmPool[path] then
+        return
+    end
+    if not warmHolder then
+        local ok, holder = pcall(CreateFrame, "Frame")
+        if not ok or not holder then
+            return
+        end
+        holder:Hide()
+        warmHolder = holder
+    end
+    local ok, fontString = pcall(warmHolder.CreateFontString, warmHolder, nil, "ARTWORK")
+    if not ok or not fontString then
+        return
+    end
+    warmPool[path] = fontString
+    local set, result = pcall(fontString.SetFont, fontString, path, 12, "")
+    if set and result ~= false then
+        pcall(fontString.SetText, fontString, WARM_TEXT)
+    end
+end
+
+local function warmAll()
+    for _, file in pairs(files) do
+        warmFile(file)
+    end
+end
+
 -- Registers one file when its family is enabled and the file is usable; Media.Register checks
--- IsKnownFile first, so LSM is never called for an unknown file.
+-- IsKnownFile first, so LSM is never called for an unknown file. A file that registers after the
+-- login is warmed at once.
 local function registerFile(file)
     if file.registered or not db or isDisabled(file.family) or not usableFile(file.cyrillic) then
         return file.registered
     end
     file.registered = ns.Media.Register("font", file.name, file.path, maskOf(file.cyrillic))
+    warmFile(file)
     return file.registered
 end
 
@@ -405,6 +453,27 @@ else
             self:UnregisterEvent("ADDON_LOADED")
             ready("addon-loaded")
         end
+    end)
+end
+
+-- The warm-up waits for the login: fonts are not reliably loadable before it. When VCL loads after
+-- the login (on demand), IsLoggedIn() is already true and the warm-up runs now.
+local function login()
+    if loggedIn then
+        return
+    end
+    loggedIn = true
+    warmAll()
+end
+
+if IsLoggedIn and IsLoggedIn() then
+    login()
+else
+    local loginEvents = CreateFrame("Frame")
+    loginEvents:RegisterEvent("PLAYER_LOGIN")
+    loginEvents:SetScript("OnEvent", function(self)
+        self:UnregisterEvent("PLAYER_LOGIN")
+        login()
     end)
 end
 

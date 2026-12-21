@@ -9,6 +9,9 @@
 --       size = "sm" | "md",
 --       width = 300, itemWidth = 80,                   -- optional (see the contract)
 --       disabled = false,
+--       marked = nil,                                  -- since 0.8: the marked value (SetMarked)
+--       selectedGradient = { { "$primary", 0 }, { "#000000", 1 } }, -- since 0.8: behind the selected item
+--       selectedForeground = nil,                      -- since 0.8: its label color (default: chosen)
 --       onValueChange = function(tabs, details) end,   -- details = { value, previous }
 --   })
 --
@@ -22,6 +25,25 @@
 -- `indicator` part ({ color, thickness }, Base's selected nav trigger) is a bar on its leading
 -- edge: the left edge of a vertical list's trigger, 6 units in from top and bottom; the bottom
 -- edge of a horizontal one, in by its paddingX.
+--
+-- Since contract 0.8, sub-items and the mark (the window's section links):
+-- - An item's `indent` (1 = one level in, default 0; above 1 is 1; not a number is reported and
+--   is 0) goes to its trigger as the `indent` prop, in vertical lists only (a horizontal list
+--   gives every trigger 0). The layout moves a trigger in by its root part's `indent` (a space
+--   token) and narrows it by the same.
+-- - Tabs:SetMarked(value) marks one item, a second, quieter selection independent of the value.
+--   The marked trigger gets `marked = true` (the others false) as a prop, so recipes style it
+--   with `when = { marked = true }`. The mark is props.marked; it never calls back.
+--
+-- Since contract 0.8, a gradient behind the selected item (the window's sidebar):
+-- - `selectedGradient`, a list of { color, position } (VCL.Separator's stops), fills the selected
+--   trigger left to right, under its label, in place of the recipe's selected fill and its
+--   indicator (the trigger's root part gets the gradient as its `gradient`, so its mask rounds it
+--   and Paint draws it). Any variant and orientation. false or nil: today's look.
+-- - The label: `selectedForeground` (a color reference) when given, used as it is; else
+--   VCL.ReadableGradient chooses white or a near-black that reads 4.5:1 on every point of the
+--   gradient, and darkens the gradient's stops in OKLCH until white does when neither reads. The
+--   choice is made once per stops list and token set (mode, palette, style).
 local _, ns = ...
 local VCL = ns.VCL
 if not VCL then
@@ -29,7 +51,7 @@ if not VCL then
 end
 
 local Style, Widget, Paint = ns.Style, ns.Widget, ns.Paint
-local max = math.max
+local max, min = math.max, math.min
 
 local VERTICAL_WIDTH = 160
 local HEADING_HEIGHT = 24
@@ -49,6 +71,37 @@ end
 local function triggerEnabled(trigger)
     local item = trigger.vcl.item
     return not isDisabled(trigger.vcl.tabs) and not (item and item.disabled == true)
+end
+
+-- The trigger's indent level for its item: 0 or 1, and 0 in a horizontal list. Reports a value that
+-- is not a number (once per build, with the item's index).
+local function indentOf(tabs, item, index)
+    local raw = item.indent
+    if raw == nil then
+        return 0
+    end
+    local n = ns.Secrets.Number(raw)
+    if type(n) ~= "number" then
+        ns.Report("VCL.Tabs: item " .. index .. " indent must be a number")
+        return 0
+    end
+    if not isVertical(tabs) or n < 1 then
+        return 0
+    end
+    return 1
+end
+
+-- Copies the mark onto each trigger's `marked` prop. A change clears that trigger's cache; the
+-- caller repaints.
+local function syncMarks(tabs)
+    local marked = tabs.vcl.props.marked
+    for _, trigger in ipairs(tabs.vcl.triggers) do
+        local on = marked ~= nil and trigger.vcl.item.value == marked
+        if trigger.vcl.props.marked ~= on then
+            trigger.vcl.props.marked = on
+            trigger.vcl.cache = {}
+        end
+    end
 end
 
 -- Enables or disables each trigger. A disabled item shows the trigger's disabled state; a disabled
@@ -73,6 +126,14 @@ end
 
 -- Checks onValueChange as Button checks onClick (ADR-0008): a wrong value is reported and leaves the
 -- list disabled; a command nobody has registered yet leaves it disabled until it is registered.
+-- Reports a selectedGradient that is not a list of { color, position } (since contract 0.8).
+local function checkGradient(props)
+    local stops = props.selectedGradient
+    if stops ~= nil and stops ~= false and not ns.GradientStops(stops) then
+        ns.Report("VCL.Tabs: selectedGradient must be a list of { color, position } (positions 0 to 1)")
+    end
+end
+
 local function checkBehaviour(tabs)
     local state = tabs.vcl
     local prop = state.props.onValueChange
@@ -114,12 +175,18 @@ local function firstEnabled(tabs)
     return nil
 end
 
--- Keeps props.value when an item has it, else picks the first enabled item. No callback.
+-- Keeps props.value when an item has it, else picks the first enabled item. Drops a mark no item
+-- has (since contract 0.8). No callback.
 local function settleValue(tabs)
     local props = tabs.vcl.props
     if not hasValue(tabs, props.value) then
         props.value = firstEnabled(tabs)
     end
+    -- A secret mark cannot be compared, so it is dropped like an unknown one (ADR-0016).
+    if ns.Secrets.IsSecret(props.marked) or (props.marked ~= nil and not hasValue(tabs, props.marked)) then
+        props.marked = nil
+    end
+    syncMarks(tabs)
 end
 
 -- The indicator bar (since contract 0.8): a texture on the trigger, created on first use, at
@@ -160,16 +227,78 @@ local function paintIndicator(trigger, part, tokens, paddingX)
     bar:Show()
 end
 
+-- The selected gradient for a trigger's list and tokens (since contract 0.8): { ref, fg } with a
+-- gradient reference for the box and the label color, or nil when the list has none or its stops
+-- do not resolve. Cached per stops list, foreground and token set, so the gradient model (cached
+-- by Gradient.Resolve on the reference) stays the same and the canvas skips unchanged paints.
+local function selectedPaint(tabs, tokens)
+    local props = tabs.vcl.props
+    local stops = props.selectedGradient
+    if type(stops) ~= "table" then
+        return nil
+    end
+    local fgRef = props.selectedForeground
+    local cache = tabs.vcl.selectedCache
+    if not cache or cache.stops ~= stops or cache.fgRef ~= fgRef then
+        cache = { stops = stops, fgRef = fgRef, byTokens = setmetatable({}, { __mode = "k" }) }
+        tabs.vcl.selectedCache = cache
+    end
+    local entry = cache.byTokens[tokens]
+    if entry == nil then
+        entry = false
+        local fr, fg, fb
+        if fgRef ~= nil then
+            fr, fg, fb = ns.Color.Resolve(fgRef, tokens)
+        end
+        local result
+        if fr then
+            -- The caller's color: the stops are drawn as given.
+            result = ns.ReadableGradient(stops, tokens, 0)
+        else
+            result = ns.ReadableGradient(stops, tokens)
+            if result then
+                fr, fg, fb = result.foreground[1], result.foreground[2], result.foreground[3]
+            end
+        end
+        if result then
+            local list = {}
+            for i, st in ipairs(result.stops) do
+                list[i] = { color = { st[1], st[2], st[3], st[4] }, pos = st[5] }
+            end
+            entry = { ref = { kind = "linear", angle = 90, stops = list }, fg = { fr, fg, fb } }
+        end
+        cache.byTokens[tokens] = entry
+    end
+    return entry or nil
+end
+
+-- A copy of a resolved root part with the selected gradient as its fill (the resolved part is
+-- cached and shared, so it is never changed in place).
+local function withGradient(root, ref)
+    local out = {}
+    for k, v in pairs(root) do
+        out[k] = v
+    end
+    out.gradient = ref
+    return out
+end
+
 -- Paints one trigger: its box, height and label. Its width is the list's to set (layout); the
 -- trigger records its natural width (label plus padding) for that.
 local function applyTrigger(trigger, resolved)
     local state = trigger.vcl
     local tokens = resolved.tokens
     local root = resolved.parts.root or {}
+    -- The selected gradient (since contract 0.8) replaces the selected fill and the indicator.
+    local gradient = trigger:HasState("selected") and selectedPaint(state.tabs, tokens) or nil
+    if gradient then
+        root = withGradient(root, gradient.ref)
+    end
     Paint.ApplyBox(state.box, root, tokens)
     trigger:SetHeight(Style.Scale(tokens, "size", root.height) or 26)
     local paddingX = Style.Scale(tokens, "space", root.paddingX) or 0
     state.paddingX = paddingX
+    state.indentX = Style.Scale(tokens, "space", root.indent) or 0
 
     local label = state.label
     -- Measured with its left anchor only: anchored to both sides, the label would be as wide as
@@ -191,7 +320,16 @@ local function applyTrigger(trigger, resolved)
     end
     label:SetPoint("RIGHT", trigger, "RIGHT", -paddingX, 0)
     state.naturalWidth = textWidth + 2 * paddingX
-    paintIndicator(trigger, resolved.parts.indicator, tokens, paddingX)
+    if gradient then
+        label:SetTextColor(gradient.fg[1], gradient.fg[2], gradient.fg[3], 1)
+        paintIndicator(trigger, nil, tokens, paddingX)
+    else
+        paintIndicator(trigger, resolved.parts.indicator, tokens, paddingX)
+    end
+    -- A gradient canvas drawn before the list gave the trigger its width waits for one: the list
+    -- paints the trigger again after its layout.
+    local canvas = state.box.gradientCanvas
+    state.gradientWaits = gradient ~= nil and canvas ~= nil and canvas.size == nil or nil
 end
 
 local function onTriggerClick(trigger)
@@ -245,14 +383,21 @@ local function newTrigger(tabs)
     return trigger
 end
 
--- Copies the props a trigger takes from its list. Set field by field (SetProps cannot clear a
--- field), then the cache is cleared so the next paint resolves again.
-local function syncTriggerProps(tabs, trigger)
+-- Copies the props a trigger takes from its list and item. Set field by field (SetProps cannot
+-- clear a field), then the cache is cleared so the next paint resolves again. `marked` is
+-- syncMarks's.
+local function syncTriggerProps(tabs, trigger, indent)
     local from, to = tabs.vcl.props, trigger.vcl.props
     to.variant = from.variant
     to.size = from.size
     to.orientation = from.orientation
     to.host = from.host
+    if indent ~= nil then
+        to.indent = indent
+    end
+    if to.marked == nil then
+        to.marked = false
+    end
     trigger.vcl.cache = {}
 end
 
@@ -303,7 +448,7 @@ local function buildItems(tabs)
                 state.pool[n] = trigger
             end
             trigger.vcl.item = item
-            syncTriggerProps(tabs, trigger)
+            syncTriggerProps(tabs, trigger, indentOf(tabs, item, index))
             local label = item.label
             if not ns.Secrets.IsSecret(label) and label == nil then
                 label = item.value
@@ -349,14 +494,23 @@ local function layoutVertical(tabs, inset, gap, headingPart, tokens)
     local state, props = tabs.vcl, tabs.vcl.props
     local width = props.width or VERTICAL_WIDTH
     local inner = max(0, width - 2 * inset)
-    -- Headings line up with the triggers' label padding.
-    local paddingX = state.triggers[1] and state.triggers[1].vcl.paddingX or 0
+    -- Headings line up with the top-level triggers' label padding (a sub-item's is its own).
+    local first = state.triggers[1]
+    for _, trigger in ipairs(state.triggers) do
+        if (trigger.vcl.props.indent or 0) == 0 then
+            first = trigger
+            break
+        end
+    end
+    local paddingX = first and first.vcl.paddingX or 0
     local y = inset
     for i, entry in ipairs(state.order) do
         if entry.vcl then
-            entry:SetWidth(inner)
+            -- A sub-item (since contract 0.8) moves in by its indent and narrows by the same.
+            local indentX = min(entry.vcl.indentX or 0, inner)
+            entry:SetWidth(inner - indentX)
             entry:ClearAllPoints()
-            entry:SetPoint("TOPLEFT", tabs, "TOPLEFT", inset, -y)
+            entry:SetPoint("TOPLEFT", tabs, "TOPLEFT", inset + indentX, -y)
             y = y + entry:GetHeight()
         else
             if headingPart then
@@ -396,6 +550,13 @@ local function apply(tabs, resolved)
     else
         layoutHorizontal(tabs, inset, gap)
     end
+    -- Now that the triggers have their sizes, a selected gradient that could not be measured
+    -- before is drawn (since contract 0.8).
+    for _, trigger in ipairs(state.triggers) do
+        if trigger.vcl.gradientWaits then
+            Widget.Refresh(trigger)
+        end
+    end
 end
 
 local methods = {}
@@ -434,6 +595,25 @@ function methods:SetOnValueChange(action)
     syncEnabled(self)
 end
 
+--- Marks one item, or clears the mark with nil (since contract 0.8). A value no item has is
+--- ignored. Never calls back.
+function methods:SetMarked(value)
+    local props = self.vcl.props
+    if ns.Secrets.IsSecret(value) or (value ~= nil and not hasValue(self, value)) then
+        return
+    end
+    if props.marked == value then
+        return
+    end
+    props.marked = value
+    syncMarks(self)
+    Widget.Refresh(self)
+end
+
+function methods:GetMarked()
+    return self.vcl.props.marked
+end
+
 --- Creates a Tabs widget. See the header comment for props.
 function VCL.Tabs(parent, props)
     props = props or {}
@@ -453,8 +633,15 @@ function VCL.Tabs(parent, props)
                 syncTriggerProps(self, trigger)
             end
         end
-        if changes.value ~= nil then
+        if changes.value ~= nil or ns.Secrets.IsSecret(changes.marked) or changes.marked ~= nil then
             settleValue(self)
+        end
+        if changes.selectedGradient ~= nil or changes.selectedForeground ~= nil then
+            checkGradient(self.vcl.props)
+            -- The triggers' cached looks do not know the list's gradient: paint them again.
+            for _, trigger in ipairs(self.vcl.triggers) do
+                trigger.vcl.cache = {}
+            end
         end
         syncEnabled(self)
     end
@@ -463,6 +650,7 @@ function VCL.Tabs(parent, props)
     end
 
     checkBehaviour(tabs)
+    checkGradient(props)
     buildItems(tabs)
     syncEnabled(tabs)
     Widget.Refresh(tabs)

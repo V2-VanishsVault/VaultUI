@@ -9,7 +9,7 @@ ns.VERSION = VERSION
 -- Plugin API version. 0.x may break in any release; 1.0 arrives with the first public release.
 -- Minor: additions. Major: breaking changes.
 ns.API_MAJOR = 0
-ns.API_MINOR = 2
+ns.API_MINOR = 3
 
 -- What VaultUI.Has(feature) reports. Add a feature here when it ships; never remove one in a minor.
 ns.FEATURES = {
@@ -28,10 +28,23 @@ ns.VCL = VCL
 
 -- The library contract the window needs, and the parts of it that are checked at load. The .toc
 -- names no version, so an older VaultComponentsLib folder still loads. A release version cannot
--- be compared yet (an unreleased library reports "0.0.0"), so the check looks for the contract
--- 0.7 API itself. ns.VCL_TOO_OLD is nil when the library is new enough, else the version found.
-ns.VCL_CONTRACT = "0.7"
+-- be compared yet (an unreleased library reports "0.0.0"), so the check looks for the API itself.
+-- ns.VCL_TOO_OLD is nil when the library is new enough, else the version found.
+--
+-- Contract 0.8 because VaultUI uses its additions: the Select component and VCL.IsPopupOpen and
+-- VCL.ClosePopups (the Fonts and Components pages, Escape over an open list; ADR-0054), VCL.Fonts
+-- (the Style module's font settings, the Fonts page), VCL.Textures.AddPack (the Textures page's
+-- packs), VCL.BarEffects and VCL.Glow (the Motion page), the web look (ADR-0057): Color.MixOKLCH
+-- (the Textures page's bevels) and the theme roles the window's buttons, swatch button and fields
+-- are painted with, and the gradients of ADR-0066: VCL.ReadableGradient stands for the Tabs'
+-- selectedGradient (the selected navigation item), the Text divider and the Separator's gradient
+-- variant, which came with it. A role or a prop cannot be checked as a function, so a function
+-- from the same amendment stands for them. Headings no longer use VCL.GradientText (plain since
+-- the owner's request of 2026-12-20), so it is not checked.
+ns.VCL_CONTRACT = "0.8"
+-- Dotted names are a function inside one of the library's tables.
 local VCL_NEEDS = {
+    -- Contract 0.7.
     "Surface",
     "Text",
     "Separator",
@@ -43,14 +56,33 @@ local VCL_NEEDS = {
     "Input",
     "IsRestricted",
     "AfterRestrictions",
+    -- Contract 0.8.
+    "Select",
+    "IsPopupOpen",
+    "ClosePopups",
+    "Color.MixOKLCH",
+    "Fonts.Status",
+    "Textures.AddPack",
+    "BarEffects.Attach",
+    "Glow.Start",
+    "ReadableGradient",
 }
+
+local function has(name)
+    local owner, member = string.match(name, "^(%a+)%.(%a+)$")
+    if owner then
+        local t = VCL[owner]
+        return type(t) == "table" and type(t[member]) == "function"
+    end
+    return type(VCL[name]) == "function"
+end
 
 local function vclTooOld()
     if type(VCL) ~= "table" then
         return true
     end
     for _, name in ipairs(VCL_NEEDS) do
-        if type(VCL[name]) ~= "function" then
+        if not has(name) then
             return true
         end
     end

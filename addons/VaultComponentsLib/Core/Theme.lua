@@ -414,7 +414,41 @@ local OTHER_ROLES = {
     "press-wash",
     "ripple",
 }
-local THUMB_ROLES = { "switch-thumb-border", "switch-thumb-dark", "switch-thumb", "switch-thumb-light" }
+local THUMB_ROLES = {
+    "switch-thumb-border",
+    "switch-thumb-dark",
+    "switch-thumb",
+    "switch-thumb-light",
+    -- The aluminium thumb's sheen and narrow bevel (lit rim, shaded rim).
+    "switch-thumb-sheen",
+    "switch-thumb-bevel-light",
+    "switch-thumb-bevel-shade",
+}
+-- The icon switch (since contract 0.8): the vanishs-vault icon switch's colors. The secondary
+-- tone's well, from the secondary slot's family, the same in both modes (step pairs and the weight
+-- on the first, as SWITCH); the icon in the well, neutral-95 at WELL_ICON_ALPHA over the well it
+-- sits on, for each tone (opaque, so the strokes' overlaps never show); the dome thumb
+-- (neutral-90), its border (white 72% over the dome darkened 8%) and its icon (neutral-35).
+local SWITCH_SECONDARY = {
+    ["switch-well-secondary"] = { "45", "25", 0.55 },
+    ["switch-well-secondary-border"] = { "50", "40", 0.55 },
+    ["switch-well-secondary-on"] = { "40", "20", 0.60 },
+    ["switch-well-secondary-on-border"] = { "45", "35", 0.60 },
+}
+local WELL_ICON_ALPHA = 0.58
+local ICON_SWITCH_ROLES = {
+    "switch-well-secondary",
+    "switch-well-secondary-border",
+    "switch-well-secondary-on",
+    "switch-well-secondary-on-border",
+    "switch-well-icon",
+    "switch-well-icon-on",
+    "switch-well-icon-secondary",
+    "switch-well-icon-secondary-on",
+    "switch-icon-thumb",
+    "switch-icon-thumb-border",
+    "switch-thumb-icon",
+}
 -- Where the label sits on the resting face: r = 0.806 on the face's ellipse, between its 58%
 -- stop (F-35) and its 100% stop (F-25), (0.806 - 0.58) / 0.42 of the way to F-25.
 local LABEL_BACKDROP = 0.538
@@ -436,6 +470,7 @@ append(Theme.DERIVED, MUTED_ROLES)
 append(Theme.DERIVED, OTHER_ROLES)
 append(Theme.DERIVED, SWITCH_WELLS)
 append(Theme.DERIVED, THUMB_ROLES)
+append(Theme.DERIVED, ICON_SWITCH_ROLES)
 
 -- r, g, b of a palette reference or an { r, g, b } table.
 local function rgb(ref)
@@ -584,10 +619,37 @@ function Theme.Derive(values, slots, mode)
         local def = SWITCH[mode][role]
         values[role] = mixOKLCH(F .. "-" .. def[1], F .. "-" .. def[2], def[3])
     end
-    values["switch-thumb-border"] = mixOKLCH("white", "neutral-80", 0.72)
-    values["switch-thumb-dark"] = asTable("neutral-80")
-    values["switch-thumb"] = asTable("neutral-90")
-    values["switch-thumb-light"] = asTable("neutral-95")
+    -- The aluminium thumb, lit from the top left, every role a step of V2's neutral family. The
+    -- face is a mid-light gray (base 65, rings 80 in dark mode), not the web's near-white thumb,
+    -- so the lit rim (90) reads as a light tone of the same metal and not as a white edge (the
+    -- owner: a white rim is "too washed out and not part of the object"). The sheen (85) stays
+    -- below the rim, so the rim shows where the sheen's wedge meets it. The frame (55) is darker
+    -- than the rings, so the lit rim inside it shows; the shaded rim (45) is a darker tone of the
+    -- metal, never black. Light mode is a step lighter (base 70, frame 60, shaded rim 50), as a
+    -- light page shades more softly.
+    values["switch-thumb-border"] = asTable(light and "neutral-60" or "neutral-55")
+    values["switch-thumb-dark"] = asTable(light and "neutral-70" or "neutral-65")
+    values["switch-thumb"] = asTable("neutral-80")
+    values["switch-thumb-light"] = asTable(light and "neutral-90" or "neutral-85")
+    values["switch-thumb-sheen"] = asTable("neutral-85")
+    values["switch-thumb-bevel-light"] = asTable("neutral-90")
+    values["switch-thumb-bevel-shade"] = asTable(light and "neutral-50" or "neutral-45")
+
+    -- The icon switch (since contract 0.8).
+    local S = slots.secondary
+    for _, role in ipairs(ICON_SWITCH_ROLES) do
+        local def = SWITCH_SECONDARY[role]
+        if def then
+            values[role] = mixOKLCH(S .. "-" .. def[1], S .. "-" .. def[2], def[3])
+        end
+    end
+    values["switch-well-icon"] = mixSRGB("neutral-95", values["switch-well"], WELL_ICON_ALPHA)
+    values["switch-well-icon-on"] = mixSRGB("neutral-95", values["switch-well-on"], WELL_ICON_ALPHA)
+    values["switch-well-icon-secondary"] = mixSRGB("neutral-95", values["switch-well-secondary"], WELL_ICON_ALPHA)
+    values["switch-well-icon-secondary-on"] = mixSRGB("neutral-95", values["switch-well-secondary-on"], WELL_ICON_ALPHA)
+    values["switch-icon-thumb"] = asTable("neutral-90")
+    values["switch-icon-thumb-border"] = mixOKLCH("white", mixOKLCH("neutral-90", "black", 0.92), 0.72)
+    values["switch-thumb-icon"] = asTable("neutral-35")
     return values
 end
 

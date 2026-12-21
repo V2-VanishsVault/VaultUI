@@ -1,6 +1,7 @@
--- The Style module (ADR-0023): the accent, surface, mode and reducedMotion settings, the /vui accent, /vui surface
--- and /vui colors slash commands, the named commands, and restyling when a setting or the
--- profile changes.
+-- The Style module (ADR-0023): the accent, secondary, tertiary, surface (shown to the player as
+-- "background"), mode and reducedMotion settings, the /vui accent, /vui secondary, /vui tertiary,
+-- /vui background (and its alias /vui surface) and /vui colors slash commands, the named
+-- commands, and restyling when a setting or the profile changes.
 
 local function boot(opts)
     local session = Harness.new(opts):boot({ "VaultComponentsLib", "VaultUI" })
@@ -72,15 +73,15 @@ local function measureTrack(VCL, style, mode)
 end
 
 describe("the VaultUI style", function()
-    it("defaults to an amber accent on neutral surfaces, through VCL.Theme", function()
+    it("defaults to an azure accent on neutral surfaces, through VCL.Theme", function()
         local session, VCL, ns = boot()
         local Style = ns.Modules.Style
-        assert.are.equal("amber", Style.Get("accent"))
+        assert.are.equal("azure", Style.Get("accent"))
         assert.are.equal("neutral", Style.Get("surface"))
         assert.are.same({
             surface = "neutral",
-            primary = "amber",
-            highlight = "amber",
+            primary = "azure",
+            highlight = "azure",
             secondary = "strawberry",
             tertiary = "purple",
             destructive = "crimson",
@@ -88,21 +89,21 @@ describe("the VaultUI style", function()
             warning = "amber",
             info = "sky",
         }, Style.Theme().slots)
-        local expected = VCL.Theme({ primary = "amber", highlight = "amber", surface = "neutral" })
+        local expected = VCL.Theme({ primary = "azure", highlight = "azure", surface = "neutral" })
         assert.are.same(expected.dark, Style.Theme().dark)
         assert.are.same(expected.light, Style.Theme().light)
         -- The style is registered with the options, so the library builds its colors.
         local libNs = session.ns.VaultComponentsLib
-        assert.are.equal("amber-65", libNs.Style.Tokens("VaultUI", "dark").color.primary)
-        assert.are.equal("amber-35", libNs.Style.Tokens("VaultUI", "light").color.ring)
+        assert.are.equal("azure-65", libNs.Style.Tokens("VaultUI", "dark").color.primary)
+        assert.are.equal("azure-50", libNs.Style.Tokens("VaultUI", "light").color.ring)
         local button = VCL.Button(session.env.UIParent, { label = "x" })
-        assert.are.same(rgb(VCL, "amber-65"), buttonFill(session, button))
-        assert.are.same(rgb(VCL, "amber-50"), boxColor(session, button, "fill"))
-        assert.are.same(rgb(VCL, "amber-25"), boxColor(session, button, "inner"))
+        assert.are.same(rgb(VCL, "azure-65"), buttonFill(session, button))
+        assert.are.same(rgb(VCL, "azure-50"), boxColor(session, button, "fill"))
+        assert.are.same(rgb(VCL, "azure-25"), boxColor(session, button, "inner"))
         -- The light mode comes with it.
         VCL.SetMode("light")
         assert.are.same(rgb(VCL, expected.light.primary), buttonFill(session, button))
-        assert.are.equal("amber-45", expected.light.primary)
+        assert.are.equal("azure-45", expected.light.primary)
     end)
 
     it("changes the accent with /vui accent and restyles every widget", function()
@@ -124,7 +125,8 @@ describe("the VaultUI style", function()
         assert.matches("accent: #ff8800$", chat[#chat - 1])
         -- Then the color buttons really use, since the palette sets each shade's lightness.
         local shown = VCL.Color.ToHex(VCL.Palette.Get("vaultuiaccent-65"))
-        assert.matches("Buttons use " .. shown .. " in this mode", chat[#chat])
+        -- "Primary", like the secondary and tertiary lines: each names the buttons it colors.
+        assert.matches("^.*Primary buttons use " .. shown .. " in this mode", chat[#chat])
         assert.are.equal("#ff8800", settings(ns).accent)
         assert.is_true(VCL.Palette.IsCustom("vaultuiaccent"))
         assert.are.equal("vaultuiaccent-65", ns.Modules.Style.Theme().dark.primary)
@@ -135,9 +137,10 @@ describe("the VaultUI style", function()
         assert.are.same(rgb(VCL, "vaultuiaccent-65"), buttonFill(session, button))
     end)
 
-    it("changes the surface with /vui surface", function()
+    it("changes the background (the surface setting) with /vui background", function()
         local session, VCL, ns = boot()
-        assert.matches("surface: slate$", slash(session, "surface slate"))
+        assert.matches("background: slate$", slash(session, "background slate"))
+        assert.are.equal("slate", settings(ns).surface)
         assert.are.equal("slate-10", ns.Modules.Style.Theme().dark.background)
         assert.are.equal("slate-95", ns.Modules.Style.Theme().light.background)
         VCL.SetMode("light")
@@ -149,21 +152,44 @@ describe("the VaultUI style", function()
         assert.is_true(VCL.Palette.IsCustom("vaultuisurface"))
     end)
 
+    it("keeps /vui surface as an alias of /vui background", function()
+        local session, _, ns = boot()
+        assert.matches("background: slate$", slash(session, "surface slate"))
+        assert.are.equal("slate", settings(ns).surface)
+        local chat = session:chat()
+        slash(session, "surface")
+        assert.matches("background: slate$", chat[#chat - 1])
+        assert.matches("usage: /vui background ", chat[#chat])
+        assert.matches('Unknown color "nope"', slash(session, "surface nope"))
+        assert.are.equal("slate", settings(ns).surface)
+        assert.are.same({}, session:errors())
+    end)
+
+    it("shows the background with /vui background and its usage line", function()
+        local session = boot()
+        local chat = session:chat()
+        slash(session, "background")
+        assert.are.equal("|cffffc857VaultUI|r background: neutral", chat[#chat - 1])
+        assert.matches("usage: /vui background <color family, #hex or default>", chat[#chat])
+    end)
+
     it("shows the setting, explains bad input and keeps the old value", function()
         local session, VCL, ns = boot()
         local chat = session:chat()
         slash(session, "accent")
-        assert.are.equal("|cffffc857VaultUI|r accent: amber", chat[#chat - 1])
+        assert.are.equal("|cffffc857VaultUI|r accent: azure", chat[#chat - 1])
         assert.matches("usage: /vui accent", chat[#chat])
         -- Only V2's own families: not VaultUI's custom ones, nor one another AddOn registered.
         VCL.RegisterColorFamily("otherbrand", "#ff0000")
         slash(session, "surface #123456")
         local bads = { "zinc", "amber-400", "#12", "#gggggg", "white", "ff8800", "vaultuiaccent", "vaultuisurface" }
         bads[#bads + 1] = "otherbrand"
+        bads[#bads + 1] = "vaultuisecondary"
+        bads[#bads + 1] = "vaultuitertiary"
         for _, bad in ipairs(bads) do
             assert.matches('Unknown color "' .. string.gsub(bad, "%-", "%%-") .. '"', slash(session, "accent " .. bad))
         end
-        assert.are.equal("amber", settings(ns).accent)
+        assert.are.equal("azure", settings(ns).accent)
         slash(session, "surface nope")
         assert.are.equal("#123456", settings(ns).surface)
     end)
@@ -177,8 +203,8 @@ describe("the VaultUI style", function()
     it("restores the default with /vui accent default", function()
         local session, _, ns = boot()
         slash(session, "accent pink")
-        assert.matches("accent: amber$", slash(session, "accent default"))
-        assert.are.equal("amber", settings(ns).accent)
+        assert.matches("accent: azure$", slash(session, "accent default"))
+        assert.are.equal("azure", settings(ns).accent)
     end)
 
     it("lists V2's families with /vui colors", function()
@@ -213,8 +239,8 @@ describe("the VaultUI style", function()
 
         saved.VaultUIDB.profiles.Default.plugins.Style.accent = "amber-400"
         local stale, _, staleNs = boot({ saved = saved })
-        assert.are.equal("amber", staleNs.Modules.Style.Get("accent"))
-        assert.are.equal("amber-65", staleNs.Modules.Style.Theme().dark.primary)
+        assert.are.equal("azure", staleNs.Modules.Style.Get("accent"))
+        assert.are.equal("azure-65", staleNs.Modules.Style.Theme().dark.primary)
         assert.are.same({}, stale:errors())
     end)
 
@@ -225,8 +251,8 @@ describe("the VaultUI style", function()
         assert.are.same(rgb(VCL, "forest-65"), buttonFill(session, button))
         ns.DB.NewProfile("Raid")
         ns.Kernel.SetProfile("Raid")
-        assert.are.equal("amber", ns.Modules.Style.Get("accent"))
-        assert.are.same(rgb(VCL, "amber-65"), buttonFill(session, button))
+        assert.are.equal("azure", ns.Modules.Style.Get("accent"))
+        assert.are.same(rgb(VCL, "azure-65"), buttonFill(session, button))
         ns.Kernel.SetProfile("Default")
         assert.are.same(rgb(VCL, "forest-65"), buttonFill(session, button))
     end)
@@ -240,6 +266,25 @@ describe("the VaultUI style", function()
         assert.are.same({}, session:errors())
     end)
 
+    it("offers named commands for secondary, tertiary and background (since plugin API 0.3)", function()
+        local session, VCL, ns = boot()
+        assert.is_true(VCL.HasCommand("vaultui.setSecondary"))
+        assert.is_true(VCL.RunCommand("vaultui.setSecondary", { color = "forest" }))
+        assert.are.equal("forest", settings(ns).secondary)
+        assert.is_true(VCL.RunCommand("vaultui.setTertiary", { color = "#123456" }))
+        assert.are.equal("#123456", settings(ns).tertiary)
+        assert.is_true(VCL.RunCommand("vaultui.setBackground", { color = "slate" }))
+        assert.are.equal("slate", settings(ns).surface)
+        -- vaultui.setSurface stays as the alias.
+        assert.is_true(VCL.RunCommand("vaultui.setSurface", { color = "gray" }))
+        assert.are.equal("gray", settings(ns).surface)
+        local chat = session:chat()
+        VCL.RunCommand("vaultui.setTertiary", { color = "zinc" })
+        assert.matches('Unknown color "zinc"', chat[#chat])
+        assert.are.equal("#123456", settings(ns).tertiary)
+        assert.are.same({}, session:errors())
+    end)
+
     it("explains an unknown or missing color from a named command in chat", function()
         local session, VCL, ns = boot()
         local chat = session:chat()
@@ -249,7 +294,7 @@ describe("the VaultUI style", function()
         assert.matches("No color given", chat[#chat])
         VCL.RunCommand("vaultui.setAccent")
         assert.matches("No color given", chat[#chat])
-        assert.are.equal("amber", settings(ns).accent)
+        assert.are.equal("azure", settings(ns).accent)
         assert.are.equal("neutral", settings(ns).surface)
         -- Not errors: many bad clicks must not trip the Style module's circuit breaker.
         for _ = 1, 12 do
@@ -262,7 +307,7 @@ describe("the VaultUI style", function()
         local lines = #chat
         VCL.RunCommand("vaultui.setAccent", { color = "zinc" })
         assert.are.equal(lines, #chat)
-        assert.are.equal("amber", settings(ns).accent)
+        assert.are.equal("azure", settings(ns).accent)
     end)
 
     it("keeps its contrast rules when someone else registers its custom family again", function()
@@ -289,7 +334,137 @@ describe("the VaultUI style", function()
         local session, _, ns = boot()
         ns.Kernel.Disable("Style", "test")
         assert.matches("turned off", slash(session, "accent forest"))
-        assert.are.equal("amber", settings(ns).accent)
+        assert.are.equal("azure", settings(ns).accent)
+    end)
+end)
+
+describe("the secondary and tertiary colors", function()
+    local CASES = {
+        { key = "secondary", default = "strawberry", family = "vaultuisecondary", what = "Secondary buttons" },
+        { key = "tertiary", default = "purple", family = "vaultuitertiary", what = "Tertiary buttons" },
+    }
+
+    it("default to strawberry and purple, V2's own, and are theme options", function()
+        local _, VCL, ns = boot()
+        local Style = ns.Modules.Style
+        assert.are.equal("strawberry", Style.Get("secondary"))
+        assert.are.equal("purple", Style.Get("tertiary"))
+        assert.are.equal("strawberry", Style.DEFAULTS.secondary)
+        assert.are.equal("purple", Style.DEFAULTS.tertiary)
+        assert.are.same({
+            primary = "azure",
+            highlight = "azure",
+            secondary = "strawberry",
+            tertiary = "purple",
+            surface = "neutral",
+        }, Style.Options())
+        local expected = VCL.Theme({ primary = "azure", highlight = "azure", surface = "neutral" })
+        assert.are.same(expected.dark, Style.Theme().dark)
+        local keys = {}
+        for _, key in ipairs(Style.KEYS) do
+            keys[key] = true
+        end
+        assert.is_true(keys.secondary and keys.tertiary)
+        assert.are.same({ "accent", "secondary", "tertiary", "surface" }, Style.COLOR_KEYS)
+    end)
+
+    for _, case in ipairs(CASES) do
+        it("set " .. case.key .. " to a family with /vui " .. case.key .. " and restyle", function()
+            local session, _, ns = boot()
+            local libNs = session.ns.VaultComponentsLib
+            assert.are.equal(
+                "|cffffc857VaultUI|r " .. case.key .. ": forest",
+                slash(session, string.upper(case.key) .. " Forest")
+            )
+            assert.are.equal("forest", settings(ns)[case.key])
+            assert.are.equal("forest", ns.Modules.Style.Options()[case.key])
+            assert.are.equal("forest", ns.Modules.Style.Theme().slots[case.key])
+            local role = libNs.Style.Tokens("VaultUI", "dark").color[case.key]
+            assert.matches("^forest%-", role)
+            -- The accent is left alone.
+            assert.are.equal("azure", settings(ns).accent)
+            assert.are.same({}, session:errors())
+        end)
+
+        it("take a hex color for " .. case.key .. " as the custom family " .. case.family, function()
+            local session, VCL, ns = boot()
+            local Style = ns.Modules.Style
+            local chat = session:chat()
+            slash(session, case.key .. " #FF8800")
+            assert.matches(case.key .. ": #ff8800$", chat[#chat - 1])
+            assert.matches(case.what .. " use " .. Style.Swatch(case.key) .. " in this mode", chat[#chat])
+            assert.are.equal("#ff8800", settings(ns)[case.key])
+            assert.is_true(VCL.Palette.IsCustom(case.family))
+            assert.are.equal(case.family, Style.Options()[case.key])
+            assert.matches("^" .. case.family .. "%-", Style.Theme().dark[case.key])
+            assert.are.equal(VCL.Color.ToHex(VCL.Palette.Get(Style.Theme().dark[case.key])), Style.Swatch(case.key))
+            slash(session, case.key .. " #08f")
+            assert.are.equal("#0088ff", settings(ns)[case.key])
+            assert.are.same({}, session:errors())
+        end)
+
+        it("show " .. case.key .. ", refuse bad input, keep the old value, and reset with default", function()
+            local session, _, ns = boot()
+            local chat = session:chat()
+            slash(session, case.key)
+            assert.are.equal("|cffffc857VaultUI|r " .. case.key .. ": " .. case.default, chat[#chat - 1])
+            assert.matches("usage: /vui " .. case.key .. " <color family, #hex or default>", chat[#chat])
+            slash(session, case.key .. " teal")
+            for _, bad in ipairs({ "zinc", "#12", "ff8800", case.family, "vaultuiaccent" }) do
+                assert.matches('Unknown color "' .. bad .. '"', slash(session, case.key .. " " .. bad))
+            end
+            assert.matches("No color given", (ns.Modules.Style.UnknownColorText("")))
+            assert.are.equal("teal", settings(ns)[case.key])
+            assert.matches(case.key .. ": " .. case.default .. "$", slash(session, case.key .. " default"))
+            assert.are.equal(case.default, ns.Modules.Style.Get(case.key))
+            assert.is_nil(ns.Modules.Style.Parse(case.key, "amber-50"))
+            assert.are.equal("#aabbcc", ns.Modules.Style.Parse(case.key, " #ABC "))
+            assert.are.same({}, session:errors())
+        end)
+
+        it("keep " .. case.key .. "'s contrast rules with a mid-grey hex", function()
+            local session, VCL, ns = boot()
+            slash(session, case.key .. " #808080")
+            local libNs = session.ns.VaultComponentsLib
+            for _, mode in ipairs({ "dark", "light" }) do
+                local c = libNs.Style.Tokens("VaultUI", mode).color
+                local r1, g1, b1 = VCL.Palette.Get(c[case.key])
+                local r2, g2, b2 = VCL.Palette.Get(c[case.key .. "-foreground"])
+                assert.is_true(VCL.Color.Contrast(r1, g1, b1, r2, g2, b2) >= 4.5, mode)
+            end
+            assert.are.equal("#808080", ns.Modules.Style.Get(case.key))
+        end)
+    end
+
+    it("are saved, survive a reload, stale values read as the default, and each profile has its own", function()
+        local session = boot()
+        slash(session, "secondary #ff8800")
+        slash(session, "tertiary teal")
+        local saved = session:logout()
+        assert.are.same({ secondary = "#ff8800", tertiary = "teal" }, saved.VaultUIDB.profiles.Default.plugins.Style)
+        local again, _, ns = boot({ saved = saved })
+        assert.are.equal("vaultuisecondary", ns.Modules.Style.Options().secondary)
+        assert.are.equal("teal", ns.Modules.Style.Get("tertiary"))
+        ns.DB.NewProfile("Raid")
+        ns.Kernel.SetProfile("Raid")
+        assert.are.equal("strawberry", ns.Modules.Style.Get("secondary"))
+        ns.Kernel.SetProfile("Default")
+        assert.are.equal("#ff8800", ns.Modules.Style.Get("secondary"))
+        assert.are.same({}, again:errors())
+
+        saved.VaultUIDB.profiles.Default.plugins.Style.tertiary = "purple-400"
+        local stale, _, staleNs = boot({ saved = saved })
+        assert.are.equal("purple", staleNs.Modules.Style.Get("tertiary"))
+        assert.are.same({}, stale:errors())
+    end)
+
+    it("refuse changes while the module is off", function()
+        local session, _, ns = boot()
+        ns.Kernel.Disable("Style", "test")
+        assert.matches("turned off", slash(session, "secondary forest"))
+        assert.matches("turned off", slash(session, "tertiary forest"))
+        assert.are.equal("strawberry", ns.Modules.Style.Get("secondary"))
+        assert.are.equal("purple", ns.Modules.Style.Get("tertiary"))
     end)
 end)
 
@@ -397,29 +572,30 @@ describe("the mode and reduced motion settings", function()
         assert.are.equal("dark", settings(ns).mode)
     end)
 
-    -- The VaultUI style's amber accent. ADR-0057 (the web look) replaced ADR-0043's 3:1 track:
+    -- The VaultUI style's azure accent (amber until ADR-0062). ADR-0057 (the web look) replaced ADR-0043's 3:1 track:
     -- the Switch is now a recessed well in the primary family (`$switch-well`, `$switch-well-on`)
     -- and the silver thumb's side and the brighter frame show the state, as on the web. The off
-    -- well against on is pinned here so a change to the well roles is a deliberate one.
+    -- well against on is pinned here so a change to the well roles is a deliberate one. In dark mode
+    -- the azure well is a dark recess on a dark page (1.00:1 on $muted): its frame shows it.
     it("gives the Switch a well that shows on every surface, with the web's off and on wells", function()
         local _, VCL = boot()
         assert.are.same({
-            ["$background"] = "2.50",
-            ["$card"] = "2.19",
-            ["$popover"] = "2.19",
-            ["$muted"] = "1.84",
-            rest = "1.67",
-            hover = "1.67",
-            pressed = "1.67",
+            ["$background"] = "1.35",
+            ["$card"] = "1.18",
+            ["$popover"] = "1.18",
+            ["$muted"] = "1.00",
+            rest = "1.33",
+            hover = "1.33",
+            pressed = "1.33",
         }, measureTrack(VCL, "VaultUI", "dark"))
         assert.are.same({
-            ["$background"] = "6.25",
-            ["$card"] = "6.64",
-            ["$popover"] = "6.64",
-            ["$muted"] = "5.51",
-            rest = "1.90",
-            hover = "1.90",
-            pressed = "1.90",
+            ["$background"] = "12.16",
+            ["$card"] = "12.92",
+            ["$popover"] = "12.92",
+            ["$muted"] = "10.74",
+            rest = "1.46",
+            hover = "1.46",
+            pressed = "1.46",
         }, measureTrack(VCL, "VaultUI", "light"))
     end)
 end)
@@ -642,6 +818,7 @@ describe("the font settings", function()
     local CORE = "Interface\\AddOns\\VaultComponentsLib\\Media\\Fonts\\"
     local NEXT = CORE .. "AtkinsonHyperlegibleNext\\AtkinsonHyperlegibleNext-Regular.ttf"
     local PLEX = CORE .. "IBMPlexSansCondensed\\IBMPlexSansCondensed-Bold.ttf"
+    local FREDOKA_SEMIBOLD = CORE .. "Fredoka\\Fredoka-SemiBold.ttf"
 
     local function fontTokens(session)
         return session.ns.VaultComponentsLib.Style.Tokens("VaultUI", "dark").font
@@ -653,17 +830,17 @@ describe("the font settings", function()
         return (text:GetFont())
     end
 
-    it("default to Atkinson Hyperlegible Next, the game font for headings, Atkinson Mono and Plex", function()
+    it("default to Atkinson Hyperlegible Next, Fredoka SemiBold for headings, Atkinson Mono and Plex", function()
         local session, _, ns = boot()
         local Style = ns.Modules.Style
         assert.are.equal("atkinson-next", Style.Get("fontSans"))
-        assert.are.equal("game", Style.Get("fontDisplay"))
+        assert.are.equal("fredoka", Style.Get("fontDisplay"))
         assert.are.equal("atkinson-mono", Style.Get("fontMono"))
         assert.are.equal("plex-condensed", Style.Get("fontCondensed"))
         assert.same({
             sans = "atkinson-next",
             sansBold = "atkinson-next",
-            display = "game",
+            display = FREDOKA_SEMIBOLD,
             mono = "atkinson-mono",
             condensed = "plex-condensed",
         }, fontTokens(session))
@@ -731,6 +908,31 @@ describe("the font settings", function()
         assert.same({}, again:errors())
     end)
 
+    -- JetBrains Mono left VaultUI Media on 2026-12-19, replaced by Fira Code (the owner's
+    -- request: "Remove the Jetbrains Mono font and replace it with FiraCode Mono"). A saved
+    -- "jetbrains-mono" reads as "fira-code", so a player who chose it keeps a mono with Cyrillic
+    -- and the command glyph rather than falling back to the game font.
+    it("read the removed jetbrains-mono family as fira-code, its replacement", function()
+        local session, _, ns = boot()
+        assert.same({ true, "fira-code" }, { ns.Modules.Style.Set("fontMono", "JetBrains-Mono") })
+        local saved = session:logout()
+        local slice = saved.VaultUIDB.profiles.Default.plugins.Style
+        slice.fontMono = "jetbrains-mono"
+        slice.fontDisplay = "jetbrains-mono"
+        local again = Harness.new({ saved = saved })
+        again:boot({ "VaultComponentsLib", "VaultUI_Media", "VaultUI" })
+        local Style = again.ns.VaultUI.Modules.Style
+        assert.are.equal("fira-code", Style.Get("fontMono"))
+        assert.are.equal("fira-code", Style.Get("fontDisplay"))
+        local VCL = again.env.LibStub("VaultComponentsLib-1.0")
+        assert.are.equal("fira-code", again.ns.VaultComponentsLib.Style.Tokens("VaultUI", "dark").font.mono)
+        assert.are.equal(
+            "Interface\\AddOns\\VaultUI_Media\\Fonts\\FiraCode\\FiraCode-Regular.ttf",
+            (VCL.Fonts.Path("fira-code", false))
+        )
+        assert.same({}, again:errors())
+    end)
+
     it("refuse values that are not a family key, game or lsm:<name>", function()
         local _, _, ns = boot()
         local Style = ns.Modules.Style
@@ -776,5 +978,146 @@ describe("the font settings", function()
         againNs.Kernel.SetProfile("Raid")
         assert.are.equal("atkinson-next", fontTokens(again).sans)
         assert.are.equal(NEXT, textFont(again, text))
+    end)
+end)
+
+-- The headings font (the owner's request of 2026-12-19: "Use Fredoka for Headings"). Fredoka is
+-- in the library's core set, headings only; its regular slot is Medium and its bold slot
+-- SemiBold. VaultUI's headings draw a headings-only family's bold file, so they are SemiBold.
+-- Fredoka has Latin letters only: on ruRU, koKR, zhCN and zhTW VCL.Fonts does not register it and
+-- the headings fall back to the game font, while the saved setting keeps its key.
+describe("the headings font", function()
+    local CORE = "Interface\\AddOns\\VaultComponentsLib\\Media\\Fonts\\"
+    local FREDOKA_MEDIUM = CORE .. "Fredoka\\Fredoka-Medium.ttf"
+    local FREDOKA_SEMIBOLD = CORE .. "Fredoka\\Fredoka-SemiBold.ttf"
+    local NEXT = CORE .. "AtkinsonHyperlegibleNext\\AtkinsonHyperlegibleNext-Regular.ttf"
+
+    local function bootIn(locale, saved)
+        local session = Harness.new({ saved = saved })
+        session.world.locale = locale
+        session:boot({ "VaultComponentsLib", "VaultUI" })
+        return session, session.env.LibStub("VaultComponentsLib-1.0"), session.ns.VaultUI
+    end
+
+    local function headingFont(session, VCL)
+        local heading = VCL.Text(session.env.UIParent, { text = "Heading", variant = "heading" })
+        session:flush()
+        return (heading:GetFont())
+    end
+
+    local function displayToken(session)
+        return session.ns.VaultComponentsLib.Style.Tokens("VaultUI", "dark").font.display
+    end
+
+    it("draws headings in Fredoka SemiBold on Latin-alphabet clients", function()
+        for _, locale in ipairs({ "enUS", "enGB", "deDE", "frFR", "esES", "esMX", "itIT", "ptBR" }) do
+            local session, VCL, ns = bootIn(locale)
+            assert.are.equal("fredoka", ns.Modules.Style.Get("fontDisplay"), locale)
+            assert.are.equal(FREDOKA_SEMIBOLD, displayToken(session), locale)
+            assert.are.equal(FREDOKA_SEMIBOLD, headingFont(session, VCL), locale)
+            assert.same({}, session:errors(), locale)
+        end
+    end)
+
+    it("falls back to the game font where Fredoka has no letters, and keeps the saved key", function()
+        for _, locale in ipairs({ "ruRU", "koKR", "zhCN", "zhTW" }) do
+            local session, VCL, ns = bootIn(locale)
+            assert.are.equal("fredoka", ns.Modules.Style.Get("fontDisplay"), locale)
+            assert.is_false(select(3, VCL.Fonts.Path("fredoka", true)), locale)
+            assert.are.equal(session.env.STANDARD_TEXT_FONT, headingFont(session, VCL), locale)
+            assert.same({}, session:errors(), locale)
+        end
+    end)
+
+    it("keeps the body text's own font: only the display token changes", function()
+        local session, VCL = bootIn("enUS")
+        local body = VCL.Text(session.env.UIParent, { text = "x", size = "base" })
+        session:flush()
+        assert.are.equal(NEXT, (body:GetFont()))
+        assert.are.equal("atkinson-next", session.ns.VaultComponentsLib.Style.Tokens("VaultUI", "dark").font.sans)
+    end)
+
+    it("uses the family's regular file when Fredoka is chosen for another role", function()
+        local session, VCL, ns = bootIn("enUS")
+        assert.same({ true, "fredoka" }, { ns.Modules.Style.Set("fontSans", "fredoka") })
+        local tokens = session.ns.VaultComponentsLib.Style.Tokens("VaultUI", "dark").font
+        assert.are.equal("fredoka", tokens.sans)
+        local body = VCL.Text(session.env.UIParent, { text = "x", size = "base" })
+        session:flush()
+        assert.are.equal(FREDOKA_MEDIUM, (body:GetFont()))
+    end)
+
+    it("falls back to the game font when Fredoka is turned off, once the style is applied again", function()
+        local session, VCL, ns = bootIn("enUS")
+        VCL.Fonts.Disable("fredoka")
+        ns.Modules.Style.Apply()
+        assert.are.equal(session.env.STANDARD_TEXT_FONT, headingFont(session, VCL))
+        VCL.Fonts.Enable("fredoka")
+        ns.Modules.Style.Apply()
+        assert.are.equal(FREDOKA_SEMIBOLD, headingFont(session, VCL))
+    end)
+
+    it("keeps a family that is not headings-only as its key, drawn in its regular file", function()
+        local session, VCL, ns = bootIn("enUS")
+        ns.Modules.Style.Set("fontDisplay", "atkinson-next")
+        assert.are.equal("atkinson-next", displayToken(session))
+        assert.are.equal(NEXT, headingFont(session, VCL))
+    end)
+
+    -- A player who saved another headings font keeps it across a reload. (A value equal to the
+    -- old default, "game", was never saved: DB strips defaults at logout, so only a player who
+    -- picks the game font from now on keeps it.)
+    it("keeps a display font the player saved", function()
+        for _, choice in ipairs({ "game", "atkinson-next", "plex-condensed", "lsm:Someone's Font" }) do
+            local first, _, firstNs = bootIn("enUS")
+            assert.is_true((firstNs.Modules.Style.Set("fontDisplay", choice)), choice)
+            local saved = first:logout()
+            assert.are.equal(choice, saved.VaultUIDB.profiles.Default.plugins.Style.fontDisplay, choice)
+            local again, _, ns = bootIn("enUS", saved)
+            assert.are.equal(choice, ns.Modules.Style.Get("fontDisplay"), choice)
+            assert.are_not.equal(FREDOKA_SEMIBOLD, displayToken(again), choice)
+        end
+    end)
+end)
+
+-- Plain headings (the owner's request of 2026-12-20: "Remove the gradient from the headings.
+-- White/Black should do fine. With the gradient dividers the gradient text is just too much.").
+-- The VaultUI style overrides the library's Text recipe: its heading variant drops Base's stops
+-- (`stops = false`) and draws in $foreground, so every heading under VaultUI's global style, other
+-- authors' too, is plain. Base's own heading variant keeps its gradient for other styles.
+describe("plain headings", function()
+    it("the VaultUI style's heading variant has no stops and is $foreground", function()
+        local session, VCL = boot()
+        assert.are.equal("VaultUI", VCL.GetGlobalStyle())
+        local resolved = VCL.ResolveStyle("VaultUI", "Text", { variant = "heading" })
+        assert.is_false(resolved.parts.text.stops)
+        assert.are.equal("$foreground", resolved.parts.text.color)
+        assert.are.equal("xl", resolved.parts.text.fontSize)
+        assert.are.equal("display", resolved.parts.text.font)
+        -- Base is unchanged: the library's default for other styles.
+        local base = VCL.ResolveStyle("Base", "Text", { variant = "heading" })
+        assert.same({ "$primary", "$secondary", "$tertiary" }, base.parts.text.stops)
+        assert.same({}, session:errors())
+    end)
+
+    it("draws any heading Text plain in $foreground, 4.5:1 on $card and $background, in both modes", function()
+        local session, VCL, ns = boot()
+        local heading = VCL.Text(session.env.UIParent, { text = "Another AddOn", variant = "heading", divider = true })
+        for _, mode in ipairs({ "light", "dark" }) do
+            assert.is_true(ns.Modules.Style.Set("mode", mode))
+            session:flush()
+            assert.are.equal("Another AddOn", heading:GetText(), mode)
+            local t = VCL.ResolveStyle("VaultUI", "Text", {}).tokens
+            local fr, fg, fb = VCL.Color.Resolve("$foreground", t)
+            local r, g, b = heading:GetTextColor()
+            assert.is_true(math.abs(r - fr) + math.abs(g - fg) + math.abs(b - fb) < 3 / 255, mode)
+            for _, surface in ipairs({ "$card", "$background" }) do
+                local sr, sg, sb = VCL.Color.Resolve(surface, t)
+                local c = VCL.Color.Contrast(fr, fg, fb, sr, sg, sb)
+                assert.is_true(c >= 4.5, mode .. " " .. surface .. " " .. c .. ":1")
+            end
+            assert.is_true(heading:GetDivider():IsShown(), "the gradient divider stays " .. mode)
+        end
+        assert.same({}, session:errors())
     end)
 end)

@@ -500,6 +500,9 @@ local function attachBars(page)
     feedLevel(page)
 end
 
+-- Seconds between Flash previews (VCL.Glow.Start's opts.replay, flash only, above 0.25).
+local GLOW_REPLAY = 1.5
+
 -- Stops every glow, then starts each again with the Sliders' intensity and speed and the gate.
 local function startGlows(page)
     local state = page.state
@@ -511,6 +514,8 @@ local function startGlows(page)
             intensity = state.intensity / 100,
             speed = state.speed,
             gate = state.gate,
+            -- Flash plays once; replay repeats it while the stage shows (other effects ignore it).
+            replay = GLOW_REPLAY,
         })
         cell.handle = handle
         cell.reason:SetProps({ text = handle and "" or reasonText(reason) })
@@ -573,7 +578,7 @@ local function buildBars(page, stack)
     local state, kit = page.state, page.kit
     local white = whitePath()
 
-    kit.Section(stack, L["Bars"], L[BARS_CAPTION])
+    kit.Section(stack, L["Bars"], L[BARS_CAPTION], "bars")
     buildBarControls(page, stack)
     state.effectCells = {}
     for _, info in ipairs(VCL.BarEffects.Effects()) do
@@ -591,7 +596,7 @@ local function buildBars(page, stack)
         state.effectCells
     )
 
-    kit.Section(stack, L["Presets"], L[PRESETS_CAPTION])
+    kit.Section(stack, L["Presets"], L[PRESETS_CAPTION], "presets")
     state.presetCells = {}
     for _, info in ipairs(VCL.BarEffects.Presets()) do
         local cell = newCell(page.content, BAR_CELL_WIDTH, BAR_CELL_HEIGHT, L[info.label])
@@ -610,7 +615,7 @@ local function buildBars(page, stack)
         state.presetCells
     )
 
-    kit.Section(stack, L["Bar textures"], L[STRIPS_CAPTION])
+    kit.Section(stack, L["Bar textures"], L[STRIPS_CAPTION], "bar-textures")
     local strips = VCL.TextureList("bar")
     local holder, row = controlRow(stack, page)
     row:Add(kit.Label(holder, L["Animate"]))
@@ -682,7 +687,7 @@ end
 
 local function buildGlows(page, stack)
     local state, kit = page.state, page.kit
-    kit.Section(stack, L["Glows"], L[GLOWS_CAPTION])
+    kit.Section(stack, L["Glows"], L[GLOWS_CAPTION], "glows")
 
     local holder, row = controlRow(stack, page)
     row:Add(kit.Label(holder, L["Intensity"]))
@@ -808,6 +813,14 @@ ns.Window.AddPage({
     group = "settings",
     order = 20,
     controlsHeight = 116,
+    -- Sections, in order: links under the page's item while it is current (Core/Window.lua).
+    -- Their ids are part of plugin API 0.3, like the page id.
+    sections = {
+        { id = "bars", title = L["Bars"] },
+        { id = "presets", title = L["Presets"] },
+        { id = "bar-textures", title = L["Bar textures"] },
+        { id = "glows", title = L["Glows"] },
+    },
     build = build,
     refresh = refresh,
     hide = hide,

@@ -29,14 +29,14 @@ local function pack()
         files = {
             file("source-sans-3-regular", "Vault Source Sans 3", "source-sans-3", true, true, "S\\S-Regular.ttf"),
             file("lexend-regular", "Vault Lexend", "lexend", false, false, "L\\L-Regular.ttf"),
-            file("jetbrains-mono-regular", "Vault JetBrains Mono", "jetbrains-mono", true, true, "J\\J.ttf"),
+            file("fira-code-regular", "Vault Fira Code", "fira-code", true, true, "F\\F.ttf"),
             file("exo-2-regular", "Vault Exo 2", "exo-2", true, false, "E\\E.ttf"),
             file("cinzel-bold", "Vault Cinzel Bold", "cinzel", false, false, "C\\C-Bold.ttf"),
         },
         families = {
             ["source-sans-3"] = { label = "Source Sans 3", group = "clean", regular = "source-sans-3-regular" },
             lexend = { label = "Lexend", group = "clean", regular = "lexend-regular" },
-            ["jetbrains-mono"] = { label = "JetBrains Mono", group = "mono", regular = "jetbrains-mono-regular" },
+            ["fira-code"] = { label = "Fira Code", group = "mono", regular = "fira-code-regular" },
             ["exo-2"] = { label = "Exo 2", group = "futuristic", regular = "exo-2-regular" },
             cinzel = { label = "Cinzel", group = "fantasy", bold = "cinzel-bold", headingsOnly = true },
         },
@@ -89,14 +89,18 @@ describe("ns.Fonts", function()
         local _, _, ns = boot()
         local Fonts = ns.Fonts
         assert.same({ "game", "atkinson-next", "lexend", "source-sans-3", "exo-2" }, values(Fonts.Choices("sans")))
-        assert.same({ "game", "atkinson-mono", "jetbrains-mono" }, values(Fonts.Choices("mono")))
-        assert.same({ "game", "plex-condensed", "atkinson-mono", "jetbrains-mono" }, values(Fonts.Choices("condensed")))
+        assert.same({ "game", "atkinson-mono", "fira-code" }, values(Fonts.Choices("mono")))
+        assert.same({ "game", "plex-condensed", "atkinson-mono", "fira-code" }, values(Fonts.Choices("condensed")))
         local headings = values(Fonts.Choices("display"))
         assert.is_true(has(headings, "cinzel"))
-        assert.is_true(has(headings, "jetbrains-mono"))
+        assert.is_true(has(headings, "fira-code"))
         assert.are.equal("Game default", Fonts.Choices("mono")[1].label)
-        -- Cinzel is headings only: never in Body without Show all.
+        -- Cinzel and the core Fredoka (VaultUI's headings default) are headings only: never in
+        -- Body without Show all.
+        assert.is_true(has(headings, "fredoka"))
         assert.is_false(has(Fonts.Choices("sans"), "cinzel"))
+        assert.is_false(has(values(Fonts.Choices("sans")), "fredoka"))
+        assert.is_true(has(values(Fonts.Choices("sans", true)), "fredoka"))
         assert.is_false(has(headings, "lsm:Spec Other Font"))
     end)
 
@@ -127,7 +131,7 @@ describe("ns.Fonts", function()
         local lexend = find(all, "lexend")
         assert.are.equal("lexend", lexend.font)
         assert.are.equal("clean", lexend.groupKey)
-        assert.are.equal("mono", find(all, "jetbrains-mono").groupKey)
+        assert.are.equal("mono", find(all, "fira-code").groupKey)
         local other = find(all, "lsm:Spec Other Font")
         assert.are.equal(OTHER_PATH, other.font)
         assert.are.equal("other", other.groupKey)
@@ -143,6 +147,8 @@ describe("ns.Fonts", function()
         -- ruRU: only Cyrillic families are usable.
         local _, _, ruNs = boot({ locale = "ruRU" })
         assert.same({ "game", "source-sans-3", "exo-2" }, values(ruNs.Fonts.Choices("sans")))
+        -- Fredoka has no Russian letters: not offered for headings on ruRU.
+        assert.is_false(has(values(ruNs.Fonts.Choices("display", true)), "fredoka"))
         -- koKR: none.
         local _, _, koNs = boot({ locale = "koKR" })
         assert.same({ "game" }, values(koNs.Fonts.Choices("sans")))

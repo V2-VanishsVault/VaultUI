@@ -1,6 +1,6 @@
 # Select and dropdowns: Blizzard's Menu system or our own popup
 
-Research note 22. Status: desk research, 2026-12-19; nothing was run in the game. Checked against the pinned Blizzard UI source (Gethe/wow-ui-source, branch `forever`, commit `28a0b34`, build 1.60.1.71427) and `bun run api`. Blizzard's code and comments were read to learn; nothing is copied (ADR-0019, ADR-0021).
+Research note 22. Status: desk research, 2026-12-19; nothing was run in the game, except the font-load finding in Verification (client 1.60.1, build 71542). Checked against the pinned Blizzard UI source (Gethe/wow-ui-source, branch `forever`, commit `28a0b34`, build 1.60.1.71427) and `bun run api`. Blizzard's code and comments were read to learn; nothing is copied (ADR-0019, ADR-0021).
 
 Scope: the owner asked on 2026-12-19 for dropdowns instead of the previous and next arrows that choose fonts and colors, and for each font to be drawn in its own typeface in the dropdown. This note covers what Blizzard's Menu system (`Blizzard_Menu`) offers AddOns, its taint risks, how it behaves in combat and with Escape, how far it can be styled, whether each item can have its own font, and what we recommend for VaultComponentsLib's (VCL) `Select` component. The decision is [ADR-0054](../decisions/ADR-0054-a-select-component-and-a-palette-swatch-picker.md); the build spec is [plan/select-and-swatch-picker.md](../plan/select-and-swatch-picker.md).
 
@@ -113,8 +113,26 @@ PLAN.md's "Select (on Blizzard's Menu)" and research 05's mapping of Select to `
 | S4 | Does `SetFont` on an unknown font file raise an error or return false on Forever? | `/run local f=UIParent:CreateFontString() print(pcall(f.SetFont,f,"Interface\\AddOns\\nope.ttf",12,""))` |
 | S5 | (Only if the Menu path is ever revisited.) Does painting or re-fonting a pooled Blizzard menu item taint a later unit menu? | Not planned |
 
+## Verification
+
+Checked in the game on 2026-12-19, client 1.60.1 (71542), after a full client restart at 16:31:
+
+| Finding | Tag |
+| --- | --- |
+| A core font the game knows can fail to load at login. The first library button painted during login (16:32:38) could not set Atkinson Hyperlegible Next Regular: `SetFont` under `pcall` raised an error or returned false (the report does not say which). The file was valid, matched its pin, and was reached through the dev link, and the arguments were valid (size 12, no flags) | verified (client), from Lightning Bug's report; verified (local) for the file, the link and the arguments |
+| After login, the same call succeeds: `pcall(f.SetFont, f, <Atkinson path>, 12, "")` printed `true true` | verified (client) |
+| So a failed `SetFont` at login is not proof that the file is unknown. Why the client refuses it then (fonts still loading during the loading screen, or another cause) is not known | unverified |
+| S4 (an unknown file raises or returns false) is still open: this was a known file | unverified |
+
+[ADR-0061](../decisions/ADR-0061-a-font-that-fails-to-load-is-tried-again-before-it-is-reported.md) makes the painter retry a failed font before it reports it.
+
 ## Open questions
 
+- Why the client refuses a known font at login, and for how long. VCL's retries run 1, 2, 4 and 8 seconds apart (15 seconds in all); if a slow login outlasts them, the report comes back.
+- Whether the client keeps its glyphs per font file or per file and size. A fresh client start showed a second failure: a `SetFont` that took and still drew no text (the selected nav tab's label on the first `/vui`; unverified why). [ADR-0062](../decisions/ADR-0062-window-and-style-feedback-round.md) warms every registered file at login at size 12 and repaints the first font strings to use each path 0.5 seconds later. That batch is per path, not per size: if the glyphs are made per size, the first use of a new size of an already used path is not repainted and could still draw empty. Not seen yet; watch for a label that is blank until the window repaints.
+  - **Update 2026-12-19 (seen, and what we now believe).** It was seen: after a fresh client start the owner found most nav labels empty (the ones not selected, drawn in Atkinson Hyperlegible Regular), and each showed once clicked and stayed readable (verified (client), the owner's report). A click sets `sansBold` on the selected label and then the regular font back. We now believe the client loads glyphs per (path, size, flags), or at least per size: something earlier in the session had used the regular file at another size, which closed its per-path batch, so the nav labels at their own size were never repainted (unverified: an inference from what was seen, and the same-font repaint is what fixed the selected label in ADR-0062). [ADR-0064](../decisions/ADR-0064-headings-header-gradient-and-mode-switch.md) keys the first-use batch on (path, size, flags) and repaints a font string that was hidden when its batch ran once it shows (1-second polls, at most 60).
+  - **What the game must confirm:** that the first `/vui` after a fresh start shows every nav label with no click, and that pages first opened later show theirs within about a second; whether glyphs are kept per size or per pixel size after the UI scale (a UI scale change would then make new pixel sizes that the size keys do not see); and whether a hidden font string loads its glyphs when it is laid out or only when it draws (which decides whether the wait for hidden strings matters). If labels still draw empty, the next step is a repaint that sets a different font and then the wanted one, as a click does (unverified).
+- `VCL.Fonts.Validate` (the Fonts page's status rows) tries `SetFont` once, with no retry. A status checked during login could say a family is not loaded when it is. Not seen yet.
 - The title bar's previous and next accent arrows (window spec section 3.3) are also "< >" choosers. ADR-0054 leaves them for the owner to decide; the spec proposes a default.
 - Typing letters to jump to an item, and arrow-key navigation, are left out, as for the rest of the window (window spec section 1.2).
 

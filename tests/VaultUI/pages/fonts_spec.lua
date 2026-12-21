@@ -32,14 +32,14 @@ local function pack()
         files = {
             file("source-sans-3-regular", "Vault Source Sans 3", "source-sans-3", true, true, "S\\S-Regular.ttf"),
             file("lexend-regular", "Vault Lexend", "lexend", false, false, "L\\L-Regular.ttf"),
-            file("jetbrains-mono-regular", "Vault JetBrains Mono", "jetbrains-mono", true, true, "J\\J.ttf"),
+            file("fira-code-regular", "Vault Fira Code", "fira-code", true, true, "F\\F.ttf"),
             file("exo-2-regular", "Vault Exo 2", "exo-2", true, false, "E\\E.ttf"),
             file("cinzel-bold", "Vault Cinzel Bold", "cinzel", false, false, "C\\C-Bold.ttf"),
         },
         families = {
             ["source-sans-3"] = { label = "Source Sans 3", group = "clean", regular = "source-sans-3-regular" },
             lexend = { label = "Lexend", group = "clean", regular = "lexend-regular" },
-            ["jetbrains-mono"] = { label = "JetBrains Mono", group = "mono", regular = "jetbrains-mono-regular" },
+            ["fira-code"] = { label = "Fira Code", group = "mono", regular = "fira-code-regular" },
             ["exo-2"] = { label = "Exo 2", group = "futuristic", regular = "exo-2-regular" },
             cinzel = { label = "Cinzel", group = "fantasy", bold = "cinzel-bold", headingsOnly = true },
         },
@@ -196,18 +196,67 @@ describe("the Fonts page", function()
         local headings = page.state.headings
         assert.same({ "Clean", "Condensed", "Mono", "Futuristic", "Fantasy", "From other AddOns" }, headings)
         local names = rowNames(page)
-        assert.same({ "Atkinson Hyperlegible Next", "Lexend", "Source Sans 3" }, { names[1], names[2], names[3] })
-        assert.are.equal("IBM Plex Sans Condensed", names[4])
-        assert.same({ "Atkinson Hyperlegible Mono", "JetBrains Mono", "Exo 2", "Cinzel" }, {
-            names[5],
+        -- Fredoka joined the core catalog on 2026-12-19 (group clean, headings only), so it sorts
+        -- into Clean between Atkinson Hyperlegible Next and the test pack's Lexend.
+        assert.same(
+            { "Atkinson Hyperlegible Next", "Fredoka", "Lexend", "Source Sans 3" },
+            { names[1], names[2], names[3], names[4] }
+        )
+        assert.are.equal("IBM Plex Sans Condensed", names[5])
+        assert.same({ "Atkinson Hyperlegible Mono", "Fira Code", "Exo 2", "Cinzel" }, {
             names[6],
             names[7],
             names[8],
+            names[9],
         })
         assert.is_true(has(names, "Spec Other Font"))
         assert.are.equal("VaultComponentsLib", rowNamed(page, "Atkinson Hyperlegible Next").sourceText:GetText())
         assert.are.equal("VaultUI Media", rowNamed(page, "Lexend").sourceText:GetText())
         assert.are.equal(OTHER_PATH, rowNamed(page, "Spec Other Font").sourceText:GetText())
+    end)
+
+    -- The owner's feedback of 2026-12-19: every heading is a heading Text (Kit.Heading), the list's
+    -- group headings included; since 2026-12-20 plain words in $foreground ("Remove the gradient
+    -- from the headings"), in both modes. Each is measured, so its first row starts below it, and a
+    -- refresh reuses the pooled headings.
+    it("draws the list's group headings as plain $foreground headings on $card, measured", function()
+        local session, ns, VCL, page = boot()
+        local used = page.state.headingPool.used
+        assert.are.equal(#page.state.headings, #used)
+        local content = page.content
+        local function top(region)
+            local _, relativeTo, _, _, y = region:GetPoint(1)
+            assert.are.equal(content, relativeTo)
+            return -y
+        end
+        local first = rowNamed(page, "Atkinson Hyperlegible Next")
+        for i, heading in ipairs(used) do
+            assert.are.equal("heading", heading:GetProp("variant"), page.state.headings[i])
+            assert.are.equal("$card", heading:GetProp("on"))
+            assert.are.equal(page.state.headings[i], heading:GetPlainText())
+        end
+        for _, mode in ipairs({ "light", "dark" }) do
+            ns.Modules.Style.Set("mode", mode)
+            ns.Window.Refresh()
+            session:flush()
+            local t = VCL.ResolveStyle(VCL.GetGlobalStyle() or "Base", "Text", {}).tokens
+            local fr, fg, fb = VCL.Color.Resolve("$foreground", t)
+            for _, heading in ipairs(page.state.headingPool.used) do
+                local label = tostring(heading:GetPlainText()) .. " " .. mode
+                assert.are.equal(heading:GetPlainText(), heading:GetText(), label)
+                assert.is_nil(string.find(heading:GetText(), "|c", 1, true), label)
+                local r, g, b = heading:GetTextColor()
+                assert.is_true(math.abs(r - fr) + math.abs(g - fg) + math.abs(b - fb) < 3 / 255, label)
+            end
+        end
+        assert.are.equal("Clean", used[1]:GetPlainText())
+        assert.is_true(top(first) >= top(used[1]) + used[1]:GetStringHeight(), "the first row starts below its heading")
+        local count = #used
+        ns.Window.Refresh()
+        session:flush()
+        assert.are.equal(count, #page.state.headingPool.used)
+        assert.are.equal(0, #page.state.headingPool.free, "no new heading on refresh")
+        assert.same({}, session:errors())
     end)
 
     it("tags each row and draws its sample and numbers line in its own font", function()
@@ -289,6 +338,25 @@ describe("the Fonts page", function()
         assert.same({}, session:errors())
     end)
 
+    -- Fredoka has no Russian letters: on ruRU the Headings Select still names the saved default,
+    -- as a disabled "Not available" option, and the headings draw the game font.
+    it("names the default Fredoka as Not available on a ruRU client", function()
+        local session, _, _, page = boot({ locale = "ruRU" })
+        local display = page.state.choosers.display
+        assert.are.equal("fredoka", display.select:GetValue())
+        local found
+        for _, option in ipairs(display.options) do
+            if option.value == "fredoka" then
+                found = option
+            end
+        end
+        assert.is_not_nil(found)
+        assert.is_true(found.disabled)
+        assert.are.equal("Not available", found.group)
+        assert.are.equal("Fredoka", found.label)
+        assert.same({}, session:errors())
+    end)
+
     it("says Not available for a family this client's alphabet does not cover", function()
         local _, _, _, page = boot({ locale = "ruRU" })
         local row = rowNamed(page, "Lexend")
@@ -341,11 +409,8 @@ describe("the Fonts page", function()
     it("lists only each chooser's groups unless Show all is on", function()
         local session, _, _, page = boot()
         local s = page.state
-        assert.same({ "game", "atkinson-mono", "jetbrains-mono" }, values(s.choosers.mono.options))
-        assert.same(
-            { "game", "plex-condensed", "atkinson-mono", "jetbrains-mono" },
-            values(s.choosers.condensed.options)
-        )
+        assert.same({ "game", "atkinson-mono", "fira-code" }, values(s.choosers.mono.options))
+        assert.same({ "game", "plex-condensed", "atkinson-mono", "fira-code" }, values(s.choosers.condensed.options))
         assert.is_false(has(values(s.choosers.sans.options), "cinzel"))
         assert.is_true(has(values(s.choosers.display.options), "cinzel"))
         click(session, s.showAllSwitch)
@@ -354,7 +419,7 @@ describe("the Fonts page", function()
         assert.is_true(has(mono, "cinzel"))
         assert.is_true(has(mono, "lsm:Spec Other Font"))
         click(session, s.showAllSwitch)
-        assert.same({ "game", "atkinson-mono", "jetbrains-mono" }, values(s.choosers.mono.options))
+        assert.same({ "game", "atkinson-mono", "fira-code" }, values(s.choosers.mono.options))
     end)
 
     it("has four 320-wide Selects that show the current font in its own font", function()
@@ -372,7 +437,11 @@ describe("the Fonts page", function()
         assert.are.equal("atkinson-next", body:GetValue())
         assert.are.equal("Atkinson Hyperlegible Next", body.vcl.value:GetText())
         assert.are.equal((VCL.Fonts.Path("atkinson-next")), (body.vcl.value:GetFont()))
-        assert.are.equal("game", s.choosers.display.select:GetValue())
+        -- Headings default to Fredoka (2026-12-19), a core family, listed under Clean.
+        local display = s.choosers.display.select
+        assert.are.equal("fredoka", display:GetValue())
+        assert.are.equal("Fredoka", display.vcl.value:GetText())
+        assert.are.equal((VCL.Fonts.Path("fredoka")), (display.vcl.value:GetFont()))
         assert.is_nil(s.choosers.sans.previous)
         assert.is_nil(s.choosers.sans.next)
         assert.same({}, session:errors())
@@ -388,7 +457,7 @@ describe("the Fonts page", function()
         assert.is_nil(game.group)
         assert.are.equal("Clean", optionOf(options, "lexend").group)
         assert.are.equal("lexend", optionOf(options, "lexend").font)
-        assert.are.equal("Mono", optionOf(options, "jetbrains-mono").group)
+        assert.are.equal("Mono", optionOf(options, "fira-code").group)
         assert.are.equal("Fantasy", optionOf(options, "cinzel").group)
         local other = optionOf(options, "lsm:Spec Other Font")
         assert.are.equal("From other AddOns", other.group)
@@ -419,8 +488,8 @@ describe("the Fonts page", function()
         assert.are.equal("Lexend", body.vcl.value:GetText())
         local mono = s.choosers.mono.select
         click(session, mono)
-        click(session, item(mono, "jetbrains-mono"))
-        assert.are.equal("jetbrains-mono", ns.Modules.Style.Get("fontMono"))
+        click(session, item(mono, "fira-code"))
+        assert.are.equal("fira-code", ns.Modules.Style.Get("fontMono"))
         click(session, body)
         click(session, item(body, "game"))
         assert.are.equal("game", ns.Modules.Style.Get("fontSans"))
