@@ -70,6 +70,8 @@ Notes: <anything odd, even when every step passed>
 
 ## Checklists
 
+To run every checklist in one go, in an order that keeps restarts and AddOn changes to a minimum, follow [in-game-test-run.md](in-game-test-run.md). It cites each step's checklist, so results still land here.
+
 Each feature with a checklist that will be re-run gets a section here, and a row in this table. "Last passed" is the date and commit of the last full pass.
 
 A step with a page in its "Window page" column can now also be checked on that page of the VaultUI window (`/vui`; developer pages need "Show developer pages" on its About page). "Partly" means the page covers only part of the step. The "Do" column holds only what to do: copy a command from it exactly as shown, without the text around it. Keep doing the step as written until the window's own checklist has passed; the mapping is in section 4.0 of [the window spec](../plan/vaultui-window.md).
@@ -92,6 +94,7 @@ A step with a page in its "Window page" column can now also be checked on that p
 | Section links in the sidebar, the section mark while scrolling, Corner Lock on the selected swatches, no title bar swatch, Marching Ants, Light Pillar and Flash on the shared ticker; since ADR-0066 the title band per hue, dark text on bright bands, the selected item's gradient, dividers under every heading, Corner Lock on all four pickers, no Mode row | VaultUI, VaultComponentsLib | [Section links and glows](#section-links-and-glows-vaultui-vaultcomponentslib) | Not run yet |
 | Fredoka SemiBold headings, Overpass, Public Sans and Fira Code on the Fonts page, Fira Code's ligatures, the sidebar scroll bar shown on hover or the wheel and its fade | All four | [Fonts and the hover scroll bar](#fonts-and-the-hover-scroll-bar-all-four-addons) | Not run yet |
 | Plain white or near-black headings with the gradient dividers kept, the title "VaultUI" in Fredoka | VaultUI, VaultComponentsLib | [Plain headings and the Fredoka title](#plain-headings-and-the-fredoka-title-vaultui-vaultcomponentslib) | Not run yet |
+| Phase F0: the part model and contract 0.9 change no look; the Components page and the window look as before, with no errors | VaultComponentsLib, VaultUI, Lightning Bug | [Part model and contract 0.9](#part-model-and-contract-09-vaultcomponentslib-vaultui-lightning-bug) | Not run yet |
 | Phase F1: shape probes SH1 to SH10 and HUD probes HD1 to HD14, run from `/vlab`, results pasted back with `/vlab report` | VaultLab | [VaultLab: F1 shape and HUD probes](#vaultlab-f1-shape-and-hud-probes-vaultlab) | Not run yet |
 
 ### Foundation load (all three AddOns)
@@ -395,7 +398,7 @@ Notes: say how the fonts read at the smallest sizes, whether a font change keeps
 | 10 | After combat, open a dropdown, pick a font, open it again and press Escape | All work again as in steps 4 and 7 | Fonts | |
 | 11 | Open a dropdown, then type `/vui mode light` in chat and press Enter; open it again and type `/vui mode dark` (a click on the theme bar is a click outside, which closes the list first) | The list repaints in the new mode and keeps each font | Fonts | |
 | 12 | With "Show all" off, open the Body dropdown (a short list with no scroll bar) and turn the mouse wheel over the list | The list and the page behind it stay still; the list stays under its dropdown | Fonts | |
-| 13 | Read the font list | No "Could not load". A font that is not loaded shows two lines that say why, such as "Not loaded yet: quit and restart the game" and "The game finds new font files only when it starts." | Fonts | |
+| 13 | Read the font list | No "The game could not read this font file". A font that is not loaded shows two lines that say why, such as "Not loaded yet: quit and restart the game" and "The game finds new font files only when it starts." | Fonts | |
 | 14 | Open Appearance; click several swatches in the Accent grid; hover a few | The buttons below change at once; the outline moves to the clicked swatch and the name beside the grid follows; each tooltip names its family | Appearance | |
 | 15 | Click several swatches in the Background grid | Backgrounds change at once; the outline and the name follow; text stays readable | Appearance | |
 | 16 | Type `#ff8800` in the Accent field, press Enter; then Reset | "Custom #..." under Accent and no outline; Reset brings back Azure, outlined | Appearance | |
