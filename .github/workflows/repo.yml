@@ -75,6 +75,16 @@ jobs:
       - name: Lua 5.1 parse (tests)
         run: bun scripts/lua-parse.ts tests
 
+      # VaultLab (tools/VaultLab) is dev-only and never released (ADR-0011, ADR-0017), so no
+      # AddOn workflow checks it. Its masks are checked by the tooling tests (lab-masks.test.ts).
+      - name: VaultLab (StyLua, luacheck, Lua 5.1 parse, forbidden APIs, specs)
+        run: |
+          bunx stylua --check tools/VaultLab
+          luacheck tools/VaultLab --no-color
+          bun scripts/lua-parse.ts tools/VaultLab
+          bun scripts/forbidden-apis.ts tools/VaultLab
+          luajit tests/run.lua VaultLab
+
       - name: Every AddOn's .toc
         run: bun run check:addons
 
