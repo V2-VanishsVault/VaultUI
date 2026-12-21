@@ -42,7 +42,7 @@ Phases run roughly in order; later phases can overlap once their prerequisites a
 
 The owner runs these once; results unblock several designs. A probe AddOn writes results to its SavedVariables so agents can read them after `/reload`.
 
-- [ ] Build `tools/VaultLab` (dev-only, never released) from the owner's StandardUI_Lab, plus a probe runner (`/vlab probe`).
+- [ ] Build `tools/VaultLab` (dev-only, never released) from the owner's StandardUI_Lab, plus a probe runner (`/vlab probe`). The probe runner exists since 2026-12-21 (`/vlab`, [ADR-0087](../decisions/ADR-0087-vaultlab-starts-as-a-probe-runner.md)); the StandardUI_Lab port is still to do.
 - [ ] Platform probes:
   - `debug` library contents; `newproxy` and `rawset` on it; `string.dump`.
   - Can AddOn code call `C_UI.Reload()` from a slash command, a plain button, or only a secure `/reload` macro button? In combat? (blocks bisect)
@@ -96,6 +96,7 @@ Smallest AddOn, useful at once, and it catches errors in everything built after 
 - [x] The "VaultUI" global style (VaultUI's look) with the accent and surface colors from the V2 palette (ADR-0023), set with `/vui accent` and `/vui surface`.
 - [ ] Theme editor basics in the settings window (palette, radius, fonts).
 - [ ] Unlock mode with per-kind placement strategies (ADR-0015).
+- [ ] Frames and windows: shaped frames, `VCL.Window`, a theme record and the Theme page, then the first HUD frames, in phases F0 to H2 (spec in [frames-and-windows.md](frames-and-windows.md), approved 2026-12-21). F0 (the part model, the key grammar and the contract 0.9 merges, [ADR-0071](../decisions/ADR-0071-one-part-model-key-grammar-and-contract-0-9-merges.md)): built and tested headlessly 2026-12-21; tick after the in-game check. F1 (shape and HUD probes in VaultLab): built 2026-12-21, waiting for the owner's in-game run. Then F2.
 - [ ] Plugin API 0.1 docs generated from hook point definitions, and a sample plugin AddOn.
 - [ ] Release VaultUI 0.1.0.
 

@@ -92,6 +92,7 @@ A step with a page in its "Window page" column can now also be checked on that p
 | Section links in the sidebar, the section mark while scrolling, Corner Lock on the selected swatches, no title bar swatch, Marching Ants, Light Pillar and Flash on the shared ticker; since ADR-0066 the title band per hue, dark text on bright bands, the selected item's gradient, dividers under every heading, Corner Lock on all four pickers, no Mode row | VaultUI, VaultComponentsLib | [Section links and glows](#section-links-and-glows-vaultui-vaultcomponentslib) | Not run yet |
 | Fredoka SemiBold headings, Overpass, Public Sans and Fira Code on the Fonts page, Fira Code's ligatures, the sidebar scroll bar shown on hover or the wheel and its fade | All four | [Fonts and the hover scroll bar](#fonts-and-the-hover-scroll-bar-all-four-addons) | Not run yet |
 | Plain white or near-black headings with the gradient dividers kept, the title "VaultUI" in Fredoka | VaultUI, VaultComponentsLib | [Plain headings and the Fredoka title](#plain-headings-and-the-fredoka-title-vaultui-vaultcomponentslib) | Not run yet |
+| Phase F1: shape probes SH1 to SH10 and HUD probes HD1 to HD14, run from `/vlab`, results pasted back with `/vlab report` | VaultLab | [VaultLab: F1 shape and HUD probes](#vaultlab-f1-shape-and-hud-probes-vaultlab) | Not run yet |
 
 ### Foundation load (all three AddOns)
 
@@ -629,3 +630,55 @@ Notes: screenshots of steps 1, 4 and 7 help most. On a Russian client, also chec
 | 7 | If you have a way to turn VaultUI's Style module off (none from chat today; skip otherwise), turn it off and look at page titles | Still plain, not graded | any | |
 
 Notes: a screenshot of step 1 and one of step 3 help most. On a Russian, Korean or Chinese client Fredoka is not registered, so the title and the headings draw in the game font; they should still be plain white or near-black.
+
+### Part model and contract 0.9 (VaultComponentsLib, VaultUI, Lightning Bug)
+
+- Branch and commit: the commit that adds `addons/VaultComponentsLib/Core/Parts.lua` and moves the contract to 0.9.
+- Decision: [ADR-0071](../decisions/ADR-0071-one-part-model-key-grammar-and-contract-0-9-merges.md), phase F0 of [frames-and-windows.md](../plan/frames-and-windows.md). Nothing is meant to look different: the merges changed, and the headless snapshot says every look resolves as before. This checklist confirms it in game: the Components page and the VaultUI window look unchanged, and there are no errors.
+- Setup: Enable VaultComponentsLib, VaultUI and Lightning Bug (VaultUI Media too, if you use it). A new file is listed in the `.toc`, so restart the game or log out to the character screen and back in; a `/reload` alone may not load a new file. Default colors, dark mode, "Show developer pages" on.
+
+| # | Do | Expect | Window page | Result |
+| --- | --- | --- | --- | --- |
+| 1 | Log in and wait ten seconds | No Lightning Bug error; the bug button does not glow | none | |
+| 2 | `/vui` and look at the window: frame, title band, navigation, the selected row, the mode switch | Exactly as before this change | any | |
+| 3 | Open Components (`/vui gallery`) and look at every Button variant at md and sm, with hover and pressed forced, the Inputs, the Selects (open one), the Switches and the Surfaces | Exactly as before: same frames, faces, hover faces, rings, wells and thumbs | Components | |
+| 4 | Hover and press a few buttons, focus an Input, type into it, open and close a Select, flip a Switch | Same hover fade, ripple, press scale, focus ring and thumb slide as before | Components | |
+| 5 | `/vui mode light` and repeat steps 2 and 3 | Exactly as before in light mode | Components, any | |
+| 6 | `/run print(LibStub("VaultComponentsLib-1.0").Parts("Button").root.kind)` | Prints `box` | none | |
+| 7 | Open Lightning Bug's window (click the bug button) | It opens and looks as before, with no error | none | |
+
+Notes: a screenshot of step 3 in each mode helps most. Any difference at all is a failure: the phase promises no visual change.
+
+### VaultLab: F1 shape and HUD probes (VaultLab)
+
+- Branch and commit: the commit that adds `tools/VaultLab/` (not committed yet when this was written).
+- Decision: [ADR-0087](../decisions/ADR-0087-vaultlab-starts-as-a-probe-runner.md), phase F1 of [frames-and-windows.md](../plan/frames-and-windows.md). What each probe asks and what we expect is in the Probes table of [research 25](../research/25-shapes-and-hud-frames-on-forever.md).
+- Setup:
+  - VaultLab is a new AddOn with new files. Run `bun run dev:link` once (you, not the agent; see "Set up once"), then quit the game fully and start it again. A `/reload` does not find a new AddOn.
+  - At the character screen, enable VaultLab. Lightning Bug on helps: it catches any error.
+  - Each probe shows its own steps in the window. Follow them; this list says only what to prepare.
+  - Use a character that can fight. You need three kinds of target: a training dummy, a hostile NPC that casts spells (a training dummy does not cast), and any target for the raid marker.
+- How the window works: pick a probe on the left, read its steps, press Run. When a probe asks for your eyes, press Pass or Fail and type a note if something looked odd. The letter beside each probe is its status (P pass, F fail, I info, B blocked, M missing, E error, ? waiting for you, W waiting for an event).
+
+| # | Do | Expect | Result |
+| --- | --- | --- | --- |
+| 1 | Log in and wait ten seconds | No Lightning Bug error; the bug button does not glow | |
+| 2 | `/vlab` | The VaultLab window opens, with a Shapes group (SH1 to SH10) and a HUD group (HD1 to HD14) | |
+| 3 | Shapes: out of combat, run SH1, SH2 and SH4 to SH10 one at a time. Run SH9 twice and do not move while it runs | Each draws on the stage, logs its checks and asks a question. Answer with Pass or Fail | |
+| 4 | SH3: in the game's settings set the UI scale to 0.64, run SH3 and answer; repeat at 1.0 and 1.15. Put the scale in the note each time | Outside the round corners everything stays solid at every scale. The last box is a control and may look wrong | |
+| 5 | HD3, HD4, HD5 and HD14: run them out of combat; for HD5 and HD14 then fight a training dummy | The bars and icons behave as the steps say | |
+| 6 | HD1, HD2 and HD13: target a hostile NPC that casts spells (HD13: one with buffs or debuffs on it), press Run, then fight it | Each probe stays "waiting" until the cast or aura comes. The log says whether each call worked | |
+| 7 | HD9 and HD10: target an enemy, press Run, fight it | The number and the colours follow its health in combat | |
+| 8 | HD6: target anything, press Run. Put a raid marker on the target, change it once, then clear it | Write in the note what the left icon showed with no marker | |
+| 9 | HD8 and HD11: press Run out of combat, then start a fight. HD8: right-click the blue button in and out of combat | HD8: the unit menu opens both times. HD11 changes a test box once, when combat lockdown begins; it needs no eyes | |
+| 10 | HD7: out of combat, target something, press Run, then follow its Edit Mode, combat and reset steps. Then run it again and `/reload` instead of resetting | Blizzard's target frame stays hidden until `/vlab reset` or `/reload`, then comes back and works | |
+| 11 | HD12: out of combat, press Run, cast a spell, follow its Edit Mode steps, then `/vlab reset` | The bottom frames keep their places; the cast bar comes back after the reset | |
+| 12 | `/reload` after HD7 and HD12, even if they passed | VaultLab's hook on the target frame is gone; no errors | |
+| 13 | `/vlab report`, press Ctrl+C (Cmd+C on a Mac), and paste the whole report into chat for the agent | One table row per probe, with status, verdict and note, then each probe's log | |
+
+Notes:
+
+- `/vlab list` prints every probe's letter in chat. `/vlab reset` undoes every probe change and keeps the results. `/vlab clear` forgets all results.
+- Results are kept across `/reload`, so you can do the probes over several sessions and copy one report at the end. Agents never read the game's account folder: the pasted report is how results arrive.
+- "Interface action failed" during HD11 is expected: that is the test. Anywhere else, note it.
+- A probe marked M (missing) means Forever lacks the API it needs. That is a result, not a bug.
