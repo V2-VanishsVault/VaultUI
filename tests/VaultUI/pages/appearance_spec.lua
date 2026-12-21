@@ -1,9 +1,10 @@
 -- The Appearance page (Pages/Appearance.lua; window spec section 4.1, controls from build spec
--- select-and-swatch-picker.md sections 5 and 6): the four color rows (Accent, Secondary, Tertiary,
--- Background) with their swatch pickers, hex Inputs and Resets, the status line and the live
--- preview. The Mode row is gone (the owner's request of 2026-12-19: the window header's Switch sets
--- the mode). Since the 2026-12-19 change the colors sit at the top of the scrolling body
--- with the examples, so the whole page scrolls as one.
+-- select-and-swatch-picker.md sections 5 and 6; ADR-0088): the Colors section, four color rows
+-- (Accent, Secondary, Tertiary, Background) with their swatch pickers, hex Inputs and Resets and
+-- the status line; then the Motion section, the Reduce motion row moved from the old Motion page
+-- (its specs, the Motion Sickness ones included, moved here from motion_spec.lua). The Mode row is
+-- gone (the owner's request of 2026-12-19: the window header's Switch sets the mode). Settings
+-- only since ADR-0088: the Buttons, Sizes, Text and Surfaces examples are on the Components page.
 
 -- The color rows in the order the page shows them: the Style setting and the label.
 local ROWS = {
@@ -128,6 +129,12 @@ describe("the Appearance page", function()
         assert.are.equal(10, spec.order)
         assert.are.equal(0, tonumber(spec.controlsHeight) or 0)
         assert.are.equal("Appearance", spec.title)
+        assert.same({ { id = "colors", title = "Colors" }, { id = "motion", title = "Motion" } }, spec.sections)
+        assert.are.equal(
+            "Your colors, and whether VaultUI animates. Every change shows at once in every VaultUI window. "
+                .. "The switch in the title bar sets light or dark mode.",
+            spec.description
+        )
     end)
 
     it("the body takes the page's full height below the header, with no band separator", function()
@@ -139,12 +146,18 @@ describe("the Appearance page", function()
         assert.are.equal(0, page.controls:GetHeight())
     end)
 
-    it("the colors scroll with the examples: they sit at the top of the body's content", function()
-        local _, _, _, page = boot()
+    it("the colors sit in the scrolling body, under the Colors heading", function()
+        local session, _, _, page = boot()
         local colors = page.state.colors
         assert.is_not_nil(colors)
+        local heading = session.ns.VaultUI.WindowKit.SectionFrame(page.content, "colors")
+        assert.is_not_nil(heading)
+        assert.are.equal("Colors", heading:GetProp("text"))
+        local _, headingParent, _, headingX, headingY = heading:GetPoint(1)
+        assert.same({ page.content, 0, 0 }, { headingParent, headingX, headingY }, "the heading is first")
         local point, relative, relativePoint, x, y = colors:GetPoint(1)
-        assert.same({ "TOPLEFT", page.content, "TOPLEFT", 0, 0 }, { point, relative, relativePoint, x, y })
+        assert.same({ "TOPLEFT", page.content, "TOPLEFT", 0 }, { point, relative, relativePoint, x })
+        assert.is_true(-y >= heading:GetStringHeight(), "below the heading")
         assert.are.equal(COLORS_HEIGHT, colors:GetHeight())
         for _, info in ipairs(ROWS) do
             local row = page.state.rows[info.key]
@@ -157,30 +170,34 @@ describe("the Appearance page", function()
         assert.is_nil(page.state.modeLabel, "no Mode label")
     end)
 
-    it("the content height holds the colors and every example, more than the body shows", function()
-        local _, _, _, page = boot()
-        local height = page.content:GetHeight()
-        -- The examples start below the colors and the section break.
-        local _, _, _, _, headsY = page.state.matrixHeads:GetPoint(1)
-        assert.is_true(-headsY > COLORS_HEIGHT, "the Button heads start below the colors")
-        -- A separator breaks the colors from the examples, with room on both sides.
-        local rule = page.state.colorsBreak
-        assert.is_not_nil(rule)
-        local _, ruleParent, _, ruleX, ruleY = rule:GetPoint(1)
-        assert.are.equal(page.content, ruleParent)
-        assert.are.equal(0, ruleX)
-        assert.is_true(-ruleY > COLORS_HEIGHT and -ruleY < -headsY)
-        -- A divider, so it is the window's glowing accent line (the owner's request of 2026-12-19).
-        assert.are.equal("glow", rule:GetProp("variant"))
-        assert.is_not_nil(rule.vcl.halo, "the glow's halo is drawn")
-        -- The last example (the surfaces row, 72 tall) ends at the content's bottom.
-        local surface = page.state.surfaces[1]
-        local line = surface:GetParent()
-        local _, relative, _, _, lineY = line:GetPoint(1)
+    it("has no examples and no glow break: the Motion row ends the content", function()
+        local session, _, _, page = boot()
+        assert.is_nil(page.state.colorsBreak)
+        assert.is_nil(page.state.matrix)
+        assert.is_nil(page.state.matrixHeads)
+        assert.is_nil(page.state.samples)
+        assert.is_nil(page.state.surfaces)
+        local Kit = session.ns.VaultUI.WindowKit
+        for _, id in ipairs({ "buttons", "sizes", "text", "surfaces" }) do
+            assert.is_nil(Kit.SectionFrame(page.content, id), id)
+        end
+        -- The Motion heading sits below the colors; the row sits below the heading.
+        local _, _, _, _, colorsY = page.state.colors:GetPoint(1)
+        local heading = Kit.SectionFrame(page.content, "motion")
+        assert.are.equal("Motion", heading:GetProp("text"))
+        local _, _, _, _, headingY = heading:GetPoint(1)
+        assert.is_true(-headingY >= -colorsY + COLORS_HEIGHT)
+        local row = page.state.motionRow
+        local _, relative, _, rowX, rowY = row:GetPoint(1)
         assert.are.equal(page.content, relative)
-        assert.are.equal(-lineY + 72, height)
-        assert.is_true(height > COLORS_HEIGHT + 400)
-        assert.is_true(height > page.body:GetHeight())
+        assert.are.equal(0, rowX)
+        assert.is_true(-rowY > -headingY)
+        assert.are.equal(32, row:GetHeight())
+        assert.are.equal(-rowY + 32, page.content:GetHeight())
+        assert.are.equal(row, page.state.switch:GetParent())
+        assert.are.equal(row, page.state.switchCaption:GetParent())
+        assert.are.equal(row, page.state.followButton:GetParent())
+        assert.same({}, session:errors())
     end)
 
     it("builds and refreshes with no error", function()
@@ -499,54 +516,31 @@ describe("the Appearance page", function()
         end
     end)
 
-    it("draws the Button matrix: every variant in five columns with the documented forceStates", function()
-        local _, ns, _, page = boot()
-        local matrix = page.state.matrix
-        local variants = ns.WindowKit.BUTTON_VARIANTS
-        assert.are.equal(15, #variants)
-        assert.are.equal(#variants * 5, #matrix)
-        local forced = { false, "hover", "pressed", "focused", false }
-        for row, variant in ipairs(variants) do
-            for column = 1, 5 do
-                local button = matrix[(row - 1) * 5 + column]
-                assert.are.equal("Button", button.vcl.component)
-                assert.are.equal(variant.value, button:GetProp("variant"))
-                assert.are.equal(variant.short, button:GetProp("label"))
-                assert.are.equal("md", button:GetProp("size"))
-                assert.are.equal(100, button:GetProp("width"))
-                local states = button:GetProp("forceStates")
-                if forced[column] then
-                    assert.same({ [forced[column]] = true }, states)
-                else
-                    assert.is_nil(states)
-                end
-                if column == 5 then
-                    assert.is_true(button:IsDisabled())
-                else
-                    assert.is_false(button:IsDisabled())
-                end
-            end
-        end
-        -- The last column ends inside the 652-unit column.
-        local last = matrix[5]
-        local _, _, _, x = last:GetPoint(1)
-        assert.is_true(x + 100 <= ns.WindowKit.CONTENT_WIDTH)
-        -- The Reset buttons are neutral actions.
+    it("the Reset buttons are neutral actions", function()
+        local _, _, _, page = boot()
         assert.are.equal("outline-neutral", page.state.rows.accent.reset:GetProp("variant"))
     end)
 
-    it("shows the text sizes with their font sizes", function()
-        local _, _, VCL, page = boot()
-        local style = VCL.GetGlobalStyle() or "Base"
-        for _, size in ipairs({ "xs", "sm", "base", "lg", "xl", "2xl", "3xl", "4xl" }) do
-            local px = VCL.ResolveStyle(style, "Text", { size = size }).tokens.fontSize[size]
-            local text = page.state.samples[size]:GetProp("text")
-            assert.are.equal(
-                string.format("%s: %d units. The quick brown fox jumps over the lazy dog.", size, px),
-                text
-            )
-        end
-        assert.are.equal(4, #page.state.surfaces)
+    it("the Switch saves reducedMotion", function()
+        local session, ns, VCL, page = boot()
+        click(session, page.state.switch)
+        assert.is_true(ns.Modules.Style.Get("reducedMotion"))
+        assert.is_true(VCL.Animate.IsReducedMotion())
+        click(session, page.state.switch)
+        assert.is_false(ns.Modules.Style.Get("reducedMotion"))
+        assert.is_false(VCL.Animate.IsReducedMotion())
+        assert.same({}, session:errors())
+    end)
+
+    it("disables the Switch and explains while the Style module is off", function()
+        local _, ns, _, page = boot()
+        ns.Modules.Style.handle:Disable("test")
+        ns.Window.Refresh()
+        assert.is_true(page.state.switch:IsDisabled())
+        assert.are.equal(
+            "The Style module is turned off, so this setting cannot change.",
+            page.state.switchCaption:GetProp("text")
+        )
     end)
 
     it("a Set refused as off shows the explanation even while the module reads as on", function()
@@ -563,7 +557,7 @@ describe("the Appearance page", function()
         assert.same({}, session:errors())
     end)
 
-    it("with the Style module off, the pickers, Inputs, Resets and tabs are disabled", function()
+    it("with the Style module off, the pickers, Inputs, Resets and Reduce motion are disabled", function()
         local session, ns, _, page = boot()
         ns.Modules.Style.handle:Disable("test")
         ns.Window.Refresh()
@@ -582,6 +576,8 @@ describe("the Appearance page", function()
         page.state.rows.accent.reset:SetDisabled(false)
         click(session, page.state.rows.accent.reset)
         assert.are.equal("The Style module is turned off, so its colors cannot change.", status(page))
+        assert.is_true(page.state.switch:IsDisabled())
+        assert.is_false(page.state.followButton:IsShown())
         assert.same({}, session:errors())
     end)
 end)
@@ -873,5 +869,108 @@ describe("the Appearance page's selection glow", function()
         click(session, cellOf(row.picker, "azure"))
         assert.are.equal(cellOf(row.picker, "azure"), glowCell(row.picker))
         assert.is_nil(outlineBox(row.picker))
+    end)
+end)
+
+-- ADR-0056 (moved from the Motion page by ADR-0088): the Reduce motion Switch follows the game's Motion Sickness setting until the player
+-- sets it; "Follow the game" goes back to following.
+describe("the Appearance page's Reduce motion and the game's Motion Sickness setting", function()
+    local KEEP, REDUCE = "CameraKeepCharacterCentered", "CameraReduceUnexpectedMovement"
+    local FOLLOWING = "Following the game's Motion Sickness setting."
+    local PLAYER = "Animations end at once instead of playing."
+
+    local function bootGame(sick)
+        local session = Harness.new({ cvars = { [KEEP] = sick and "0" or "1", [REDUCE] = sick and "1" or "0" } })
+        session:boot({ "VaultComponentsLib", "VaultUI" })
+        local ns = session.ns.VaultUI
+        ns.Window.Open("appearance")
+        return session, ns, session.env.LibStub("VaultComponentsLib-1.0"), ns.Window.Page("appearance")
+    end
+
+    it("shows the game's value and says it follows the game, with no button", function()
+        for _, sick in ipairs({ true, false }) do
+            local session, _, VCL, page = bootGame(sick)
+            assert.are.equal(sick, page.state.switch:GetChecked())
+            assert.are.equal(sick, VCL.Animate.IsReducedMotion())
+            assert.are.equal(FOLLOWING, page.state.switchCaption:GetProp("text"))
+            assert.is_false(page.state.followButton:IsShown())
+            assert.same({}, session:errors())
+        end
+    end)
+
+    it("makes a Follow the game button, ghost and small, right of the caption", function()
+        local session, _, _, page = bootGame(false)
+        local button = page.state.followButton
+        assert.are.equal("Follow the game", button.vcl.props.label)
+        assert.are.equal("ghost", button.vcl.props.variant)
+        assert.are.equal("sm", button.vcl.props.size)
+        local point, relativeTo, relativePoint = button:GetPoint(1)
+        assert.are.equal("LEFT", point)
+        assert.are.equal(page.state.switchCaption, relativeTo)
+        assert.are.equal("RIGHT", relativePoint)
+        assert.same({}, session:errors())
+    end)
+
+    it("after a Switch click, the player's caption and the button show", function()
+        local session, ns, VCL, page = bootGame(true)
+        click(session, page.state.switch)
+        assert.are.equal("player", ns.Modules.Style.ReducedMotionSource())
+        assert.is_false(page.state.switch:GetChecked())
+        assert.is_false(VCL.Animate.IsReducedMotion())
+        assert.are.equal(PLAYER, page.state.switchCaption:GetProp("text"))
+        assert.is_true(page.state.followButton:IsShown())
+        -- The player's choice wins over the game's setting.
+        session:setCVar(REDUCE, "1")
+        assert.is_false(page.state.switch:GetChecked())
+        assert.same({}, session:errors())
+    end)
+
+    it("Follow the game goes back to the game's value", function()
+        local session, ns, VCL, page = bootGame(true)
+        click(session, page.state.switch)
+        click(session, page.state.followButton)
+        assert.are.equal("game", ns.Modules.Style.ReducedMotionSource())
+        assert.is_true(page.state.switch:GetChecked())
+        assert.is_true(VCL.Animate.IsReducedMotion())
+        assert.are.equal(FOLLOWING, page.state.switchCaption:GetProp("text"))
+        assert.is_false(page.state.followButton:IsShown())
+        assert.same({}, session:errors())
+    end)
+
+    it("a Motion Sickness change while the page is shown refreshes the Switch", function()
+        local session, _, VCL, page = bootGame(false)
+        session:setCVar(KEEP, "0")
+        session:setCVar(REDUCE, "1")
+        assert.is_true(page.state.switch:GetChecked())
+        assert.is_true(VCL.Animate.IsReducedMotion())
+        session:setCVar(REDUCE, "0")
+        assert.is_false(page.state.switch:GetChecked())
+        assert.same({}, session:errors())
+    end)
+
+    it("while the Style module is off, shows what the library does, not the CVars", function()
+        local session, ns, VCL, page = bootGame(false)
+        ns.Modules.Style.handle:Disable("test")
+        -- The player ticks Motion Sickness while the module is off: the library keeps its value.
+        session:setCVar(KEEP, "0")
+        session:setCVar(REDUCE, "1")
+        ns.Window.Refresh()
+        assert.is_false(VCL.Animate.IsReducedMotion())
+        assert.are.equal(VCL.Animate.IsReducedMotion(), page.state.switch:GetChecked())
+        assert.same({}, session:errors())
+    end)
+
+    it("while the Style module is off, disables the Switch and hides the button", function()
+        local session, ns, _, page = bootGame(true)
+        click(session, page.state.switch)
+        ns.Modules.Style.handle:Disable("test")
+        ns.Window.Refresh()
+        assert.is_true(page.state.switch:IsDisabled())
+        assert.is_false(page.state.followButton:IsShown())
+        assert.are.equal(
+            "The Style module is turned off, so this setting cannot change.",
+            page.state.switchCaption:GetProp("text")
+        )
+        assert.same({}, session:errors())
     end)
 end)

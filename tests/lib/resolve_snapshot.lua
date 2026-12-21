@@ -8,6 +8,7 @@
 -- stays small. The fixture was first written from contract 0.8's resolver, before F0 changed it;
 -- it was written again on 2026-12-21 at 12-digit precision, after the 0.9 resolver had matched
 -- the 0.8 sums exactly.
+-- The window keys were written again when the settings pages changed (ADR-0088 to ADR-0090).
 --
 -- Used by tests/VaultComponentsLib/snapshot_spec.lua and tests/VaultUI/window_snapshot_spec.lua.
 -- To write the fixture again (only when a look is meant to change):

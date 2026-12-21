@@ -346,8 +346,8 @@ describe("the VaultUI window", function()
         assert.is_nil(string.find(lines[12], "could not open", 1, true))
     end)
 
-    -- VaultUI needs library contract 0.8 (Core/Version.lua): the Fonts and Motion pages, the
-    -- Select dropdowns, Escape over an open list, and the colors that mix in OKLCH. A library
+    -- VaultUI needs library contract 0.8 (Core/Version.lua): the Font Manager and Animation pages,
+    -- the Appearance page's Motion section, the Select dropdowns, Escape over an open list, and the colors that mix in OKLCH. A library
     -- missing any one of the 0.8 parts it checks is too old, and the window stays shut.
     for _, path in ipairs({
         "Select",
@@ -578,6 +578,115 @@ describe("the VaultUI window", function()
                 assert.is_true(allowed[key] == true, "new global " .. tostring(key))
             end
         end
+    end)
+end)
+
+-- ADR-0088: the Motion page's setting moved to Appearance and its examples to the Animation
+-- developer page. Old ids keep working through Core/Window.lua's one alias table, used by Open,
+-- ShowPage, ShowSection, Toggle, vaultui.openWindow and the saved page; AddPage refuses an id that
+-- is an old page id. The Appearance page's old example sections have no alias.
+describe("old page and section ids", function()
+    -- The section the page was last scrolled to by a link or an open, or nil.
+    local function pinned(ns, id)
+        local page = ns.Window.Page(id)
+        return page and page.pin and page.pin.section or nil
+    end
+
+    it("Window.Resolve maps the old ids and leaves every other id alone", function()
+        local _, ns = boot()
+        local R = ns.Window.Resolve
+        assert.same({ "appearance", "motion" }, { R("motion") })
+        assert.same({ "animation", "glows" }, { R("motion#glows") })
+        assert.same({ "animation", "bars" }, { R("motion", "bars") })
+        assert.same({ "animation", "presets" }, { R("motion#presets") })
+        assert.same({ "animation", "bar-textures" }, { R("motion#bar-textures") })
+        -- An old page with a section it never had: the new page, that section (which opens it alone).
+        assert.same({ "appearance", "nope" }, { R("motion#nope") })
+        assert.same({ "appearance", "buttons" }, { R("appearance#buttons") })
+        assert.same({ "fonts" }, { R("fonts") })
+        assert.same({ "fonts", "use" }, { R("fonts", "use") })
+        assert.is_nil((R(nil)))
+        assert.is_nil((R(5)))
+    end)
+
+    it('Open("motion") shows Appearance at its Motion section', function()
+        local session, ns = boot()
+        ns.Window.Open("motion")
+        assert.are.equal("appearance", ns.Window.Current())
+        assert.are.equal("motion", pinned(ns, "appearance"))
+        assert.are.equal("appearance", session.env.VaultUIDB.global.window.page, "the new id is saved")
+        assert.same({}, session:errors())
+    end)
+
+    it('vaultui.openWindow with page "motion" does the same', function()
+        local session, ns, VCL = boot()
+        assert.is_true(VCL.RunCommand("vaultui.openWindow", { page = "motion" }))
+        assert.are.equal("appearance", ns.Window.Current())
+        assert.are.equal("motion", pinned(ns, "appearance"))
+        assert.same({}, session:errors())
+    end)
+
+    it("motion#glows opens animation#glows in developer mode, else About refusing animation", function()
+        local session, ns, VCL = boot()
+        ns.Window.Open("motion#glows")
+        assert.are.equal("about", ns.Window.Current())
+        assert.are.equal("animation", ns.Window.Refused())
+        ns.Window.Close()
+        ns.Window.SetDeveloperMode(true)
+        VCL.RunCommand("vaultui.openWindow", { page = "motion", section = "glows" })
+        assert.are.equal("animation", ns.Window.Current())
+        assert.are.equal("glows", pinned(ns, "animation"))
+        ns.Window.ShowSection("motion", "bars")
+        assert.are.equal("bars", pinned(ns, "animation"))
+        ns.Window.ShowPage("motion")
+        assert.are.equal("appearance", ns.Window.Current())
+        assert.are.equal("motion", pinned(ns, "appearance"))
+        assert.same({}, session:errors())
+    end)
+
+    it('a saved page "motion" reopens at Appearance after a reload', function()
+        local session = boot()
+        local saved = session:logout()
+        saved.VaultUIDB.global.window = { page = "motion" }
+        local second, ns2 = boot(saved)
+        ns2.Window.Open()
+        assert.are.equal("appearance", ns2.Window.Current())
+        assert.same({}, second:errors())
+    end)
+
+    it('Toggle("motion") closes the window while Appearance is current', function()
+        local session, ns = boot()
+        ns.Window.Open("appearance")
+        assert.is_false(ns.Window.Toggle("motion"))
+        assert.is_false(ns.Window.IsShown())
+        assert.is_true(ns.Window.Toggle("motion"))
+        assert.are.equal("appearance", ns.Window.Current())
+        assert.same({}, session:errors())
+    end)
+
+    it("AddPage refuses an old page id", function()
+        local _, ns = boot()
+        local ok, err = pcall(ns.Window.AddPage, {
+            id = "motion",
+            title = "Motion",
+            group = "settings",
+            order = 9001,
+            build = function() end,
+        })
+        assert.is_false(ok)
+        assert.truthy(string.find(tostring(err), "old id", 1, true))
+    end)
+
+    it("appearance#buttons, a removed section, opens Appearance at the top", function()
+        local session, ns = boot()
+        for _, section in ipairs({ "buttons", "sizes", "text", "surfaces" }) do
+            ns.Window.Open("appearance#" .. section)
+            assert.are.equal("appearance", ns.Window.Current(), section)
+            assert.is_nil(pinned(ns, "appearance"), section)
+            assert.are.equal(0, ns.Window.Page("appearance").body:GetScroll(), section)
+            ns.Window.Close()
+        end
+        assert.same({}, session:errors())
     end)
 end)
 
@@ -1010,8 +1119,8 @@ describe("headings", function()
     end)
 
     -- Records every Text the pages create, then checks none of them is an old plain heading (size
-    -- lg or xl without the heading variant). The type samples on Components and Appearance (one
-    -- Text per size, to show the sizes) are not headings and are left out.
+    -- lg or xl without the heading variant). The type samples on Components (one Text per size,
+    -- to show the sizes) are not headings and are left out.
     it("every page shows its headings as heading Texts, in $foreground with no color escapes", function()
         local session, ns, VCL = boot()
         ns.Window.SetDeveloperMode(true)
@@ -1030,17 +1139,16 @@ describe("headings", function()
         VCL.Text = text
         session:flush()
         local samples = {}
-        local appearance = ns.Window.Page("appearance")
-        if appearance and appearance.state.samples then
-            for _, sample in pairs(appearance.state.samples) do
+        local components = ns.Window.Page("components")
+        if components and components.state.samples then
+            for _, sample in pairs(components.state.samples) do
                 samples[sample] = true
             end
         end
         local want = foregroundOn(VCL, "$card")
-        local SIZES = { xs = true, sm = true, base = true, lg = true, xl = true }
         for _, entry in ipairs(made) do
             local props = entry.props
-            local isSample = samples[entry.widget] or (SIZES[props.text] and props.text == props.size)
+            local isSample = samples[entry.widget]
             if entry.widget ~= ns.Window.Chrome().title and not isSample then
                 assert.is_false(
                     props.size == "lg" or props.size == "xl",

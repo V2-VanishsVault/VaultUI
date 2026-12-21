@@ -24,7 +24,7 @@
 --   fontMono       the `mono` token
 --   fontCondensed  the `condensed` token
 -- Each is a family key of VCL.Fonts ("atkinson-next"), "game" (the game's own font), or
--- "lsm:<name>", a font another AddOn registered with LibSharedMedia (the Fonts page offers those
+-- "lsm:<name>", a font another AddOn registered with LibSharedMedia (the Font Manager offers those
 -- under "Show all"). An unknown or disabled family is kept and drawn with the game font (VCL.Fonts
 -- falls back); a missing LibSharedMedia name gives the game font.
 -- The four colors are each a V2 family name ("amber") or a hex color ("#ff8800"). A hex color
@@ -282,7 +282,7 @@ end
 
 --- While the module is on and reducedMotion follows the game, reads the game's Motion Sickness
 --- setting again and, if the effective value changed, gives it to the library and refreshes the
---- window (not when `quiet` is true: the Motion page calls it from its own refresh). Returns true
+--- window (not when `quiet` is true: the Appearance page calls it from its own refresh). Returns true
 --- when it changed something.
 function Style.SyncGame(quiet)
     if not Style.IsOn() or Style.ReducedMotionSource() ~= "game" then

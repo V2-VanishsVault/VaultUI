@@ -33,7 +33,7 @@ Core\WindowKeys.lua
 
 Pages\Appearance.lua
 Pages\Fonts.lua
-Pages\Motion.lua
+Pages\Animation.lua
 Pages\About.lua
 Pages\Palette.lua
 Pages\Textures.lua
@@ -41,7 +41,9 @@ Pages\Gradients.lua
 Pages\ClassColors.lua
 Pages\Media.lua
 Pages\Components.lua
+Pages\Icons.lua
 Pages\Testing.lua
 
 Core\Slash.lua
 Core\Launcher.lua
+Core\MinimapButton.lua

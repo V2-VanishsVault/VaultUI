@@ -1,15 +1,17 @@
 -- The Appearance page of the VaultUI window (window spec section 4.1, controls replaced by build
--- spec select-and-swatch-picker.md section 6; ADR-0054): the player's four colors (accent,
--- secondary, tertiary and background), then every Button variant in every state, the sizes, the
--- text sizes and the surfaces, drawn live. The mode is the window header's Switch: the owner's
--- request of 2026-12-19 removed this page's Mode row ("We provide that same feature in the window
--- header").
+-- spec select-and-swatch-picker.md section 6; ADR-0054; merged with the Motion page's setting by
+-- ADR-0088): the player's four colors (accent, secondary, tertiary and background), then Reduce
+-- motion. Settings only: the examples that were here (Buttons, Sizes, Text and Surfaces) are on
+-- the Components developer page, and the animation examples on the Animation developer page
+-- (ADR-0088: settings pages hold settings; examples live on developer pages). The mode is the
+-- window header's Switch: the owner's request of 2026-12-19 removed this page's Mode row ("We
+-- provide that same feature in the window header").
 --
--- The page has no controls band: the colors sit at the top of the scrolling body, above the
--- examples, so everything scrolls together and the body has the page's whole height.
+-- The page has no controls band: both sections sit in the scrolling body, each under its heading
+-- (Kit.Section), so the section links scroll to them.
 --
--- Colors block (232 tall, at the top of the body, placed by offset; columns: label 0, picker 104,
--- Input 468, Reset 580, all inside the body's 652-unit content column):
+-- Colors (section `colors`; 232 tall, placed by offset under its heading; columns: label 0,
+-- picker 104, Input 468, Reset 580, all inside the body's 652-unit content column):
 --   Accent      y 0: the label and the family name, a swatch picker (every V2 family at step 50),
 --               a hex Input and Reset
 --   Secondary   y 54: the same, for the secondary color
@@ -17,9 +19,17 @@
 --   Background  y 162: the same, for the Style module's surface setting (the player reads
 --               "Background"; the setting keeps its saved name)
 --   Status      y 216, from x 104 to the column's end: one line, empty unless there is something
---               to explain (a second line, rare, runs into the gap above the separator)
+--               to explain (a second line, rare, runs into the gap below)
 --
--- Then a separator, and the examples: Buttons, Sizes, Text and Surfaces.
+-- Motion (section `motion`; one 32-unit row, the Motion page's first control row moved into the
+-- body): the label "Reduce motion", a Switch bound to the Style module's reducedMotion, its
+-- caption, and a "Follow the game" button anchored right of the caption (Kit.Stack places items
+-- at Add time, so it is not added to the row). The Switch shows the effective value. While it
+-- follows the game's Motion Sickness setting (Style.ReducedMotionSource() is "game", ADR-0056)
+-- the caption says so; once the player sets it, the caption explains the setting and the button
+-- goes back to following. While the Style module is off it shows the library's own value
+-- (ADR-0060). refresh calls Style.SyncGame(true), so a Motion Sickness change the event has not
+-- delivered yet shows.
 --
 -- The selected swatch of each picker shows VCL.Glow's Corner Lock (Kit.SwatchPicker); hide stops
 -- the four glows and refresh starts them again.
@@ -36,31 +46,9 @@ local VCL = ns.VCL
 local L = ns.L
 
 -- Locale keys too long for one line.
-local BUTTONS_CAPTION = "Each variant at rest and with each state forced on. Hover and pressed fills must "
-    .. "look clearly different from rest, and every label must stay crisp."
-local WRAPPED_TEXT = "Wrapped text uses the line spacing of its size. "
-    .. "This paragraph wraps at 420 units so you can judge "
-    .. "the space between lines: it should read comfortably, neither cramped nor loose."
-local DESCRIPTION = "Your colors. Every change shows at once in the examples below and in every "
+local DESCRIPTION = "Your colors, and whether VaultUI animates. Every change shows at once in every "
     .. "VaultUI window. The switch in the title bar sets light or dark mode."
-
--- Every Button variant (Kit.BUTTON_VARIANTS, web-look.md section 5.1): the row label is the
--- full name, the buttons show the short one.
-local VARIANTS = ns.WindowKit.BUTTON_VARIANTS
-
--- The matrix columns: the head, and the props each column adds.
-local COLUMNS = {
-    { head = "Rest" },
-    { head = "Hover", forceStates = { hover = true } },
-    { head = "Pressed", forceStates = { pressed = true } },
-    { head = "Focused", forceStates = { focused = true } },
-    { head = "Disabled", disabled = true },
-}
-
-local TEXT_SIZES = { "xs", "sm", "base", "lg", "xl", "2xl", "3xl", "4xl" }
-
-local ROW_LABEL_WIDTH = 108 -- fits "Outline secondary"
-local MATRIX_BUTTON_WIDTH = 100 -- five columns end at 648 of the 652-unit column
+local FOLLOWING_GAME = "Following the game's Motion Sickness setting."
 
 -- The color blocks, in the order they show: the setting, its label and its top in the colors
 -- block. ROW_STEP apart: a 44-tall picker and a 10-unit gap.
@@ -219,7 +207,7 @@ local function buildColorRow(page, info)
     return row
 end
 
--- Builds the colors block at the top of the body's column.
+-- Builds the colors block under the Colors heading.
 local function buildControls(page, stack)
     local state = page.state
     local controls = CreateFrame("Frame", nil, page.content)
@@ -244,156 +232,67 @@ local function buildControls(page, stack)
     state.statusLine:SetPoint("TOPLEFT", controls, "TOPLEFT", STATUS_X, -STATUS_Y)
 end
 
--- The break between the colors and the examples: a separator with a section gap above it. The
--- Buttons section that follows adds the same gap below it. The glow variant, as every divider in
--- the window: an accent line with a soft halo (the owner's request of 2026-12-19).
-local function buildBreak(page, stack)
-    local kit = page.kit
-    local rule = VCL.Separator(page.content, { variant = "glow", length = kit.CONTENT_WIDTH })
-    stack:Space(math.max(0, kit.SECTION_GAP - stack.gap))
-    stack:Add(rule, 1)
-    page.state.colorsBreak = rule
-end
-
--- A plain frame for one line of the body, so the column can place it.
-local function rowFrame(parent, width, height)
-    local frame = CreateFrame("Frame", nil, parent)
-    frame:SetSize(width, height)
-    return frame
-end
-
-local function buildButtons(page, stack)
-    local kit = page.kit
-    kit.Section(stack, L["Buttons"], L[BUTTONS_CAPTION], "buttons")
-    local step = MATRIX_BUTTON_WIDTH + kit.GAP
-    local left = ROW_LABEL_WIDTH + kit.GAP
-
-    local heads = rowFrame(page.content, kit.CONTENT_WIDTH, 16)
-    for i, column in ipairs(COLUMNS) do
-        local head = VCL.Text(heads, {
-            text = L[column.head],
-            size = "sm",
-            tone = "muted",
-            align = "center",
-            width = MATRIX_BUTTON_WIDTH,
-            maxLines = 1,
-        })
-        head:SetPoint("TOPLEFT", heads, "TOPLEFT", left + (i - 1) * step, 0)
+-- What the library does now: the Style module's effective value while it is on (it keeps the
+-- library in step), else the library's own value (a module that is off no longer follows the game).
+local function reducedMotion()
+    local Style = styleOn()
+    if Style then
+        return Style.Get("reducedMotion") == true
     end
-    stack:Add(heads, 16)
-    page.state.matrixHeads = heads
+    return VCL.Animate.IsReducedMotion() == true
+end
 
-    page.state.matrix = {}
-    for _, variant in ipairs(VARIANTS) do
-        local line = rowFrame(page.content, kit.CONTENT_WIDTH, 32)
-        local label = kit.Label(line, L[variant.label], ROW_LABEL_WIDTH)
-        label:SetPoint("LEFT", line, "LEFT", 0, 0)
-        for i, column in ipairs(COLUMNS) do
-            local props = {
-                label = L[variant.short],
-                variant = variant.value,
-                size = "md",
-                width = MATRIX_BUTTON_WIDTH,
-            }
-            if column.forceStates then
-                props.forceStates = { [next(column.forceStates)] = true }
+-- Builds the Motion section's one row: Reduce motion, its Switch, caption and "Follow the game".
+local function buildMotion(page, stack)
+    local kit = page.kit
+    local state = page.state
+    local holder = CreateFrame("Frame", nil, page.content)
+    holder:SetSize(kit.CONTENT_WIDTH, kit.ROW_HEIGHT)
+    stack:Add(holder, kit.ROW_HEIGHT)
+    state.motionRow = holder
+
+    local row = kit.ControlRow(holder, 1, L["Reduce motion"])
+    state.switch = VCL.Switch(holder, {
+        checked = reducedMotion(),
+        onCheckedChange = function(switch, details)
+            local Style = ns.Modules and ns.Modules.Style
+            local ok = false
+            if Style then
+                ok = Style.Set("reducedMotion", details and details.checked == true)
             end
-            if column.disabled then
-                props.disabled = true
+            if not ok then
+                -- Refused (the module is off): the switch shows the setting as it is.
+                switch:SetChecked(reducedMotion())
             end
-            local button = VCL.Button(line, props)
-            button:SetPoint("LEFT", line, "LEFT", left + (i - 1) * step, 0)
-            page.state.matrix[#page.state.matrix + 1] = button
-        end
-        stack:Add(line, 32)
-    end
-end
-
-local function buildSizes(page, stack)
-    local kit = page.kit
-    kit.Section(stack, L["Sizes"], nil, "sizes")
-    local line = rowFrame(page.content, kit.CONTENT_WIDTH, 40)
-    local row = kit.Stack(line, { direction = "horizontal", height = 40 })
-    for _, size in ipairs({ { "sm", "Small" }, { "md", "Medium" }, { "lg", "Large" } }) do
-        row:Add(VCL.Button(line, { label = L[size[2]], size = size[1] }))
-    end
-    for _, size in ipairs({ { "xs", "Extra small" }, { "sm", "Small" }, { "md", "Medium" }, { "lg", "Large" } }) do
-        row:Add(
-            VCL.IconButton(line, { icon = "plus", label = L[size[2]], variant = "outline-neutral", size = size[1] })
-        )
-    end
-    stack:Add(line, 40)
-end
-
--- The font size, in UI units, of a Text size in the current style. nil when it cannot be read.
-local function fontSizeOf(size)
-    local ok, resolved = pcall(VCL.ResolveStyle, VCL.GetGlobalStyle() or "Base", "Text", { size = size })
-    if ok and type(resolved) == "table" and type(resolved.tokens) == "table" then
-        local sizes = resolved.tokens.fontSize
-        if type(sizes) == "table" and type(sizes[size]) == "number" then
-            return sizes[size]
-        end
-    end
-    return nil
-end
-
-local function sampleText(size)
-    return string.format(
-        L["%s: %d units. The quick brown fox jumps over the lazy dog."],
-        size,
-        math.floor((fontSizeOf(size) or 0) + 0.5)
-    )
-end
-
-local function buildText(page, stack)
-    local kit = page.kit
-    kit.Section(stack, L["Text"], nil, "text")
-    page.state.samples = {}
-    for _, size in ipairs(TEXT_SIZES) do
-        local sample = VCL.Text(page.content, { text = sampleText(size), size = size, width = kit.CONTENT_WIDTH })
-        page.state.samples[size] = sample
-        stack:Add(sample)
-    end
-    stack:Add(
-        VCL.Text(page.content, { text = L["Muted text, for captions and hints."], size = "base", tone = "muted" })
-    )
-    stack:Add(VCL.Text(page.content, {
-        text = L["Error text, for problems the player must fix."],
-        size = "base",
-        tone = "destructive",
-    }))
-    stack:Add(VCL.Text(page.content, {
-        text = L[WRAPPED_TEXT],
-        size = "base",
-        width = 420,
-    }))
-end
-
-local function buildSurfaces(page, stack)
-    local kit = page.kit
-    kit.Section(stack, L["Surfaces"], nil, "surfaces")
-    local line = rowFrame(page.content, kit.CONTENT_WIDTH, 72)
-    local row = kit.Stack(line, { direction = "horizontal" })
-    page.state.surfaces = {}
-    local surfaces = { { "card", "Card" }, { "muted", "Muted" }, { "popover", "Popover" }, { "inset", "Inset" } }
-    for _, info in ipairs(surfaces) do
-        local surface = VCL.Surface(line, { variant = info[1], width = 150, height = 72 })
-        local name = VCL.Text(surface, { text = L[info[2]], size = "base" })
-        name:SetPoint("CENTER", surface, "CENTER", 0, 0)
-        row:Add(surface, 150)
-        page.state.surfaces[#page.state.surfaces + 1] = surface
-    end
-    stack:Add(line, 72)
+            ns.Window.Refresh()
+        end,
+    })
+    row:Add(state.switch)
+    state.switchCaption = kit.Caption(holder, L["Animations end at once instead of playing."])
+    row:Add(state.switchCaption)
+    state.followButton = VCL.Button(holder, {
+        label = L["Follow the game"],
+        variant = "ghost",
+        size = "sm",
+        onClick = function()
+            local Style = styleOn()
+            if Style then
+                Style.Set("reducedMotion", "default")
+            end
+            ns.Window.Refresh()
+        end,
+    })
+    state.followButton:SetPoint("LEFT", state.switchCaption, "RIGHT", kit.GAP, 0)
+    state.followButton:Hide()
 end
 
 local function build(page)
-    local stack = page.kit.Stack(page.content, { width = page.kit.CONTENT_WIDTH })
+    local kit = page.kit
+    local stack = kit.Stack(page.content, { width = kit.CONTENT_WIDTH })
+    kit.Section(stack, L["Colors"], nil, "colors")
     buildControls(page, stack)
-    buildBreak(page, stack)
-    buildButtons(page, stack)
-    buildSizes(page, stack)
-    buildText(page, stack)
-    buildSurfaces(page, stack)
+    kit.Section(stack, L["Motion"], nil, "motion")
+    buildMotion(page, stack)
     page.body:SetContentHeight(stack:Extent())
 end
 
@@ -403,6 +302,28 @@ local function nameText(Style, key, value)
         return VCL.Palette.Label(value) or value
     end
     return string.format(L["Custom %s"], Style.Swatch(key))
+end
+
+-- The Motion row: the switch, its caption and the "Follow the game" button.
+local function refreshMotion(page)
+    local state = page.state
+    local Style = styleOn()
+    local on = Style ~= nil
+    if Style then
+        -- Picks up a Motion Sickness change the event has not delivered yet.
+        Style.SyncGame(true)
+    end
+    state.switch:SetChecked(reducedMotion())
+    state.switch:SetDisabled(not on)
+    local followsGame = on and Style.ReducedMotionSource() == "game"
+    if not on then
+        state.switchCaption:SetProps({ text = L["The Style module is turned off, so this setting cannot change."] })
+    elseif followsGame then
+        state.switchCaption:SetProps({ text = L[FOLLOWING_GAME] })
+    else
+        state.switchCaption:SetProps({ text = L["Animations end at once instead of playing."] })
+    end
+    state.followButton:SetShown(on and not followsGame)
 end
 
 local function refresh(page)
@@ -438,9 +359,7 @@ local function refresh(page)
     else
         state.statusLine:SetProps({ text = L["The Style module is turned off, so its colors cannot change."] })
     end
-    for size, sample in pairs(state.samples) do
-        sample:SetProps({ text = sampleText(size) })
-    end
+    refreshMotion(page)
 end
 
 -- The page goes away (another page, or the window hides): the selection glows stop; refresh
@@ -459,12 +378,12 @@ ns.Window.AddPage({
     order = 10,
     controlsHeight = 0,
     -- Sections, in order: links under the page's item while it is current (Core/Window.lua).
-    -- Their ids are part of plugin API 0.3, like the page id.
+    -- Their ids are part of plugin API 0.3, like the page id. The examples' old sections (buttons,
+    -- sizes, text, surfaces) were removed with no alias (ADR-0088; contracts/Deprecations.lua): an
+    -- unknown section opens the page alone.
     sections = {
-        { id = "buttons", title = L["Buttons"] },
-        { id = "sizes", title = L["Sizes"] },
-        { id = "text", title = L["Text"] },
-        { id = "surfaces", title = L["Surfaces"] },
+        { id = "colors", title = L["Colors"] },
+        { id = "motion", title = L["Motion"] },
     },
     build = build,
     refresh = refresh,

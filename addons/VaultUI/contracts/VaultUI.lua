@@ -8,9 +8,11 @@
 --       /vui secondary, /vui tertiary and /vui background (/vui surface kept as an alias); and,
 --       before release (so no new number), the window's section ids and vaultui.openWindow's
 --       "<page>#<section>" and args.section.
--- Deprecation (ADR-0034): VaultUI is unreleased (version 0.0.0), so nothing here has been
--- deprecated and no end-of-support date applies yet. Once released, a rename keeps the old name
--- working until a dated end of support, listed here.
+--   Also before release (still 0.3, ADR-0088): the Motion page's setting moved to Appearance and
+--       its examples to the new developer page animation; old ids keep working through aliases.
+-- Deprecation (ADR-0034): an old id keeps working until a dated end of support. Each deprecated
+-- id is listed in contracts/Deprecations.lua (the ledger) with its replacement, `since`,
+-- `removableAfter` and `removableFromMinor`; the section "Old ids" below summarises them.
 
 ---@class VaultUI.PluginSpec
 ---@field needs? { [1]: integer, [2]: integer }  Plugin API { major, minor } the plugin needs
@@ -162,16 +164,17 @@ function VaultUI.Each() end
 --
 -- Page ids (since plugin API 0.2), part of the same surface: never renamed or removed without
 -- ADR-0034's deprecation steps.
---   appearance, fonts, motion, about                 pages for every player
---   palette, textures, gradients, classcolors,       developer pages
---   media, components, testing
+--   appearance, fonts, about                         pages for every player (fonts is titled
+--                                                    "Font Manager" since ADR-0088)
+--   palette, textures, gradients, classcolors,       developer pages (animation since ADR-0088, icons
+--   media, components, animation, icons, testing     since ADR-0090)
 --
 -- Section ids (plugin API 0.3), part of the same surface. A page with two or more sections lists
 -- them in the window's navigation under its own item, one level in, while it is the current page;
 -- a click scrolls the page to the section. Each id is lower-case letters, digits and hyphens.
---   appearance    buttons, sizes, text, surfaces
+--   appearance    colors, motion (since ADR-0088; buttons, sizes, text and surfaces before)
 --   fonts         use, fonts
---   motion        bars, presets, bar-textures, glows
+--   animation     effects, bars, presets, bar-textures, glows (since ADR-0088)
 --   about         versions, modules, launchers, developer, window
 --   palette       families, theme-roles, adjustments
 --   textures      library-textures, mask-textures, texture-packs, blend-modes, lighting, masks,
@@ -180,13 +183,23 @@ function VaultUI.Each() end
 --   classcolors   your-class, every-class
 --   components    button, icon-button, switch, slider, input, tabs, select,
 --                 surface-and-separator, text, scroll-area
+--   icons         icons, sets (since ADR-0090)
 --   testing       errors, broker-launcher, libsharedmedia, probes, web-look-probes
 -- A page declares its sections up front in its page spec, so the navigation knows them before the
--- page is built: sections = { { id = "buttons", title = L["Buttons"] }, ... }, in the order they
+-- page is built: sections = { { id = "colors", title = L["Colors"] }, ... }, in the order they
 -- show. Its build binds each one to the frame whose top is the section's top (usually its
 -- heading). Pages are added through the window's internal page registry today (ns.Window.AddPage,
 -- with Kit.Section(stack, title, caption, sectionId) or Kit.BindSection); when plugins can add
 -- pages, their page specs take `sections` the same way, and their section ids join this surface.
+-- Old ids (ADR-0088; contracts/Deprecations.lua, since 0.3, removable after 2027-06-30 and from
+-- plugin API 0.5): they open where they lead now, through vaultui.openWindow and the saved page
+-- alike. No new page may take an old page id.
+--   motion                                        opens appearance#motion (Reduce motion)
+--   motion#bars, motion#presets,                  open animation#<the same section> (a developer
+--   motion#bar-textures, motion#glows             page: About while developer mode is off)
+--   appearance#buttons, #sizes, #text, #surfaces  removed, no alias: as any unknown section, they
+--                                                 open the Appearance page alone (the examples
+--                                                 are on the components page)
 -- Developer mode: developer pages show only while the account-wide "Show developer pages" switch
 -- on the About page is on (off by default). While it is off, a developer page id opens About,
 -- which says which page was asked for.

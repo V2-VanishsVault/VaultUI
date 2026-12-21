@@ -32,20 +32,24 @@ ns.VCL = VCL
 -- ns.VCL_TOO_OLD is nil when the library is new enough, else the version found.
 --
 -- Contract 0.8 because VaultUI uses its additions: the Select component and VCL.IsPopupOpen and
--- VCL.ClosePopups (the Fonts and Components pages, Escape over an open list; ADR-0054), VCL.Fonts
--- (the Style module's font settings, the Fonts page), VCL.Textures.AddPack (the Textures page's
--- packs), VCL.BarEffects and VCL.Glow (the Motion page), the web look (ADR-0057): Color.MixOKLCH
--- (the Textures page's bevels) and the theme roles the window's buttons, swatch button and fields
--- are painted with, and the gradients of ADR-0066: VCL.ReadableGradient stands for the Tabs'
--- selectedGradient (the selected navigation item), the Text divider and the Separator's gradient
--- variant, which came with it. A role or a prop cannot be checked as a function, so a function
--- from the same amendment stands for them. Headings no longer use VCL.GradientText (plain since
--- the owner's request of 2026-12-20), so it is not checked.
+-- VCL.ClosePopups (the Font Manager and Components pages, Escape over an open list; ADR-0054),
+-- VCL.Fonts (the Style module's font settings, the Font Manager page), VCL.Textures.AddPack (the
+-- Textures page's packs), VCL.BarEffects and VCL.Glow (the Animation page), the web look
+-- (ADR-0057): Color.MixOKLCH (the Textures page's bevels) and the theme roles the window's
+-- buttons, swatch button and fields are painted with, and the gradients of ADR-0066:
+-- VCL.ReadableGradient stands for the Tabs' selectedGradient (the selected navigation item), the
+-- Text divider and the Separator's gradient variant, which came with it. A role or a prop cannot
+-- be checked as a function, so a function from the same amendment stands for them. Headings no
+-- longer use VCL.GradientText (plain since the owner's request of 2026-12-20), so it is not
+-- checked.
 --
--- Contract 0.9 (ADR-0071, the part model) does not raise this: VaultUI uses nothing it adds, and
+-- Contract 0.9 (ADR-0071, the part model) does not raise this: VaultUI needs nothing it adds, and
 -- its two changed merges (frame field by field, keyed layers) leave every widget the window paints
--- resolving exactly as before (tests/VaultUI/window_snapshot_spec.lua). VaultUI moves to 0.9 when
--- it first uses a 0.9 addition (the VCL.Window phases), with the function that stands for it here.
+-- resolving exactly as before (tests/VaultUI/window_snapshot_spec.lua). One page uses a 0.9
+-- addition optionally: the Icons developer page reads VCL.IconSets (ADR-0090), feature-detected at
+-- each call; with an older library it says the library has no icon-set registry. VaultUI moves to
+-- 0.9 when it first needs a 0.9 addition (the VCL.Window phases), with the function that stands
+-- for it here.
 ns.VCL_CONTRACT = "0.8"
 -- Dotted names are a function inside one of the library's tables.
 local VCL_NEEDS = {

@@ -9,7 +9,13 @@
 -- Internal, for specs: page.state.examples lists { widget, disabled } for every interactive
 -- example; page.state.widgets names the ones the specs drive; page.state.eventLine and
 -- page.state.disableAll are the controls; page.state.buttons lists the Button grid in order
--- (every variant at md, at sm, then at md with hover and with pressed forced on).
+-- (every variant at md, at sm, then at md with hover, with pressed and with focused forced on);
+-- page.state.samples holds the Text section's size samples by size.
+--
+-- Since ADR-0088 this page also shows what only the Appearance page's examples showed, so nothing
+-- was lost when Appearance became settings only: the Focused row of Buttons, each text size with
+-- its resolved size in units (refresh writes the numbers again, since the style can change), and
+-- a 420-unit paragraph for judging line spacing.
 local _, ns = ...
 local VCL = ns.VCL
 local L = ns.L
@@ -17,12 +23,13 @@ local L = ns.L
 -- Every Button variant, gradient tones first (Kit.BUTTON_VARIANTS, web-look.md section 5.1).
 local VARIANTS = ns.WindowKit.BUTTON_VARIANTS
 local SIZE_LABELS = { xs = "Extra small", sm = "Small", md = "Medium", lg = "Large", xl = "Extra large" }
--- The Button rows: every variant at md and sm, then md with hover and pressed forced on.
+-- The Button rows: every variant at md and sm, then md with hover, pressed and focused forced on.
 local BUTTON_ROWS = {
     { size = "md" },
     { size = "sm" },
     { size = "md", force = "hover", label = "Hover" },
     { size = "md", force = "pressed", label = "Pressed" },
+    { size = "md", force = "focused", label = "Focused" },
 }
 local TEXT_SIZES = { "xs", "sm", "base", "lg", "xl", "2xl", "3xl", "4xl" }
 
@@ -31,6 +38,11 @@ local DESCRIPTION = "Every VaultComponentsLib component in every variant and sta
     .. "They follow the style, the colors and the mode as you change them."
 local WRAP_TEXT = "This text wraps at 300 units and stops after two lines, "
     .. "so the end of this long sentence is cut off when it runs past the second line."
+local SAMPLE_TEXT = "%s: %d units. The quick brown fox jumps over the lazy dog."
+local WRAPPED_TEXT = "Wrapped text uses the line spacing of its size. "
+    .. "This paragraph wraps at 420 units so you can judge "
+    .. "the space between lines: it should read comfortably, neither cramped nor loose."
+local WRAPPED_WIDTH = 420
 
 local BUTTON_WIDTH = 156 -- four to a row: 4 x 156 + 3 x 8 = 648 of the 652-unit column
 local BUTTON_COLUMNS = 4
@@ -466,10 +478,30 @@ local function buildSurfaces(page, kit, stack)
     end
 end
 
+-- The font size, in UI units, of a Text size in the current style. nil when it cannot be read.
+local function fontSizeOf(size)
+    local ok, resolved = pcall(VCL.ResolveStyle, VCL.GetGlobalStyle() or "Base", "Text", { size = size })
+    if ok and type(resolved) == "table" and type(resolved.tokens) == "table" then
+        local sizes = resolved.tokens.fontSize
+        if type(sizes) == "table" and type(sizes[size]) == "number" then
+            return sizes[size]
+        end
+    end
+    return nil
+end
+
+-- A size sample: the size's name, its resolved size in units, and a pangram.
+local function sampleText(size)
+    return string.format(L[SAMPLE_TEXT], size, math.floor((fontSizeOf(size) or 0) + 0.5))
+end
+
 local function buildText(page, kit, stack)
     kit.Section(stack, L["Text"], nil, "text")
+    page.state.samples = {}
     for _, size in ipairs(TEXT_SIZES) do
-        stack:Add(VCL.Text(page.content, { text = size, size = size }))
+        local sample = VCL.Text(page.content, { text = sampleText(size), size = size, width = kit.CONTENT_WIDTH })
+        page.state.samples[size] = sample
+        stack:Add(sample)
     end
     for _, entry in ipairs({
         { "default", "Default" },
@@ -490,6 +522,10 @@ local function buildText(page, kit, stack)
         width = BOX_WIDTH,
         maxLines = 2,
     }))
+    -- Line spacing: a paragraph that wraps freely, so the gap between its lines shows.
+    local wrapped = VCL.Text(page.content, { text = L[WRAPPED_TEXT], size = "base", width = WRAPPED_WIDTH })
+    stack:Add(wrapped)
+    page.state.widgets.wrappedText = wrapped
     -- A heading with its divider (since contract 0.8): the gradient line under it, as wide as the
     -- column. The stack measures the heading with its divider. Under the VaultUI style the heading
     -- variant is plain $foreground (Modules/Style.lua); Base's own heading is gradient text.
@@ -561,6 +597,13 @@ local function build(page)
     page.body:SetContentHeight(stack:Extent())
 end
 
+-- The size samples' numbers follow the style (the Style module turned on or off changes it).
+local function refresh(page)
+    for size, sample in pairs(page.state.samples or {}) do
+        sample:SetProps({ text = sampleText(size) })
+    end
+end
+
 ns.Window.AddPage({
     id = "components",
     title = L["Components"],
@@ -583,4 +626,5 @@ ns.Window.AddPage({
         { id = "scroll-area", title = L["Scroll area"] },
     },
     build = build,
+    refresh = refresh,
 })

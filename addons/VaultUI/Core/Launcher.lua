@@ -1,8 +1,9 @@
 -- VaultUI's launcher: one entry that opens VaultUI, shown in two places. Loads after Core/Slash.lua.
 --
 --   * A LibDataBroker-1.1 (LDB) "launcher" data object called "VaultUI". LDB is embedded unmodified
---     in Libs/ (ADR-0028). Display AddOns (broker bars, minimap button AddOns) draw it; VaultUI
---     draws nothing itself and does not embed LibDBIcon.
+--     in Libs/ (ADR-0028). Display AddOns (broker bars, minimap button AddOns) draw it. VaultUI
+--     does not embed LibDBIcon: its own minimap button is Core/MinimapButton.lua (ADR-0089),
+--     which uses Launcher.Open, Launcher.FillTooltip and Launcher.Icon from here.
 --   * Blizzard's AddOn compartment, the AddOns button by the minimap (Blizzard_Minimap). We call
 --     AddonCompartmentFrame:RegisterAddon, its documented entry point for AddOns, so no global
 --     function and no AddonCompartmentFunc .toc field is needed.
@@ -16,8 +17,8 @@ local Launcher = {}
 
 local FALLBACK_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
 
--- The icon from our own .toc (## IconTexture), so the art is changed in one place.
-local function icon()
+--- The icon from our own .toc (## IconTexture), so the art is changed in one place.
+function Launcher.Icon()
     local ok, value = pcall(C_AddOns.GetAddOnMetadata, addonName, "IconTexture")
     if ok and type(value) == "string" and value ~= "" then
         return value
@@ -50,7 +51,7 @@ function Launcher.RegisterBroker()
     local object = LDB:NewDataObject("VaultUI", {
         type = "launcher",
         label = "VaultUI",
-        icon = icon(),
+        icon = Launcher.Icon(),
         OnClick = function(_, button)
             Launcher.Open(button)
         end,
@@ -75,7 +76,7 @@ function Launcher.RegisterCompartment()
     end
     local entry = {
         text = "VaultUI",
-        icon = icon(),
+        icon = Launcher.Icon(),
         -- Blizzard calls func(data, menuInputData, menu); menuInputData.buttonName is the button.
         func = function(_, menuInputData)
             Launcher.Open(type(menuInputData) == "table" and menuInputData.buttonName or nil)

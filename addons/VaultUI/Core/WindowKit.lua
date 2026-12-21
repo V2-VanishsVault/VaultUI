@@ -369,7 +369,7 @@ local OUTLINE_OFFSET = 1 -- the gap between the cell and its outline
 local DISABLED_ALPHA = 0.5 -- when the tokens give no opacity.disabled
 local GLOW_ID = "corner-lock"
 local GLOW_KEY = "vaultui-swatch-selected"
-local GLOW_OWNER = "VaultUI swatches" -- its own owner: the Motion page's 17 glows use "VaultUI"
+local GLOW_OWNER = "VaultUI swatches" -- its own owner: the Animation page's 17 glows use "VaultUI"
 -- Corner Lock's brackets are 12 x size units on a frame 2 x size units outside the host: at 0.75
 -- each bracket is 9 units on the 20-unit swatch, so the four read as corners, not a full ring.
 local GLOW_SIZE = 0.75

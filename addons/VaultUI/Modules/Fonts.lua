@@ -1,5 +1,6 @@
--- ns.Fonts: what the Fonts page (Pages/Fonts.lua; build spec vcl-media.md section 5) needs from
--- VCL.Fonts and LibSharedMedia, and the one font setting VaultUI keeps itself.
+-- ns.Fonts: what the Font Manager page (Pages/Fonts.lua, id "fonts"; build spec vcl-media.md
+-- section 5) needs from VCL.Fonts and LibSharedMedia, and the one font setting VaultUI keeps
+-- itself.
 --
 --   Fonts.Families()                     VCL.Fonts.Families(): core and packs
 --   Fonts.Others()                       the fonts other AddOns registered with LibSharedMedia

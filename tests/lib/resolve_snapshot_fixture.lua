@@ -31,8 +31,8 @@ return {
     ["tokens|Base|light"] = "96f638724aeace4a/1",
     ["tokens|VaultUI|dark"] = "3ce145b8c6123a44/1",
     ["tokens|VaultUI|light"] = "26ec3bd4032b3b58/1",
-    ["window|dark"] = "fc26c62df4e6c28f/511",
-    ["window|dark|widgets"] = "511",
-    ["window|light"] = "a26f9131cef5cb7f/511",
-    ["window|light|widgets"] = "511",
+    ["window|dark"] = "9d70fec4891aa4fb/452",
+    ["window|dark|widgets"] = "452",
+    ["window|light"] = "080311c83469918b/452",
+    ["window|light|widgets"] = "452",
 }
