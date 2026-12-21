@@ -709,6 +709,13 @@ Methods.Frame = {
     GetFrameLevel = function(self)
         return self._level or 1
     end,
+    -- SetFixedFrameStrata and SetFixedFrameLevel: recorded in self._fixedStrata and self._fixedLevel.
+    SetFixedFrameStrata = function(self, on)
+        self._fixedStrata = on and true or false
+    end,
+    SetFixedFrameLevel = function(self, on)
+        self._fixedLevel = on and true or false
+    end,
     SetToplevel = function(self, on)
         self._toplevel = on and true or false
     end,
@@ -1836,6 +1843,10 @@ function Stubs.install(env, world)
         ConvertPixelsToUIForRegion = function(px, region)
             local scale = region and region.GetEffectiveScale and region:GetEffectiveScale() or 1
             return px / ((world.pixelsPerUnit or 1) * scale)
+        end,
+        -- The same for a layout scale already read (PixelUtil.ConvertPixelsToUI(px, layoutScale)).
+        ConvertPixelsToUI = function(px, scale)
+            return px / ((world.pixelsPerUnit or 1) * (scale or 1))
         end,
     }
     -- CreateColor (Blizzard_SharedXMLBase/Color.lua): a ColorMixin object; only GetRGBA is used.

@@ -358,6 +358,10 @@ function Textures.List(kind)
     return out
 end
 
+-- The IsKnownFile gate and the restart note, shared with Core/IconSets.lua (internal, since 0.9).
+Textures.IsKnown = isKnown
+Textures.NoteRestart = noteRestart
+
 VCL.TextureList = Textures.List
 VCL.Textures = { AddPack = Textures.AddPack }
 ns.Textures = Textures

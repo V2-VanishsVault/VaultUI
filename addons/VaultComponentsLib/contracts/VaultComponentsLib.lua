@@ -34,6 +34,11 @@
 -- VCL.Media.Register no longer keeps a path that LibSharedMedia refused (a patch-level fix, so the
 -- code matches what this contract always said).
 --
+-- Contract 0.9 also adds, amended in place before any release (ADR-0090): VCL.IconSets on the
+-- Media surface, a registry of icon sets other AddOns ship (VaultUI Media's "vault-mono" and
+-- "vault-color"), with VCL.IconSet, VCL.IconSetIcon, VCL.IconSetInfo, VCL.IconRef and
+-- VCL.IconApplyOpts. Code only: no texture files in the library. Each is marked "since contract 0.9".
+--
 -- Contract 0.9 (ADR-0071, docs/plan/frames-and-windows.md phase F0) starts the part model. It adds
 -- (each marked "since contract 0.9"): VCL.Parts and every component's part declarations
 -- (VCL.PartDecl), the frozen key grammar (VCL.PartKey, VCL.ElementKey, VCL.ThemeScope,
@@ -71,6 +76,7 @@
 ---@field Fonts VCL.FontsApi              # since contract 0.8 (Media surface; contracts/Fonts.lua)
 ---@field BarEffects VCL.BarEffectsApi    # since contract 0.8 (Effects surface; contracts/BarEffects.lua)
 ---@field Glow VCL.GlowApi                # since contract 0.8 (Effects surface; contracts/Glow.lua)
+---@field IconSets VCL.IconSetsApi      # since contract 0.9 (Media surface; ADR-0090)
 local VCL = {}
 
 ---True when the loaded library is at least `version`. Check it at load and show one clear message
@@ -597,6 +603,119 @@ function TexturesApi.AddPack(pack) end
 
 ---@type VCL.TexturesApi
 VCL.Textures = TexturesApi
+
+-- ===========================================================================================
+-- Icon sets (since contract 0.9, Media surface, ADR-0090): icons drawn from files another AddOn
+-- ships, every file white with its strength in alpha, tinted at run time. Code only.
+-- ===========================================================================================
+
+---An icon reference: "<set id>:<icon name>", e.g. "vault-color:bags". Since contract 0.9.
+---@alias VCL.IconRef string
+
+---One icon of a set. Since contract 0.9.
+---@class VCL.IconSetIcon
+---@field layers table<string, string>    # layer name -> file stem under the set's folder; the file
+---                                       # is "<folder>\<stem>-<size>.<ext>". `base` is required:
+---                                       # it is the mono icon, and a color icon's fallback
+---@field recipe? VCL.Layer[]             # how a color icon is drawn, bottom first: each entry's
+---                                       # `texture` names one of the icon's layers (default "base");
+---                                       # `inset` is in the icon's 64-unit design square. `key` is
+---                                       # optional ("base" marks the layer a texture shows). Copied
+---                                       # whole when added. Required for style "color"
+
+---An icon set another AddOn adds (VaultUI Media adds two). Since contract 0.9.
+---@class VCL.IconSet
+---@field id string                       # lower case with hyphens, e.g. "vault-mono"; the first set
+---                                       # with an id wins
+---@field name? string                    # shown to players; default the id
+---@field version? string                 # the adding AddOn's version
+---@field style "mono"|"color"            # mono: one white layer tinted at run time; color: a recipe
+---@field contract string                 # the contract it was built for, e.g. "0.9"
+---@field folder string                   # the full path of the folder holding the files, e.g.
+---                                       # "Interface\AddOns\VaultUI_Media\Icons"
+---@field sizes integer[]                 # the pixel size of every file, e.g. { 32, 64 }
+---@field ext? string                     # the file extension, default "tga"
+---@field icons table<string, VCL.IconSetIcon> # icon name (lower case with hyphens) -> icon
+
+---A registered set, as VCL.IconSets.List and Get return it (a new table). Since contract 0.9.
+---@class VCL.IconSetInfo
+---@field id string
+---@field name string
+---@field version? string
+---@field style "mono"|"color"
+---@field contract string
+---@field folder string
+---@field sizes integer[]                 # smallest first
+---@field count integer                   # how many icons were kept
+
+---Options for VCL.IconSets.Apply. Since contract 0.9.
+---@class VCL.IconApplyOpts
+---@field size? number                    # the icon's size in UI units; sets the target's size.
+---                                       # Default the target's current width
+---@field color? VCL.ColorRef             # a mono icon's tint; default "$foreground"
+---@field desaturate? boolean|number      # true or 0..1: greys every layer
+
+---Icon sets (Media surface). Since contract 0.9.
+---@class VCL.IconSetsApi
+local IconSetsApi = {}
+
+---Adds an icon set. Every file passes `C_UIFileAsset.IsKnownFile`; an unknown file is noted (one
+---"restart the game" line per session, shared with texture packs) and the icon falls back as
+---VCL.IconSets.Layers says. A bad icon is left out. Each problem is reported once through the
+---error handler. Returns true, or false and "invalid", "contract" (built for a newer contract
+---than 0.9) or "taken" (the id is registered: the first wins). Since contract 0.9.
+---@param set VCL.IconSet
+---@return boolean ok, string|nil reason
+function IconSetsApi.Add(set) end
+
+---Every registered set, sorted by id. Since contract 0.9.
+---@return VCL.IconSetInfo[]
+function IconSetsApi.List() end
+
+---One set, or nil. Since contract 0.9.
+---@param id string
+---@return VCL.IconSetInfo|nil
+function IconSetsApi.Get(id) end
+
+---A set's icon names, sorted, in a new table (empty for an unknown set). Since contract 0.9.
+---@param id string
+---@return string[]
+function IconSetsApi.Names(id) end
+
+---True when `ref` names an icon of a registered set (its files may still need a restart).
+---Since contract 0.9.
+---@param ref VCL.IconRef
+---@return boolean
+function IconSetsApi.Has(ref) end
+
+---The layers that paint an icon, bottom first, as new tables, or nil when the icon is unknown or
+---its base file is missing. `physicalPixels` picks the file: the smallest size at or above it,
+---else the largest (with sizes 32 and 64: 32 for 32 pixels or less, else 64). `size` (UI units,
+---default physicalPixels) scales recipe insets from the 64-unit design square. A mono icon is
+---{ key = "base", source = "base", texture = path, color = "$foreground" }; a color icon follows
+---its recipe with each texture a file path, or, when one of its files is missing, falls back to
+---that mono layer. Every layer carries `source`, the icon layer it draws (the entry's `texture`,
+---default "base"). Nested tables (gradient, inset) are new too: nothing is shared with the
+---registry. Since contract 0.9.
+---@param ref VCL.IconRef
+---@param physicalPixels? number
+---@param size? number
+---@return VCL.Layer[]|nil
+function IconSetsApi.Layers(ref, physicalPixels, size) end
+
+---Draws an icon onto one of your own frames (every layer, painted as a recipe's layers are, in its
+---BACKGROUND draw layer) or textures (the base layer only: one texture shows one file; that is
+---the recipe entry keyed "base" that draws the base file, else the first that draws it). The
+---physical size (opts.size times the effective scale) picks the file. Repaint after a scale
+---change. Returns true when drawn, false (and the target emptied) otherwise. Since contract 0.9.
+---@param target Frame|Texture
+---@param ref VCL.IconRef
+---@param opts? VCL.IconApplyOpts
+---@return boolean
+function IconSetsApi.Apply(target, ref, opts) end
+
+---@type VCL.IconSetsApi
+VCL.IconSets = IconSetsApi
 
 -- ===========================================================================================
 -- Icons (since contract 0.7): drawn as line strokes, no texture files. Components draw them
