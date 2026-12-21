@@ -1,6 +1,6 @@
 # Settings pages, the minimap button and the window icon sets
 
-Status: build spec, 2026-12-21. Branch `feat/settings-pages-minimap-icons`, stacked on `feat/frames-f0-f1` (contract 0.9, unreleased). Decisions: [ADR-0088](../decisions/ADR-0088-settings-pages-hold-settings-examples-live-on-developer-pages.md), [ADR-0089](../decisions/ADR-0089-our-own-minimap-button.md), [ADR-0090](../decisions/ADR-0090-icon-sets-for-the-game-windows.md). Findings: [research 26](../research/26-minimap-game-windows-and-icon-sets.md).
+Status: build spec, 2026-12-21. Branch `feat/settings-pages-minimap-icons`, stacked on `feat/frames-f0-f1` (contract 0.9, unreleased). Decisions: [ADR-0088](../decisions/ADR-0088-settings-pages-hold-settings-examples-live-on-developer-pages.md), [ADR-0089](../decisions/ADR-0089-our-own-minimap-button.md) (superseded by [ADR-0091](../decisions/ADR-0091-embed-libdbicon-for-the-minimap-button.md)), [ADR-0090](../decisions/ADR-0090-icon-sets-for-the-game-windows.md). Findings: [research 26](../research/26-minimap-game-windows-and-icon-sets.md).
 
 The owner asked for six things on 2026-12-21:
 
@@ -60,18 +60,16 @@ VaultUI is unreleased, so the plugin API stays 0.3 (the contract's precedent). O
 
 `AddPage` refuses an id that is an alias key. A new ledger, `addons/VaultUI/contracts/Deprecations.lua`, in the shape of VaultComponentsLib's, lists the aliases and removed sections with `since = "0.3"`, `removableAfter = "2027-06-30"`, `removableFromMinor = "0.5"`. `contracts/VaultUI.lua` lists the new page and section ids.
 
-## 2. Minimap button (ADR-0089)
+## 2. Minimap button (ADR-0091, which supersedes ADR-0089)
 
-- Our own code, no LibDBIcon. File `Core/MinimapButton.lua`, after `Core/Launcher.lua` in the `.toc`.
-- An unnamed Button parented to `Minimap`, strata MEDIUM, fixed level 8, 31 by 31 at 1 UI scale. Art: a round dark disc, a ring and VaultUI's `.toc` icon (exposed as `Launcher.Icon()`), drawn with our own textures from VaultComponentsLib (no Blizzard border art). Hover brightens it.
-- Clicks call `Launcher.Open` (left opens or closes the window, right lists modules and plugins). The tooltip is `Launcher.FillTooltip` plus "Drag: move around the minimap" when unlocked.
-- Position: an angle in degrees around `Minimap`'s centre, at radius `Minimap:GetWidth() / 2 + 10` (read each time, never a constant). Default 150 degrees (top left), away from the group finder eye (225), the zoom buttons (about 315) and the day and night frame (about 57).
-- Shape: read the community `GetMinimapShape` global only if it is a function, in `pcall`; a non-string, secret or unknown result means "ROUND". Square, corner, side and tricorner shapes clamp the button to the square's edge in the right quadrants. We define no global.
-- Drag: `RegisterForDrag("LeftButton")`. An `OnUpdate` is set on drag start and cleared on drag stop, the only time it runs (ADR-0089 notes the exception to "no OnUpdate per widget"). Each step reads `GetCursorPosition`, the minimap's centre and effective scale; if any value is secret or nil the step is skipped.
-- Saved account-wide in `VaultUIDB.global.minimap = { hide, angle, lock }`, each key absent while it has its default (shown, 150, unlocked). No schema change.
-- Settings: About's Launchers section gets the row "Minimap button: shown at 150 degrees" (or hidden, or locked) and two Switches, "Show minimap button" and "Lock its position".
-- Commands: `/vui minimap` (state and usage), `/vui minimap show`, `hide`, `lock`, `unlock`, `reset` (back to 150 degrees). Help text updated.
-- Created at `PLAYER_LOGIN`, after any `GetMinimapShape` definer loads. Show, Hide and SetPoint on our own unprotected button are allowed in combat; nothing protected is anchored to it.
+- Revised on 2026-12-21: the owner switched the button from our own code (ADR-0089, never released) to LibDBIcon-1.0, embedded unmodified in `addons/VaultUI/Libs/LibDBIcon-1.0/` (v12.1.2, LibStub minor 57; `NOTICE.md` beside it records two license statements that disagree). `VaultUI.toc` loads its `lib.xml` right after LibDataBroker.
+- `Core/MinimapButton.lua`, after `Core/Launcher.lua`, is a thin layer: at `PLAYER_LOGIN` it registers the LibDataBroker launcher object (`Launcher.broker`: the `.toc` icon, `OnClick`, `OnTooltipShow`) as "VaultUI" with LibDBIcon. Guarded: nothing without LibDBIcon, the launcher object or the saved variables; `Register` runs in `pcall`, its error going to the error handler.
+- LibDBIcon draws the button (`LibDBIcon10_VaultUI`, parented to `Minimap`, `MEDIUM`, level 8, 31 by 31, Blizzard's border art), its tooltip (`LibDBIconTooltip`) and the drag around the rim, square shapes included.
+- Clicks: left opens or closes the window, right lists modules and plugins (the launcher object's `OnClick`). The tooltip is `Launcher.FillTooltip`.
+- No LibDBIcon compartment functions: `Core/Launcher.lua` registers with the compartment itself.
+- Saved account-wide in `VaultUIDB.global.minimap`, LibDBIcon's format: `minimapPos` (degrees; set to 150, top left, when absent, because LibDBIcon's 225 is where Forever puts the group finder eye), `hide`, `lock`. ADR-0089's keys never shipped; no migration.
+- Settings: About's Launchers section has the row "Minimap button: shown at 150 degrees" (or hidden, or locked) and two Switches, "Show minimap button" and "Lock its position".
+- Commands: `/vui minimap` (state and usage), `/vui minimap show`, `hide`, `lock`, `unlock`, `reset` (back to 150 degrees).
 - The AddOn compartment and the LibDataBroker launcher stay.
 
 ## 3. Icon sets (ADR-0090)

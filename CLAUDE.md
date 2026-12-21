@@ -75,7 +75,7 @@ The full rules are in `.claude/rules/forever-lua.md`, which loads when you touch
 
 ## Sources (ADR-0019, ADR-0021)
 
-Everything players run is our own work unless an ADR notes an exception (ADR-0021). The exceptions are listed in [docs/THIRD-PARTY.md](docs/THIRD-PARTY.md); today they are LibStub, CallbackHandler-1.0 and LibSharedMedia-3.0 (in VaultComponentsLib) and LibDataBroker-1.1 (in VaultUI), all unmodified (ADR-0028), and the open-licensed fonts in VaultComponentsLib and VaultUI Media, unmodified, each with its licence beside it (ADR-0045).
+Everything players run is our own work unless an ADR notes an exception (ADR-0021). The exceptions are listed in [docs/THIRD-PARTY.md](docs/THIRD-PARTY.md); today they are LibStub, CallbackHandler-1.0 and LibSharedMedia-3.0 (in VaultComponentsLib) and LibDataBroker-1.1 and LibDBIcon-1.0 (in VaultUI), all unmodified (ADR-0028, ADR-0091; LibDBIcon's license statements disagree, see its `NOTICE.md`), and the open-licensed fonts in VaultComponentsLib and VaultUI Media, unmodified, each with its licence beside it (ADR-0045).
 
 | Source | Read it? | Reuse code or text? |
 | --- | --- | --- |

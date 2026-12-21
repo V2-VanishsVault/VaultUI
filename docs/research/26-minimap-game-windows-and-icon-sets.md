@@ -228,6 +228,19 @@ The studies' claims were spot-checked on 2026-12-21 against the pin:
 - Corrected: the icons study's estimates counted 18 icons; the spec has 20, and the totals here use 20.
 - Still unverified: everything in the Probes table, English display names, which game rules are active on live Forever, the shop on Forever, and the taint effects in section 4.
 
+## Addendum, 2026-12-21: LibDBIcon embedded
+
+Later the same day the owner switched the minimap button to LibDBIcon-1.0 ([ADR-0091](../decisions/ADR-0091-embed-libdbicon-for-the-minimap-button.md), superseding ADR-0089). The note above still describes the own-code design it was written for.
+
+- **What changed.** LibDBIcon v12.1.2 (LibStub minor 57) is now embedded unmodified in `addons/VaultUI/Libs/LibDBIcon-1.0/`, downloaded from CurseForge's file host (project 15552, file 9278071, released 2026-10-21). Only `LibDBIcon-1.0.lua` and `lib.xml` were taken; the zip's LibStub, CallbackHandler and LibDataBroker copies were not. verified (local), SHA-256 in its `NOTICE.md`.
+- **It is the same library section 2 read as prior art:** minor 57, a named Button `LibDBIcon10_<name>` on `Minimap`, a named GameTooltip `LibDBIconTooltip`, `HookScript` on `Minimap`'s `OnEnter` and `OnLeave`, an `OnUpdate` only while dragging, `GetMinimapShape` read without `pcall`, default 225 degrees. verified (local), the embedded file.
+- **License: the statements disagree.**
+  - The project pages state "Ace3 Style BSD". official, <https://www.curseforge.com/wow/addons/libdbicon-1-0>, <https://www.wowace.com/projects/libdbicon-1-0>.
+  - The release's own `LibDBIcon-1.0.toc` says `## X-License: All Rights Reserved`, and the zip has no license file. verified (local), the downloaded zip.
+  - There is no official source repository: `github.com/funkydude/LibDBIcon-1.0` returns 404, and the mirrors found are unofficial and out of date. verified (local), checked 2026-12-21.
+  - The owner chose to go by the project pages and record both (ADR-0091); it is a release check.
+- **Probes MB1 to MB4 still apply** to the LibDBIcon button. MB3 matters less: LibDBIcon handles square shapes itself.
+
 ## Open questions
 
 - Does any popular Forever minimap AddOn define `GetMinimapShape` with a square shape?

@@ -1,6 +1,6 @@
 # ADR-0089: Our own minimap button
 
-- **Status:** Accepted
+- **Status:** Superseded by ADR-0091
 - **Date:** 2026-12-21
 - **Decided by:** Owner (a minimap button, amending ADR-0028's compartment-only choice), agent (the details, reversible)
 - **Related:** [ADR-0015](ADR-0015-moving-frames-one-mover-per-kind-strategies.md), [ADR-0016](ADR-0016-combat-taint-and-secret-value-rules.md), [ADR-0021](ADR-0021-build-our-own-unless-noted.md), [ADR-0028](ADR-0028-embed-libsharedmedia-callbackhandler-and-libdatabroker.md) (amended), [ADR-0029](ADR-0029-white-textures-tinted-at-runtime-with-blend-mode-shading.md), [ADR-0044](ADR-0044-one-slash-command-vui-and-none-in-the-library.md), [ADR-0049](ADR-0049-bar-effects-from-engine-animations-anchors-and-curves.md), [ADR-0068](ADR-0068-a-scroll-bar-that-shows-on-hover.md), [ADR-0070](ADR-0070-our-own-unlock-mode-first-edit-mode-overlays-after-probes.md), [ADR-0088](ADR-0088-settings-pages-hold-settings-examples-live-on-developer-pages.md), [the build spec](../plan/settings-minimap-icons.md), [research 26](../research/26-minimap-game-windows-and-icon-sets.md), [the glossary](../glossary.md)

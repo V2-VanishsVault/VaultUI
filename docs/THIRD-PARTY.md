@@ -4,7 +4,7 @@ Everything players run is our own work unless an ADR notes an exception ([ADR-00
 
 ## Noted exceptions (third-party code)
 
-Third-party code sits in a `Libs/` folder, unmodified, with its license file beside it. Linters and formatters skip `Libs/`. Where upstream ships no license file, a `NOTICE.md` beside the code says what upstream states. LibSharedMedia ships the full LGPL-2.1 text as `LICENSE.txt` beside its notice; LibDataBroker's notice records that upstream states no license at all.
+Third-party code sits in a `Libs/` folder, unmodified, with its license file beside it. Linters and formatters skip `Libs/`. Where upstream ships no license file, a `NOTICE.md` beside the code says what upstream states. LibSharedMedia ships the full LGPL-2.1 text as `LICENSE.txt` beside its notice; LibDataBroker's notice records that upstream states no license at all; LibDBIcon's notice records two license statements that disagree.
 
 | What | Where | License | Approved by | Source |
 | --- | --- | --- | --- | --- |
@@ -12,6 +12,7 @@ Third-party code sits in a `Libs/` folder, unmodified, with its license file bes
 | CallbackHandler-1.0, minor 8 (Ace3 Development Team), unmodified | `addons/VaultComponentsLib/Libs/CallbackHandler-1.0/` | BSD-style (`LICENSE.txt` beside it) | [ADR-0028](decisions/ADR-0028-embed-libsharedmedia-callbackhandler-and-libdatabroker.md) | <https://www.wowace.com/projects/callbackhandler> |
 | LibSharedMedia-3.0, 3.0-189, minor 12000005 (Elkano), unmodified | `addons/VaultComponentsLib/Libs/LibSharedMedia-3.0/` | LGPL-2.1, as stated in the file header. The full license text is `LICENSE.txt` beside it; `NOTICE.md` says where it came from | [ADR-0028](decisions/ADR-0028-embed-libsharedmedia-callbackhandler-and-libdatabroker.md) | <https://www.curseforge.com/wow/addons/libsharedmedia-3-0> |
 | LibDataBroker-1.1, minor 4 (tekkub), unmodified | `addons/VaultUI/Libs/LibDataBroker-1.1/` | None stated upstream; embedded by owner decision (`NOTICE.md` beside it) | [ADR-0028](decisions/ADR-0028-embed-libsharedmedia-callbackhandler-and-libdatabroker.md) | <https://github.com/tekkub/libdatabroker-1-1> |
+| LibDBIcon-1.0, v12.1.2, minor 57 (Funkeh; maintainer nebula169), unmodified: `LibDBIcon-1.0.lua` and `lib.xml` only | `addons/VaultUI/Libs/LibDBIcon-1.0/` | Disputed: the CurseForge and WowAce project pages say "Ace3 Style BSD"; the release's `.toc` says "All Rights Reserved"; no license file. The owner treats the BSD statement as the one that applies; a release check (`NOTICE.md` beside it) | [ADR-0091](decisions/ADR-0091-embed-libdbicon-for-the-minimap-button.md) | <https://www.curseforge.com/wow/addons/libdbicon-1-0> (file 9278071) |
 
 ## Fonts
 
