@@ -151,12 +151,7 @@ describe("the About page", function()
     end)
 
     it("shows the minimap button's line and its two switches in the Launchers section", function()
-        local session = Harness.new()
-        local minimap = session.env.CreateFrame("Frame")
-        minimap:SetSize(140, 140)
-        session.env.Minimap = minimap
-        session:boot({ "VaultComponentsLib", "VaultUI" })
-        local ns = session.ns.VaultUI
+        local session, ns = boot()
         local MinimapButton = ns.MinimapButton
         local s = openAbout(ns).state
         assert.are.equal("Minimap button: shown at 150 degrees", s.minimapLine:GetText())
@@ -171,7 +166,7 @@ describe("the About page", function()
         session:script(s.minimapShowSwitch, "OnClick", "LeftButton")
         assert.is_false(MinimapButton.Button():IsShown())
         assert.are.equal("Minimap button: hidden", s.minimapLine:GetText())
-        assert.same({ hide = true, lock = true }, ns.DB.Global().minimap)
+        assert.same({ minimapPos = 150, hide = true, lock = true }, ns.DB.Global().minimap)
 
         -- A change from /vui minimap shows on the next refresh.
         session.env.SlashCmdList.VAULTUI("minimap show")
@@ -179,12 +174,14 @@ describe("the About page", function()
         assert.is_true(s.minimapShowSwitch:GetChecked())
         assert.is_false(s.minimapLockSwitch:GetChecked())
         assert.are.equal("Minimap button: shown at 150 degrees", s.minimapLine:GetText())
-        assert.is_nil(ns.DB.Global().minimap)
+        assert.same({ minimapPos = 150 }, ns.DB.Global().minimap)
         assert.same({}, session:errors())
     end)
 
-    it("says the minimap button is not available without a Minimap", function()
-        local session, ns = boot()
+    it("says the minimap button is not available without LibDBIcon", function()
+        local session = Harness.new({ skipFiles = { "LibDBIcon" } })
+        session:boot({ "VaultComponentsLib", "VaultUI" })
+        local ns = session.ns.VaultUI
         local s = openAbout(ns).state
         assert.are.equal("Minimap button: not available", s.minimapLine:GetText())
         assert.is_true(s.minimapShowSwitch:IsShown())

@@ -205,12 +205,9 @@ describe("the /vui command", function()
         assert.same({}, session:errors())
     end)
 
-    -- The minimap button (Core/MinimapButton.lua, ADR-0089). A stub Minimap, as minimap_spec uses.
-    local function bootWithMinimap()
-        local session = Harness.new()
-        local minimap = session.env.CreateFrame("Frame")
-        minimap:SetSize(140, 140)
-        session.env.Minimap = minimap
+    -- The minimap button (Core/MinimapButton.lua over the embedded LibDBIcon, ADR-0091).
+    local function bootWithMinimap(opts)
+        local session = Harness.new(opts)
         session:boot({ "VaultComponentsLib", "VaultUI" })
         return session, session.ns.VaultUI
     end
@@ -241,7 +238,7 @@ describe("the /vui command", function()
         session.env.SlashCmdList.VAULTUI("minimap hide")
         assert.matches("Minimap button: hidden", chatSince(session, from))
         assert.is_false(MinimapButton.Button():IsShown())
-        assert.same({ hide = true }, ns.DB.Global().minimap)
+        assert.same({ minimapPos = 150, hide = true }, ns.DB.Global().minimap)
         session.env.SlashCmdList.VAULTUI("minimap SHOW")
         assert.is_true(MinimapButton.Button():IsShown())
         from = #session:chat()
@@ -250,20 +247,21 @@ describe("the /vui command", function()
         assert.is_true(MinimapButton.IsLocked())
         session.env.SlashCmdList.VAULTUI("minimap unlock")
         assert.is_false(MinimapButton.IsLocked())
-        ns.DB.Global().minimap = { angle = 90 }
+        ns.DB.Global().minimap.minimapPos = 90
         session.env.SlashCmdList.VAULTUI("minimap reset")
         assert.are.equal(150, MinimapButton.Angle())
-        assert.is_nil(ns.DB.Global().minimap)
+        assert.same({ minimapPos = 150 }, ns.DB.Global().minimap)
         assert.are.equal(5, refreshed)
         assert.same({}, session:errors())
     end)
 
-    it("/vui minimap says when the client has no minimap", function()
-        local session = Harness.new()
-        session:boot({ "VaultComponentsLib", "VaultUI" })
+    it("/vui minimap says when LibDBIcon is missing, and still saves", function()
+        local session, ns = bootWithMinimap({ skipFiles = { "LibDBIcon" } })
         local from = #session:chat()
         session.env.SlashCmdList.VAULTUI("minimap")
         assert.matches("Minimap button: not available", chatSince(session, from))
+        session.env.SlashCmdList.VAULTUI("minimap hide")
+        assert.is_true(ns.MinimapButton.IsHidden())
         assert.same({}, session:errors())
     end)
 

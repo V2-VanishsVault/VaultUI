@@ -89,10 +89,6 @@ read_globals = {
     "GameTooltip",
     -- Blizzard_Minimap's AddOns button: VaultUI's launcher calls its RegisterAddon (ADR-0028)
     "AddonCompartmentFrame",
-    -- VaultUI's own minimap button (ADR-0089) is parented to Minimap; GetMinimapShape is the
-    -- community global a minimap-reshaping AddOn may define, only read (type-checked, in pcall)
-    "Minimap",
-    "GetMinimapShape",
     "DEFAULT_CHAT_FRAME",
     "STANDARD_TEXT_FONT",
     "PixelUtil",

@@ -572,7 +572,14 @@ describe("the VaultUI window", function()
         session:flush()
         session.ns.VaultUI.Window.Open()
         session.ns.VaultUI.Window.Close()
-        local allowed = { VaultUI = true, VaultUIDB = true, SLASH_VAULTUI1 = true }
+        -- The two LibDBIcon names come from the embedded library, not from our code (ADR-0091).
+        local allowed = {
+            VaultUI = true,
+            VaultUIDB = true,
+            SLASH_VAULTUI1 = true,
+            LibDBIcon10_VaultUI = true,
+            LibDBIconTooltip = true,
+        }
         for key in pairs(session.env) do
             if not before[key] then
                 assert.is_true(allowed[key] == true, "new global " .. tostring(key))

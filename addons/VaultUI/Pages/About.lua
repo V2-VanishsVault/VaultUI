@@ -85,7 +85,7 @@ local function launcherLines()
     return compartment, broker
 end
 
--- "Minimap button: shown at 150 degrees" (Core/MinimapButton.lua, ADR-0089).
+-- "Minimap button: shown at 150 degrees" (Core/MinimapButton.lua, ADR-0091).
 local function minimapLine()
     local button = ns.MinimapButton
     return button and button.Describe() or L["Minimap button: not available"]

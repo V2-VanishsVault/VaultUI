@@ -214,8 +214,8 @@ function handlers.gallery()
     end
 end
 
--- The minimap button (Core/MinimapButton.lua, ADR-0089). The settings are saved even when the
--- client has no Minimap and the button was never made.
+-- The minimap button (Core/MinimapButton.lua, ADR-0091). The settings are saved even when
+-- LibDBIcon, the launcher object or the button is missing.
 local MINIMAP_ACTIONS = {
     show = function(button)
         button.SetShown(true)
