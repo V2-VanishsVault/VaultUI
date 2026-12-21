@@ -87,8 +87,15 @@ describe("VaultUI Media: loading", function()
         assert.is_true(string.match(ns.VERSION, "^%d+%.%d+%.%d+$") ~= nil)
     end)
 
-    it("loads the version, the catalog and the manifest before Media.lua", function()
-        assert.are.same({ "Core/Version.lua", "Fonts/Catalog.lua", "Textures/Manifest.lua", "Media.lua" }, tocFiles())
+    it("loads the version, the catalog and the manifests before Media.lua", function()
+        assert.are.same({
+            "Core/Version.lua",
+            "Fonts/Catalog.lua",
+            "Textures/Manifest.lua",
+            "Icons/mono/Manifest.lua",
+            "Icons/color/Manifest.lua",
+            "Media.lua",
+        }, tocFiles())
     end)
 end)
 
