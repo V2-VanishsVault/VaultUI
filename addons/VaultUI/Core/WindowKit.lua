@@ -282,8 +282,8 @@ function Kit.Section(stack, title, caption, sectionId, on)
 end
 
 -- A swatch's parts: its fill, and its frame in `frameColor` (at `frameWidth`, default "DEFAULT")
--- when one is set (a part's `frame` replaces the recipe's whole frame table, so the width goes
--- with it).
+-- when one is set. Since contract 0.9 a part's `frame` merges field by field; the swatch passes the
+-- width and the color together, so it does not depend on the recipe's frame.
 local function paintSwatch(self)
     local root = { bg = self.vclColor }
     if self.vclFrameColor then
