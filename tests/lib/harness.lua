@@ -11,10 +11,6 @@ Harness.isSecret = Stubs.isSecret
 local Session = {}
 Session.__index = Session
 
-local function folderOf(name)
-    return "addons/" .. name
-end
-
 local function exists(path)
     local file = io.open(path, "r")
     if file then
@@ -22,6 +18,19 @@ local function exists(path)
         return true
     end
     return false
+end
+
+-- An AddOn's folder: addons/<name>, or tools/<name> for a dev-only AddOn such as VaultLab when
+-- addons/<name>/<name>.toc does not exist.
+local function folderOf(name)
+    local addon = "addons/" .. name
+    if exists(addon .. "/" .. name .. ".toc") then
+        return addon
+    end
+    if exists("tools/" .. name .. "/" .. name .. ".toc") then
+        return "tools/" .. name
+    end
+    return addon
 end
 
 local function readToc(name)
@@ -63,9 +72,16 @@ end
 --- A new game session. `opts.saved` = { LightningBugDB = {...} } seeds SavedVariables.
 --- `opts.secretTypes` makes type() on a test secret report the type inside it, as in game.
 --- `opts.cvars` = { Name = "1" } seeds the console variables (world.cvars).
+--- `opts.skipFiles` = { pattern, ... } leaves out the .toc files whose path matches a pattern, so a
+--- spec can load an AddOn's core without its other files (VaultLab's core specs skip Probes/).
 function Harness.new(opts)
     opts = opts or {}
-    local world = { saved = opts.saved or {}, secretTypes = opts.secretTypes, cvars = opts.cvars }
+    local world = {
+        saved = opts.saved or {},
+        secretTypes = opts.secretTypes,
+        cvars = opts.cvars,
+        skipFiles = opts.skipFiles,
+    }
     local env = {}
     Stubs.install(env, world)
     return setmetatable({ env = env, world = world, ns = {} }, Session)
@@ -104,7 +120,14 @@ function Session:load(name)
     local paths = {}
     for _, file in ipairs(files) do
         local path = folderOf(name) .. "/" .. file
-        if not exists(path) then
+        local skipped = false
+        for _, pattern in ipairs(world.skipFiles or {}) do
+            skipped = skipped or string.find(path, pattern) ~= nil
+        end
+        if skipped then
+            world.skippedFiles = world.skippedFiles or {}
+            table.insert(world.skippedFiles, path)
+        elseif not exists(path) then
             missing(path)
         elseif string.match(path, "%.xml$") then
             xmlScripts(path, paths)
@@ -258,10 +281,17 @@ function Session:setCVar(name, value)
     self:fire("CVAR_UPDATE", name, value)
 end
 
---- Enters or leaves combat, firing the events the game fires.
+--- Enters or leaves combat in the game's order. PLAYER_REGEN_DISABLED fires before lockdown
+--- starts, so InCombatLockdown() is still false inside it. PLAYER_REGEN_ENABLED fires after
+--- lockdown ends, so it is false there too.
 function Session:setCombat(on)
-    self.world.combat = on
-    self:fire(on and "PLAYER_REGEN_DISABLED" or "PLAYER_REGEN_ENABLED")
+    if on then
+        self:fire("PLAYER_REGEN_DISABLED")
+        self.world.combat = true
+    else
+        self.world.combat = false
+        self:fire("PLAYER_REGEN_ENABLED")
+    end
 end
 
 --- Turns an addon restriction on or off as the client does: on fires

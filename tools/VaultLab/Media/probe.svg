@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="32" viewBox="0 0 64 32">
+  <title>VaultLab probe shape</title>
+  <!-- VaultLab's SH8 test shape: a rounded rectangle with a notch in the top edge. Our own drawing. -->
+  <path fill="#ffffff" d="M6 0 H26 L32 6 L38 0 H58 A6 6 0 0 1 64 6 V26 A6 6 0 0 1 58 32 H6 A6 6 0 0 1 0 26 V6 A6 6 0 0 1 6 0 Z"/>
+</svg>

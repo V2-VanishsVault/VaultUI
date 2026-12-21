@@ -11,7 +11,12 @@ exclude_files = {
     "node_modules/**",
     "dist/**",
     "reference/**",
-    "tools/**",
+    -- tools/ is Bun tooling and its fixtures, except tools/VaultLab, the dev-only lab AddOn, which
+    -- is checked like the AddOns.
+    "tools/forever-api/**",
+    "tools/fonts/**",
+    "tools/v2-palette/**",
+    "tools/v2-gradients/**",
     -- LuaLS annotation stubs (`---@meta`): never loaded by the game or the tests, and they declare
     -- the game's own read-only globals on purpose.
     "types/**",
@@ -137,6 +142,14 @@ files["addons/*/contracts/**"] = {
     unused = false,
     max_line_length = false, -- ---@alias lines cannot wrap
     globals = { "VaultUI", "VCL" },
+}
+
+-- VaultLab (tools/VaultLab): the dev-only probe lab, never released (ADR-0011, ADR-0017). Its own
+-- globals are its SavedVariables and its slash command; it reads the unit checks its probes' needs
+-- use, and C_UIFileAsset to tell whether a probe's file is known.
+files["tools/VaultLab/**"] = {
+    globals = { "VaultLabDB", "SLASH_VAULTLAB1", SlashCmdList = { other_fields = true } },
+    read_globals = { "UnitExists", "UnitCanAttack", "C_UIFileAsset" },
 }
 
 -- Tests run in plain LuaJIT and drive the stubs, so they may use the debug and file libraries and

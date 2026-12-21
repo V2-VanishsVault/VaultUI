@@ -438,6 +438,42 @@ Methods.Texture = {
     GetNumMaskTextures = function(self)
         return self._masks and #self._masks or 0
     end,
+    GetMaskTexture = function(self, index)
+        return self._masks and self._masks[index] or nil
+    end,
+    -- ClearTextureSlice: turns nine-slice drawing off, so the margins are forgotten.
+    ClearTextureSlice = function(self)
+        self._slice = nil
+        self._sliceMode = nil
+    end,
+    -- Read-backs for VaultLab's shape probes. GetTexCoord and GetTextureSliceMargins stay out on
+    -- purpose: other specs give single textures their own, and test the paths where they are missing.
+    GetVertexOffset = function(self, index)
+        local o = self._vertexOffset and self._vertexOffset[index]
+        if o then
+            return o[1], o[2]
+        end
+        return 0, 0
+    end,
+    GetRotation = function(self)
+        return self._rotation or 0
+    end,
+    -- The snapping setters above record nothing, so these report the defaults.
+    IsSnappingToPixelGrid = function()
+        return false
+    end,
+    GetTexelSnappingBias = function()
+        return 0
+    end,
+    GetTextureFilePath = function(self)
+        return self._texture
+    end,
+    -- SetSVG(path): true unless a spec lists the path in world.unknownFiles.
+    SetSVG = function(self, path)
+        self._texture = path
+        self._svg = path
+        return not (self._world.unknownFiles and self._world.unknownFiles[path])
+    end,
 }
 
 Methods.FontString = {
@@ -1916,6 +1952,15 @@ function Stubs.install(env, world)
     end
     -- C_UIFileAsset.IsKnownFile: every file is known unless a spec lists it in world.unknownFiles.
     world.unknownFiles = world.unknownFiles or {}
+    -- UnitExists and UnitCanAttack: a unit exists when world.units has it; world.units[unit].hostile
+    -- makes UnitCanAttack("player", unit) true.
+    env.UnitExists = function(unit)
+        return unit ~= nil and world.units[unit] ~= nil
+    end
+    env.UnitCanAttack = function(_, unit)
+        local u = world.units[unit]
+        return u ~= nil and u.hostile == true
+    end
     env.C_UIFileAsset = {
         IsKnownFile = function(path)
             assert(not Stubs.isSecret(path), "secret value: IsKnownFile refuses secret arguments")
