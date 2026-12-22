@@ -1,6 +1,6 @@
 # ADR-0021: Build our own solution for everything players run, unless an ADR notes an exception
 
-- **Status:** Accepted
+- **Status:** Superseded by ADR-0092
 - **Date:** 2026-12-17
 - **Decided by:** Owner (the rule and the LibStub exception); agent (the scope wording)
 - **Related:** ADR-0006, ADR-0013, ADR-0015, ADR-0019, ADR-0022, ADR-0023, ADR-0024

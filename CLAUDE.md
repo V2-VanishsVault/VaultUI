@@ -73,9 +73,9 @@ The full rules are in `.claude/rules/forever-lua.md`, which loads when you touch
 - No `loadstring`, `RunScript`, `setfenv` or `getfenv` (ADR-0008). Actions are functions or named commands.
 - Never trust memory for an API: check it with `bun run api <name>` (the `wow-api-lookup` skill).
 
-## Sources (ADR-0019, ADR-0021)
+## Sources (ADR-0019, ADR-0092)
 
-Everything players run is our own work unless an ADR notes an exception (ADR-0021). The exceptions are listed in [docs/THIRD-PARTY.md](docs/THIRD-PARTY.md); today they are LibStub, CallbackHandler-1.0 and LibSharedMedia-3.0 (in VaultComponentsLib) and LibDataBroker-1.1 and LibDBIcon-1.0 (in VaultUI), all unmodified (ADR-0028, ADR-0091; LibDBIcon's license statements disagree, see its `NOTICE.md`), and the open-licensed fonts in VaultComponentsLib and VaultUI Media, unmodified, each with its licence beside it (ADR-0045).
+We use the community libraries AddOn developers commonly use instead of building our own (ADR-0092, which superseded ADR-0021), and everything else players run is our own work. Every third-party piece is listed in [docs/THIRD-PARTY.md](docs/THIRD-PARTY.md); today they are LibStub, CallbackHandler-1.0 and LibSharedMedia-3.0 (in VaultComponentsLib) and LibDataBroker-1.1 and LibDBIcon-1.0 (in VaultUI), all unmodified (ADR-0028, ADR-0091; LibDBIcon's license statements disagree, see its `NOTICE.md`), and the open-licensed fonts in VaultComponentsLib and VaultUI Media, unmodified, each with its licence beside it (ADR-0045).
 
 | Source | Read it? | Reuse code or text? |
 | --- | --- | --- |
@@ -85,8 +85,8 @@ Everything players run is our own work unless an ADR notes an exception (ADR-002
 | DaylightUI, EllesmereUI | Yes, to learn | No |
 | **ElvUI** | **No. Never open it** | No |
 | BugGrabber, BugSack | Only to learn the names Lightning Bug detects (`!BugGrabber`, `BugSack`, the `BugGrabber` global) | No; Lightning Bug replaces them (ADR-0022) |
-| LibEditMode and other community libraries | Yes, to learn | No: we build our own unless an ADR notes an exception (ADR-0021) |
-| Third-party libraries (MIT, BSD, public domain; LGPL or no stated license only when the owner approves it in an ADR, as ADR-0028 did) | Yes | Only with an exception ADR (ADR-0021), unmodified, with their license file or a `NOTICE.md` beside them |
+| Common community libraries (LibStub-loaded and widely embedded: LibDBIcon, LibSharedMedia, Ace3 pieces, LibEditMode and the like) | Yes | Yes: embed the whole library, unmodified, from its official source, with a short ADR and a THIRD-PARTY row (ADR-0092). Never copy parts of one into our files |
+| Library licenses (MIT, BSD, zlib, public domain; LGPL, no stated license or conflicting statements only when the owner approves it in an ADR, as ADR-0028 and ADR-0091 did; never All Rights Reserved alone) | Yes | Only as ADR-0092 says, unmodified, with their license file or a `NOTICE.md` beside them |
 | wowforeverguides.com | Yes, from `.cache/` | No verbatim text: our own words plus a link |
 | warcraft.wiki.gg and other community docs | Yes | Facts only, with a link |
 

@@ -49,7 +49,7 @@ The owner runs these once; results unblock several designs. A probe AddOn writes
   - `## LoadSavedVariablesFirst`, custom `X-` fields through `C_AddOns.GetAddOnMetadata`, `C_AddOns.IsAddOnLoaded` during an AddOn's own load, the `!` folder load order. (`## PrivateSavedVariables` does not exist on Forever: absent from the 71427 binary, note 99.)
   - Secure snippets and state drivers (`SecureHandlerStateTemplate`) on 71427: load-bearing for the replaced HUD.
   - Whether texture regions of a protected frame can be re-placed in combat; taint from each Blizzard pool constructor (secure versus unsecured pools) with `taintLog`.
-  - Edit Mode taint, if VaultUI frames are ever to join Edit Mode (our own way, not LibEditMode: ADR-0021).
+  - Edit Mode taint, if VaultUI frames are ever to join Edit Mode (LibEditMode or our own way, compared in that change's ADR: ADR-0092).
   - Secret values: comparing a secret with `nil`; `issecretvalue` from AddOn code; `UnitHealth` out of combat; does `SetText(secret)` make `GetStringWidth` secret.
   - `GetScriptBucketThrottleLimits()` and what happens past the limit; `RegisterEventCallback` as an event bridge.
   - Which units get forbidden nameplates on Forever; can AddOn code read `ScriptErrorsFrame.errorData` at load.
