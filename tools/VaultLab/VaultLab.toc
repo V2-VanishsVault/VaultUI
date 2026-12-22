@@ -1,0 +1,15 @@
+## Interface: 16001
+## Title: VaultLab
+## Notes: dev-only probe lab, never released
+## Author: DreamScape Visionery, LLC
+## Category: Development Tools
+## Version: dev
+## SavedVariables: VaultLabDB
+## OptionalDeps: VaultComponentsLib, VaultUI, !LightningBug
+
+# Dev-only (ADR-0011, ADR-0017): never packaged or released. `bun run dev:link` links it into the game.
+Core/Lab.lua
+Core/Window.lua
+Core/Slash.lua
+Probes/Shapes.lua
+Probes/Hud.lua

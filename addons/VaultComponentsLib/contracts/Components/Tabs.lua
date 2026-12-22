@@ -1,5 +1,5 @@
 ---@meta
--- VaultComponentsLib public API, contract 0.7: Tabs and TabsTrigger (since contract 0.7). Read by
+-- VaultComponentsLib public API, contract 0.9: Tabs and TabsTrigger (since contract 0.7). Read by
 -- the Lua language server, never loaded by the game.
 --
 -- Tabs draws the tab list only: a row or column of choices with one selected, like shadcn's
@@ -53,6 +53,16 @@
 --   rounds it. The label: `selectedForeground` when set (the stops are then drawn as given);
 --   else VCL.ReadableGradient picks white or near-black (#111111) at 4.5:1 on every point, and
 --   darkens the stops in OKLCH for white text when neither reads. Without the prop, today's look.
+
+-- Since contract 0.9 (ADR-0071), VCL.Parts("Tabs") declares its parts: `root` (box; disabled),
+-- `heading` (text; disabled). Kinds and states are VCL.PartDecl's; a theme may set only the field
+-- kinds in a part's `fields`. Changed in contract 0.9 for every component: a part's `frame` merges
+-- field by field and keyed `layers` merge by key (contracts/VaultComponentsLib.lua,
+-- VCL.PartFields).
+--
+-- Since contract 0.9 (ADR-0071), VCL.Parts("TabsTrigger") declares its parts: `root` (box; hover,
+-- pressed, selected, disabled), `indicator` (line; hover, pressed, selected), `label` (text;
+-- hover, pressed, selected, disabled).
 
 ---@class VCL
 local VCL = {}

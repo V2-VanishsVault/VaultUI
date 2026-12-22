@@ -24,7 +24,7 @@ Each AddOn folder has its own `CLAUDE.md`, which loads when you work on files th
 | `tools/fonts/` | The font pins (`fonts.json`): URL, version, SHA-256 and licence of every shipped font file (ADR-0045) |
 | `tools/v2-palette/` | Copies of the V2 Color Palette's and V2's primitive token files, under V2's own license (ADR-0024); `bun run palette:build` turns them into `Palettes/V2/Palette.lua` and `Primitives.lua` |
 | `tools/v2-gradients/` | The gradient sampler that ships, not the full packs (ADR-0033, ADR-0037): `picks.json` (the ids), `sampler.json` (generated: their CSS values) and each pack's commercial license. The full packs are read only from the owner's catalog; `bun run check:gradients` refuses any other file here. `bun run gradients:build` turns the sampler into `Palettes/V2/Gradients/*.lua` |
-| `tools/VaultLab/` | Planned (PLAN Phase 0): dev-only probe and drawing lab AddOn, never released |
+| `tools/VaultLab/` | Dev-only probe lab AddOn, never released (ADR-0087): `/vlab`, the F1 shape and HUD probes, its own probe masks. The StandardUI_Lab drawing pages come later. Its own `CLAUDE.md` |
 | `learn/` | Planned (ADR-0036): public player and developer docs, published to vanishsvault.com/learn. Not the internal `docs/` |
 | `types/` | LuaLS annotations (`---@meta`) for Forever gaps |
 | `docs/decisions/` | ADRs. `README.md` is the index; read it before proposing an architecture change |
@@ -52,6 +52,7 @@ Run from the repository root. `bun install` once installs Biome, StyLua, rumdl a
 | `bun run api:fetch` | Download the pinned Blizzard source into `.cache/` (needs GitHub access) |
 | `bun run dev:link`, `bun run dev:unlink` | Link the AddOns into the game. The owner runs these: they write outside the repository |
 | `bun run wfg:sync` | Refresh the local wowforeverguides.com cache |
+| `bun run lab:masks`, `bun run lab:masks check` | Regenerate VaultLab's probe mask files (`tools/VaultLab/Media/Masks/`) from `scripts/lab-masks.ts`; check the files on disk match |
 | `bun run textures:build` | Redraw VaultComponentsLib's textures and `Media/Textures/Manifest.lua` from `scripts/textures.ts` |
 | `bun run fonts:fetch`, `bun run fonts:build` | Download the pinned fonts and licences from their upstream repositories (`tools/fonts/fonts.json`; needs network, so the owner runs it when a sandbox blocks it); regenerate both `Fonts/Catalog.lua` files |
 | `bun run check:fonts`, `bun run check:provenance` | Font hashes, licences, catalogs and budgets; no shipped font or texture matches a file in the owner's reference folders (ADR-0051; missing folders are skipped) |

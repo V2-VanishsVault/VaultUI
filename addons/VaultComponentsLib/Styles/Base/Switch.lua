@@ -35,7 +35,8 @@
 --              show.
 --   size "lg"  a 21-unit well (1.75 rem at 12 units per rem); icons 12 units (sm 9, md 11).
 --
--- `frame` is not merged field by field (Core/Style.lua), so the checked state repeats the width.
+-- The checked state writes its whole frame, width included, for clarity: since contract 0.9
+-- `frame` merges field by field (Core/Style.lua, ADR-0071), so the width need not be repeated.
 local _, ns = ...
 local VCL = ns.VCL
 if not VCL then
@@ -136,3 +137,15 @@ local Switch = {
 
 ns.BaseRecipes = ns.BaseRecipes or {}
 ns.BaseRecipes.Switch = Switch
+
+-- The part declarations (since contract 0.9, ADR-0071): VCL.Parts("Switch"). Keys match this recipe's
+-- parts; states are the single states each part can be themed in.
+ns.Parts.Declare("Switch", {
+    root = { kind = "box", label = "Switch", states = { "disabled" }, fields = { "size" } },
+    track = { kind = "box", label = "Well", states = { "hover", "focused", "pressed", "checked", "disabled" } },
+    thumb = { kind = "box", label = "Thumb", states = { "hover", "pressed", "checked", "disabled" } },
+    iconThumb = { kind = "box", label = "Icon thumb", states = { "hover", "pressed", "checked", "disabled" } },
+    thumbIcon = { kind = "icon", label = "Thumb icon", states = { "checked", "disabled" } },
+    wellIcon = { kind = "icon", label = "Well icon", states = { "checked", "disabled" } },
+    label = { kind = "text", label = "Label", states = { "checked", "disabled" } },
+})

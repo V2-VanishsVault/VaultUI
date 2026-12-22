@@ -1,5 +1,6 @@
 ---@meta
--- VaultComponentsLib public API, contract 0.8 (ADR-0013; colors and themes ADR-0023). This file is
+-- VaultComponentsLib public API, contract 0.9 (ADR-0013; colors and themes ADR-0023; the part
+-- model ADR-0071). This file is
 -- the source of truth for what other AddOns may call. It is read by the Lua language server and
 -- never loaded by the game.
 -- Change it first, in the same change as the code. A breaking change needs an ADR.
@@ -32,6 +33,23 @@
 -- Contract 0.8 adds only (ADR-0034). Every addition is marked "since contract 0.8". Its one fix:
 -- VCL.Media.Register no longer keeps a path that LibSharedMedia refused (a patch-level fix, so the
 -- code matches what this contract always said).
+--
+-- Contract 0.9 (ADR-0071, docs/plan/frames-and-windows.md phase F0) starts the part model. It adds
+-- (each marked "since contract 0.9"): VCL.Parts and every component's part declarations
+-- (VCL.PartDecl), the frozen key grammar (VCL.PartKey, VCL.ElementKey, VCL.ThemeScope,
+-- VCL.ThemePath), the part fields `shape`, `glow` and the box `texture`, the layer field `key`
+-- and `layers.replace`, the host shape prop and lock `shape`, and the token scales `shape`, `cut`
+-- and `depth` (empty in 0.9). The painter does not draw shape, glow or a box texture yet (later
+-- phases); 0.9 only resolves and merges them. Two existing behaviours change, each marked
+-- "changed in contract 0.9": a part's `frame` merges field by field instead of replacing, and a
+-- `layers` list whose entries all have a `key` merges by key (`layers.replace = true` restores
+-- replacement). No Base look changes: tests/VaultComponentsLib/snapshot_spec.lua proves every
+-- component resolves as under 0.8. One deprecation notice: `mask` (VCL.PartFields.mask), which
+-- becomes an alias of `shape` when shapes are drawn (phase F2). Its support window is measured from
+-- then: at least two minors and six months after that contract, and no earlier than 2027-12-31 and
+-- contract 0.12 (contracts/Deprecations.lua). Keep using `mask` until then. The type
+-- alias that was named VCL.Parts (part name -> fields) is VCL.PartMap since 0.9, because VCL.Parts
+-- is now a function; the shape of the table is unchanged.
 --
 -- No slash command: the library registers none. The /vcl command was removed in contract 0.7
 -- (ADR-0044) before any release. Its jobs are these functions (VCL.VERSION, VCL.GetGlobalStyle,
@@ -757,8 +775,28 @@ function AnimateApi.IsReducedMotion() end
 ---@alias VCL.State "highlighted"|"hover"|"focused"|"pressed"|"open"|"selected"|"checked"|"readonly"|"invalid"|"disabled"
 ---@alias VCL.Lock "open"|"scale"|"fixed"
 
----part name -> fields. A part set to false is removed.
----@alias VCL.Parts table<string, VCL.PartFields|false>
+---part name -> fields. A part set to false is removed. Named VCL.PartMap since contract 0.9 (it
+---was the alias VCL.Parts, a name VCL.Parts the function now has); the table is unchanged.
+---@alias VCL.PartMap table<string, VCL.PartFields|false>
+
+-- How a later resolution step's fields combine with an earlier step's (Core/Style.lua). A field
+-- replaces the earlier value, except these, which merge field by field: `border`, `ring`,
+-- `shadow`, `padding`; since contract 0.9 `shape`, `glow` and a table `texture`; and, changed in
+-- contract 0.9, `frame` (it replaced the whole table in 0.8). These merge one level deep: a
+-- sub-table (a frame's `width = { units = 2 }`) replaces whole, except, since contract 0.9:
+-- `shape.corners` merges by corner (an earlier single value stands for all four; a later single
+-- value replaces), `shape.ends` by side and each side field by field, and `glow.inner` and
+-- `glow.outer` field by field. A shorthand is normalised first (`border = 2` is `{ width = 2 }`).
+-- A preset name replaces the whole table: `shadow = "floating"` (since 0.8) and `shape = "card"`
+-- (since 0.9). Only a string names a shape preset: a `shape` that is not a string, a table or
+-- false (`shape = 8`, `shape = true`) is ignored and the earlier shape kept. `false` removes a
+-- field. A `layers` list merges by key when every entry of both lists has a `key` (changed in
+-- contract 0.9; VCL.Layer.key); any other list, and any list with `replace = true`, replaces the
+-- earlier list whole (`replace = false` is the same as no flag).
+--
+-- @deprecated VCL.PartFields.mask since contract 0.9 (contracts/Deprecations.lua). LuaLS cannot
+-- mark one @field of a class deprecated, so this tag line is the marker the ADR-0034 check
+-- matches to the ledger's `item` (ADR-0071).
 
 ---@class VCL.PartFields
 ---@field bg? VCL.ColorRef|false         # fill
@@ -769,7 +807,10 @@ function AnimateApi.IsReducedMotion() end
 ---@field ring? string|number|VCL.RingSpec|false # an outline outside the part: four square edges,
 ---                                       # or (since contract 0.8) one rounded outline texture
 ---@field frame? VCL.FrameSpec|false      # a rounded border drawn inside the part's mask (since
----                                       # contract 0.8, ADR-0057)
+---                                       # contract 0.8, ADR-0057). Changed in contract 0.9: a
+---                                       # later step's frame table merges field by field (a state
+---                                       # that sets only `color` keeps the earlier `width`); in
+---                                       # 0.8 it replaced the whole table. `false` still removes it
 ---@field brightness? number             # multiplies the RGB of every color painted for the part:
 ---                                       # frame, fill, gradient stops, layer tints; a text part's
 ---                                       # color. Default 1. Since contract 0.8 (the web's
@@ -780,9 +821,23 @@ function AnimateApi.IsReducedMotion() end
 ---@field gradient? VCL.GradientRef|false # a fill gradient: a pack id, "$token" or a spec. A two-stop
 ---                                       # one at 0/90/180/270 degrees replaces bg; any other is
 ---                                       # drawn above bg with extra textures (VCL.Gradient)
----@field layers? VCL.Layer[]|false     # textures drawn above the fill, in order. A later step's
----                                       # layers list replaces the whole list (it is not merged)
----@field mask? boolean|string|number    # clip fill and layers to rounded corners: true uses the
+---@field layers? VCL.Layer[]|VCL.LayerList|false # textures drawn above the fill, in order. A
+---                                       # later step's unkeyed list replaces the whole list (as in
+---                                       # 0.8). Changed in contract 0.9: when every entry of both
+---                                       # the earlier and the later list has a `key`, they merge by
+---                                       # key: an entry with a known key merges into that entry
+---                                       # field by field, in its place; a new key is added at the
+---                                       # end, in the later list's order. `replace = true` on the
+---                                       # later list replaces the whole list even when keyed; the
+---                                       # flag stays on the resolved list (the painter reads only
+---                                       # the array part)
+---@field mask? boolean|string|number    # DEPRECATED since contract 0.9; becomes an alias of
+---                                       # `shape` when shapes are drawn (phase F2). Until then
+---                                       # keep using `mask`: `shape` is not drawn in 0.9. It works
+---                                       # as before until two minors and six months after F2's
+---                                       # contract, and not before 2027-12-31 and contract 0.12
+---                                       # (ADR-0071, ADR-0034, contracts/Deprecations.lua).
+---                                       # Clip fill and layers to rounded corners: true uses the
 ---                                       # part's radius; or a radius token or UI units. "full"
 ---                                       # gives a pill (a circle on a square frame) that follows
 ---                                       # the frame's size (ADR-0041). Borders and edge rings are
@@ -803,8 +858,11 @@ function AnimateApi.IsReducedMotion() end
 ---@field justifyH? "LEFT"|"CENTER"|"RIGHT"
 ---@field size? number|string            # icon parts: an iconSize token or UI units (since contract 0.7)
 ---@field thickness? number|string       # Separator: a borderWidth token or physical pixels (since 0.7)
----@field texture? string|false          # Separator's halo: the glow texture, "edge-glow" in Base;
----                                       # false or nil draws no halo (since contract 0.8)
+---@field texture? string|VCL.TextureFill|false # Separator's halo: the glow texture, a string,
+---                                       # "edge-glow" in Base; false or nil draws no halo (since
+---                                       # contract 0.8). Since contract 0.9 a box part may take a
+---                                       # VCL.TextureFill table (a textured fill; not drawn yet); a
+---                                       # table merges field by field, a string replaces
 ---@field spread? number|string           # Separator's halo: how far it reaches past each side of
 ---                                       # the line, a space token or UI units (since contract 0.8)
 ---@field alpha? number|string            # Separator's halo: its strength, a number or an opacity
@@ -813,6 +871,59 @@ function AnimateApi.IsReducedMotion() end
 ---                                       # is ADD in dark mode, BLEND in light (since contract 0.8)
 ---@field inset? number|string           # container parts: a space token or UI units (since 0.7)
 ---@field gap? number|string             # container parts: a space token or UI units (since 0.7)
+---@field shape? string|VCL.ShapeSpec|false # since contract 0.9: the box's outline (corners, cuts,
+---                                       # points). A string names a tokens.shape preset and
+---                                       # replaces the whole table (it becomes { preset = name }),
+---                                       # as does a table with `preset`; any other table merges
+---                                       # field by field, `corners` and `ends` one level deeper.
+---                                       # Any other value (a number, true) is ignored.
+---                                       # Resolved and merged in 0.9, not drawn yet (a later phase
+---                                       # draws it; docs/plan/frames-and-windows.md section 3). It
+---                                       # never changes the hit area
+---@field glow? VCL.GlowSpec|false        # since contract 0.9: inner and outer glows of a box;
+---                                       # merges field by field, `inner` and `outer` too. Not
+---                                       # drawn yet (a later phase)
+
+---A box's shape (since contract 0.9, ADR-0071; docs/plan/frames-and-windows.md sections 2.3, 3).
+---Resolved and merged in contract 0.9; later phases draw it. Sizes are numbers (UI units) or
+---token names: corners from `tokens.radius`, cuts from `tokens.cut`, depths from `tokens.depth`.
+---@class VCL.ShapeSpec
+---@field preset? string                  # a tokens.shape name; what `shape = "card"` becomes
+---@field corners? number|string|VCL.ShapeCorners # one corner for all four, or each on its own
+---@field ends? { left?: VCL.ShapeEnd, right?: VCL.ShapeEnd, top?: VCL.ShapeEnd, bottom?: VCL.ShapeEnd }
+---@field exact? boolean                  # a uniform radius: snap to the shipped set (false, the
+---                                       # default) or draw it exactly
+
+---Each corner: a number or radius token (round), `{ cut = n }` (a chamfer) or
+---`{ round = n, y = m }` (elliptical). Since contract 0.9.
+---@class VCL.ShapeCorners
+---@field tl? number|string|table
+---@field tr? number|string|table
+---@field br? number|string|table
+---@field bl? number|string|table
+
+---One end of a box: a point, a notch or a slant. Since contract 0.9.
+---@class VCL.ShapeEnd
+---@field kind "point"|"notch"|"slant"
+---@field depth? number|string            # UI units or a tokens.depth name
+---@field lean? "in"|"out"
+
+---Inner and outer glows of a box. Since contract 0.9; not drawn yet.
+---@class VCL.GlowSpec
+---@field inner? { color?: VCL.ColorRef, size?: number|string, alpha?: number|string }
+---@field outer? { color?: VCL.ColorRef, size?: number|string, alpha?: number|string }
+
+---A textured fill of a box. Since contract 0.9; not drawn yet.
+---@class VCL.TextureFill
+---@field name? string                    # a texture name (VCL.TextureList)
+---@field tile? boolean
+---@field alpha? number|string
+
+---A layers list with the escape hatch (since contract 0.9): `replace = true` makes the list
+---replace the earlier one whole, even when both lists are keyed. Its array part is the layers.
+---@class VCL.LayerList
+---@field replace? boolean
+---@field [integer] VCL.Layer
 
 ---A part's frame (since contract 0.8, ADR-0057): the web's `border` drawn inside a rounded box.
 ---The part's fill shows the frame's color under the part's mask, and a second, inner fill inset
@@ -1029,6 +1140,9 @@ function VCL.ClassFiles() end
 ---@field drawLayer? "BACKGROUND"|"BORDER"|"ARTWORK"|"OVERLAY" # default BACKGROUND
 ---@field subLevel? integer               # default the layer's index (1..7), above the fill
 ---@field masked? boolean                 # false keeps this layer out of the part's mask
+---@field key? string                    # since contract 0.9: a camelCase name (VCL.PartKey's
+---                                       # grammar) that lets a later step's keyed list merge into
+---                                       # this entry (VCL.PartFields.layers). Unused by the painter
 ---@field area? "outer"|"inner"           # with a `frame`: "outer" (default) anchors the layer to
 ---                                       # the part's edges, "inner" to the rectangle inside the
 ---                                       # frame. Since contract 0.8
@@ -1040,11 +1154,11 @@ function VCL.ClassFiles() end
 ---@field [string] VCL.PartFields
 
 ---@class VCL.Recipe
----@field base? VCL.Parts
----@field variants? table<string, table<string, VCL.Parts>>   # axis -> value -> parts
+---@field base? VCL.PartMap
+---@field variants? table<string, table<string, VCL.PartMap>>   # axis -> value -> parts
 ---@field defaultVariants? table<string, any>
 ---@field compoundVariants? VCL.CompoundVariant[]
----@field states? table<string, VCL.Parts>                    # "hover", or combinations "checked+hover"
+---@field states? table<string, VCL.PartMap>                    # "hover", or combinations "checked+hover"
 ---@field variantOrder? string[]                              # axis order; alphabetical when absent
 ---@field surface? string                                     # part that takes host shape props; "root"
 
@@ -1058,7 +1172,11 @@ function VCL.ClassFiles() end
 ---@field tokens? table                   # deep-merged over the parent's tokens (and this theme)
 ---@field modes? table<string, table>     # { light = { color = { ... } } }
 ---@field components? table<string, VCL.Recipe>
----@field lock? { radius?: VCL.Lock, border?: VCL.Lock, shadow?: VCL.Lock, parts?: VCL.Lock }
+---@field lock? { radius?: VCL.Lock, border?: VCL.Lock, shadow?: VCL.Lock, shape?: VCL.Lock, parts?: VCL.Lock }
+---                                       # `shape` since contract 0.9: "scale" keeps a preset name
+---                                       # or a shape table with no raw numbers in it. Since 0.9,
+---                                       # `parts = "scale"` also drops a `shape` or `glow` table
+---                                       # with a raw number at any depth
 
 ---Registers or replaces a style. Widgets repaint on the next frame.
 ---@param name string
@@ -1092,7 +1210,7 @@ function VCL.GetMode() end
 ---@param component string
 ---@param props? table
 ---@param states? table<VCL.State, boolean>
----@return { parts: VCL.Parts, tokens: VCL.Tokens }|nil
+---@return { parts: VCL.PartMap, tokens: VCL.Tokens }|nil
 function VCL.ResolveStyle(styleName, component, props, states) end
 
 ---A style's resolved tokens. A style's `tokens` overrides any of these by name. Sizes are UI units.
@@ -1105,6 +1223,12 @@ function VCL.ResolveStyle(styleName, component, props, states) end
 ---                                       # mode, "$shadow" in dark mode (ADR-0042, since contract 0.7)
 ---@field space table<string, number>           # "0" 0, "1" 3, "2" 6, "3" 9, "4" 12, "6" 18, "8" 24, "12" 36, "16" 48
 ---@field radius table<string, number>          # none 0, sm 4, md 6, lg 8, xl 12, full 9999
+---@field shape table<string, VCL.ShapeSpec>  # named shape presets per role (card, window, button,
+---                                       # field, tab, bar, castbar). Since contract 0.9; empty
+---                                       # until the shape engines ship (a later phase)
+---@field cut table<string, number>             # sizes of cut corners, UI units. Since 0.9; empty
+---@field depth table<string, number>           # depths of points, notches and slants, UI units.
+---                                       # Since contract 0.9; empty
 ---@field fontSize table<string, number>        # xs 8, sm 10, base 12, lg 14, xl 17, 2xl 21, 3xl 25, 4xl 30
 ---@field lineHeight table<string, number>      # per fontSize name: extra UI units between lines (SetSpacing)
 ---@field opacity table<string, number>         # disabled 0.5, muted 0.72, overlay 0.88
@@ -1146,6 +1270,71 @@ function VCL.ResolveStyle(styleName, component, props, states) end
 ---@field spread number
 
 -- ===========================================================================================
+-- The part model (since contract 0.9, ADR-0071; docs/plan/frames-and-windows.md section 2)
+-- ===========================================================================================
+
+-- The key grammar, frozen in contract 0.9. Keys are public names under ADR-0034: a rename keeps
+-- the old key as an alias with an end-of-support date.
+
+---A part key: lower camel case, a lower-case letter then letters and digits
+---(`^[a-z][a-zA-Z0-9]*$`), unique within its component or element: `root`, `hoverFace`,
+---`healthBg`. No dots or other separators. Since contract 0.9.
+---@alias VCL.PartKey string
+
+---An element key: two or more dotted part-key-shaped segments, owner first: `vaultui.window`,
+---`vaultui.hud.targetCast`, `myaddon.panel`. Registered from a later contract (VCL.RegisterElement);
+---the grammar is fixed now. Since contract 0.9.
+---@alias VCL.ElementKey string
+
+---A theme scope: a component name (`Button`: an upper-case letter, then letters and digits),
+---optionally narrowed to one value of its `variant` axis (`Button[ghost]`, `Button[outline-neutral]`:
+---letters, digits and hyphens), or an element key. Since contract 0.9.
+---@alias VCL.ThemeScope string
+
+---A theme path: `<scope>/<part>` with exactly one `/`: `Button/root`, `Button[ghost]/label`,
+---`vaultui.hud.target/healthBg`. Since contract 0.9.
+---@alias VCL.ThemePath string
+
+---What a part is, and so which field groups a theme may set on it. Since contract 0.9.
+---  box   a frame painted as a box: shape, fill, frame, effects, spacing
+---  text  a FontString: font, size, color, alignment, spacing
+---  icon  an icon texture or atlas: size, tint, desaturate, a masked shape
+---  bar   a StatusBar fill and its background (HUD, later)
+---  slot  a child VCL widget (`component` names it); only its props are themed
+---  line  a separator, divider, underline or indicator: color, thickness, variant
+---@alias VCL.PartKind "box"|"text"|"icon"|"bar"|"slot"|"line"
+
+---A field kind a part accepts (the catalogue VCL.ThemeFields arrives in a later contract with
+---validation and limits; 0.9 fixes the names). Since contract 0.9.
+---@alias VCL.FieldKind "corners"|"ends"|"frame"|"fill"|"texture"|"shadow"|"glow"|"space"|"size"|"fontSize"|"font"|"color"
+
+---One declared part, as VCL.Parts returns it. Since contract 0.9.
+---@class VCL.PartDecl
+---@field kind VCL.PartKind
+---@field label string                    # the name an editor shows (English; VaultUI localises)
+---@field states VCL.State[]              # the single states it can be themed in, in
+---                                       # Style.STATE_ORDER (weakest first); may be empty
+---@field fields VCL.FieldKind[]          # the field kinds it accepts; by default those of its kind
+---@field edge? "top"|"right"|"bottom"|"left" # the edge it sits on, when it sits on one
+---@field component? string               # slot parts: the child's component name
+
+---The declared parts of a component, read-only: a new copy on each call, so changing it changes
+---nothing. `scope` is a component name, or a component scope narrowed to a variant
+---(`"Button[ghost]"`, which gives Button's parts). nil for a component with no declaration, and
+---for a narrowed scope whose value is not one of the component's `variant` axis (`Button[bogus]`,
+---`Text[2xl]`: `2xl` is a `size`).
+---Every library component declares its parts (keys match its recipe's parts): Button,
+---IconButton, Input, Select, SelectItem, Slider, Switch, Tabs, TabsTrigger, Text, Separator,
+---Surface and ScrollArea. A declaration's bad key (outside VCL.PartKey's grammar), unknown kind,
+---state, field kind or edge is refused when it is declared and reported once through the error
+---handler; the rest of the declaration is kept. A player theme (a later contract) can theme only
+---declared parts; recipes, styles and the `parts` prop are unaffected in 0.9. No
+---kind is ever guessed from a key's name. Since contract 0.9.
+---@param scope VCL.ThemeScope
+---@return table<VCL.PartKey, VCL.PartDecl>|nil
+function VCL.Parts(scope) end
+
+-- ===========================================================================================
 -- Components
 -- ===========================================================================================
 
@@ -1153,9 +1342,11 @@ function VCL.ResolveStyle(styleName, component, props, states) end
 ---@class VCL.CommonProps
 ---@field host? string                    # the creating AddOn, for its fallback style
 ---@field radius? string                  # host shape props (resolution step 6)
+---@field shape? string|VCL.ShapeSpec      # a host shape prop too, since contract 0.9 (merged into
+---                                       # the surface part like radius; not drawn yet)
 ---@field border? string|number|table
 ---@field shadow? string|table
----@field parts? VCL.Parts                # instance overrides (resolution step 9)
+---@field parts? VCL.PartMap              # instance overrides (resolution step 9)
 ---@field forceStates? table<VCL.State, boolean> # states shown as always on, for galleries and
 ---                                       # previews. It changes the look only: a forced disabled
 ---                                       # still clicks (use disabled). Unknown names are reported

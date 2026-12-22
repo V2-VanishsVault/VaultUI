@@ -14,8 +14,15 @@
 --        fewer conditions first
 --   9.   the instance's `parts` overrides, unless locked
 -- Shorthands are normalised before merging (border = 2 becomes { width = 2 }), so every merge
--- is field by field and no step replaces a whole table by accident. The one exception: a shadow
--- preset name (shadow = "floating") replaces the whole shadow table, since contract 0.8.
+-- is field by field and no step replaces a whole table by accident. The exceptions: a preset name
+-- replaces the whole table, shadow = "floating" since contract 0.8 and shape = "card" since 0.9.
+--
+-- Contract 0.9 (ADR-0071) adds `shape`, `glow` and a table `texture` to the fields that merge field
+-- by field, and changes two merges (each "changed in contract 0.9"): `frame` merges field by field
+-- (it replaced the whole table), and a `layers` list whose entries all have a `key`, over an
+-- earlier list whose entries all have one, merges by key; `layers = { replace = true, ... }`
+-- restores replacement. Every Base look resolves exactly as before
+-- (tests/VaultComponentsLib/snapshot_spec.lua).
 local _, ns = ...
 local VCL = ns.VCL
 if not VCL then
@@ -41,9 +48,23 @@ for i, name in ipairs(Style.STATE_ORDER) do
     Style.STATE_BIT[name] = 2 ^ (i - 1)
 end
 
--- Fields whose values are tables merged field by field, and their shorthand key.
-local NESTED = { border = "width", ring = "width", shadow = "preset", padding = "all" }
-local SHAPE_PROPS = { "radius", "border", "shadow" }
+-- Fields whose values are tables merged field by field, and their shorthand key: a string or
+-- number becomes { [shorthand] = value }. `true` means no shorthand: a value that is not a table
+-- replaces, and a table merges field by field. Since contract 0.9: shape, glow and texture (a
+-- Separator halo's `texture = "edge-glow"` stays a string), and frame (changed in contract 0.9:
+-- it replaced the whole table before).
+local NESTED = {
+    border = "width",
+    ring = "width",
+    shadow = "preset",
+    padding = "all",
+    frame = true,
+    shape = "preset",
+    glow = true,
+    texture = true,
+}
+-- The host's shape props (step 6); `shape` since contract 0.9.
+local SHAPE_PROPS = { "radius", "border", "shadow", "shape" }
 
 local styles = {}
 local globalStyle = nil
@@ -59,11 +80,22 @@ local themeCache = {}
 
 local function normalise(field, value)
     local shorthand = NESTED[field]
-    if shorthand and value ~= false and type(value) ~= "table" then
+    if shorthand and shorthand ~= true and value ~= false and type(value) ~= "table" then
+        -- Only a string names a shape preset; mergeFields drops any other non-table shape first.
         return { [shorthand] = value }
     end
     return value
 end
+
+-- Sub-tables of a nested field that merge too (since contract 0.9), so a later step that changes
+-- one corner, one end or one glow keeps the rest. `true` merges that sub-table field by field;
+-- a table goes one level further; "corners" merges by corner, a single earlier value standing for
+-- all four. Any other sub-table (a frame's `width = { units = 2 }`, a color) replaces whole.
+local DEEP = {
+    shape = { corners = "corners", ends = { left = true, right = true, top = true, bottom = true } },
+    glow = { inner = true, outer = true },
+}
+local CORNERS = { "tl", "tr", "br", "bl" }
 
 local function copy(t)
     local out = {}
@@ -73,19 +105,123 @@ local function copy(t)
     return out
 end
 
+-- Merges `later` into a copy of `earlier` along a DEEP map (nil: one level, sub-tables replace).
+local function mergeNested(earlier, later, spec)
+    local out = copy(earlier)
+    for k, v in pairs(later) do
+        local sub = spec and spec[k]
+        if sub and type(v) == "table" then
+            local base = out[k]
+            if sub == "corners" and base ~= nil and base ~= false and type(base) ~= "table" then
+                local all = {}
+                for _, corner in ipairs(CORNERS) do
+                    all[corner] = base
+                end
+                base = all
+            end
+            out[k] =
+                mergeNested(type(base) == "table" and base or {}, v, sub ~= true and sub ~= "corners" and sub or nil)
+        else
+            out[k] = v
+        end
+    end
+    return out
+end
+
 -- Fields whose shorthand names a whole preset: a shorthand replaces the table rather than merging
 -- into it, so `shadow = "floating"` drops a recipe's explicit offsets, blur and color (which
 -- Paint.ShadowGeometry would otherwise prefer over the preset's). A table still merges.
-local REPLACING_SHORTHAND = { shadow = true }
+local REPLACING_SHORTHAND = { shadow = true, shape = true }
+
+-- Merged keyed-layer entries, cached by (earlier entry, later entry) so the same inputs give the
+-- same table and the painter's skip-unchanged check (by identity) still holds.
+local mergedEntries = setmetatable({}, { __mode = "k" })
+
+local function mergeEntry(earlier, later)
+    local byLater = mergedEntries[earlier]
+    if not byLater then
+        byLater = setmetatable({}, { __mode = "k" })
+        mergedEntries[earlier] = byLater
+    end
+    local merged = byLater[later]
+    if not merged then
+        merged = copy(earlier)
+        for k, v in pairs(later) do
+            merged[k] = v
+        end
+        byLater[later] = merged
+    end
+    return merged
+end
+
+-- True when `list` has at least one entry and every entry is a table with a string `key`.
+local function keyedList(list)
+    if type(list) ~= "table" or list[1] == nil then
+        return false
+    end
+    for _, entry in ipairs(list) do
+        if type(entry) ~= "table" or type(entry.key) ~= "string" then
+            return false
+        end
+    end
+    return true
+end
+
+-- A later step's `layers` over an earlier one (changed in contract 0.9). Both keyed: an entry
+-- with a known key merges into that entry field by field, in its place; a new key goes at the
+-- end, in the later list's order. Otherwise, or with `replace = true`, the later list replaces
+-- the earlier one, as in contract 0.8 (`replace = false` is the same as no flag). A list with
+-- `replace = true` is kept as given, flag and all, and a keyed list merged into such a list keeps
+-- the flag, so it still replaces at the next step after a style chain's recipes are merged (the
+-- painter reads only the array part).
+local function mergeLayers(earlier, later)
+    if not later.replace and keyedList(earlier) and keyedList(later) then
+        local out, index = {}, {}
+        if earlier.replace then
+            out.replace = earlier.replace
+        end
+        for i, entry in ipairs(earlier) do
+            out[i] = entry
+            index[entry.key] = i
+        end
+        for _, entry in ipairs(later) do
+            local at = index[entry.key]
+            if at then
+                out[at] = mergeEntry(out[at], entry)
+            else
+                out[#out + 1] = entry
+                index[entry.key] = #out
+            end
+        end
+        return out
+    end
+    return later
+end
 
 -- Merges one part's fields from `source` into a copy of `target`. `false` removes a field.
 local function mergeFields(target, source)
     local out = target and copy(target) or {}
     for field, value in pairs(source) do
+        -- Since contract 0.9 a shape is a preset name, a table or false; any other value (a
+        -- number, true) is ignored and the earlier shape kept.
+        local ignored = field == "shape" and value ~= false and type(value) ~= "string" and type(value) ~= "table"
         local replaces = REPLACING_SHORTHAND[field] and type(value) == "string"
+        -- A shape that names a preset starts from that preset (since contract 0.9): it replaces
+        -- the whole earlier shape, also after a recipe's `shape = "card"` became { preset = ... }.
+        if field == "shape" and type(value) == "table" and value.preset ~= nil then
+            replaces = true
+        end
         value = normalise(field, value)
-        if replaces then
+        if ignored then
+            value = out[field]
+        end
+        if ignored or replaces then
             out[field] = value
+        elseif field == "layers" and type(value) == "table" then
+            out[field] = mergeLayers(out[field], value)
+        elseif type(value) == "table" and DEEP[field] then
+            local base = type(out[field]) == "table" and out[field] or {}
+            out[field] = mergeNested(base, value, DEEP[field])
         elseif type(value) == "table" and NESTED[field] then
             local base = type(out[field]) == "table" and out[field] or {}
             out[field] = mergeFields(base, value)
@@ -501,11 +637,25 @@ function Style.Compile(name, component, props)
     return compiled
 end
 
-local function shapeAllowed(lockValue, value)
+-- True when a table holds a raw number at any depth.
+local function hasNumber(t)
+    for _, v in pairs(t) do
+        if type(v) == "number" or (type(v) == "table" and hasNumber(v)) then
+            return true
+        end
+    end
+    return false
+end
+
+local function shapeAllowed(lockValue, value, field)
     if lockValue == "fixed" then
         return false
     end
     if lockValue == "scale" then
+        if field == "shape" then
+            -- Since contract 0.9: a preset name, or a shape table of token names only.
+            return type(value) == "string" or (type(value) == "table" and not hasNumber(value))
+        end
         return type(value) == "string" or (type(value) == "table" and type(value.width) ~= "number")
     end
     return true
@@ -518,13 +668,16 @@ local function lockedParts(lock, overrides)
     if lock.parts ~= "scale" then
         return overrides
     end
-    -- "scale": keep token references (strings) and drop raw numbers.
+    -- "scale": keep token references (strings) and drop raw numbers. Since contract 0.9 a `shape`
+    -- or `glow` table with a raw number at any depth is dropped too, as the host `shape` prop is.
     local kept = {}
     for part, fields in pairs(overrides) do
         if type(fields) == "table" then
             local f = {}
             for field, value in pairs(fields) do
-                if type(value) ~= "number" then
+                local raw = type(value) == "number"
+                    or ((field == "shape" or field == "glow") and type(value) == "table" and hasNumber(value))
+                if not raw then
                     f[field] = value
                 end
             end
@@ -543,7 +696,7 @@ function Style.Finish(compiled, props, states)
     local any = false
     for _, field in ipairs(SHAPE_PROPS) do
         local value = props[field]
-        if value ~= nil and shapeAllowed(lock[field], value) then
+        if value ~= nil and shapeAllowed(lock[field], value, field) then
             shape[field] = value
             any = true
         end

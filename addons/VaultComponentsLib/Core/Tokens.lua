@@ -177,6 +177,13 @@ function Tokens.Defaults()
         color = Tokens.modes.dark,
         space = spacing(v2),
         radius = radii(v2),
+        -- Since contract 0.9 (ADR-0071): named shape presets per role (card, window, button,
+        -- field, tab, bar, castbar), the sizes of cut corners and the depths of points, notches
+        -- and slants, in UI units. Empty until the shape engines ship (frames-and-windows.md
+        -- section 3.7); a style may fill them now, and `shape = "<name>"` resolves against them.
+        shape = {},
+        cut = {},
+        depth = {},
         -- Ours: V2 has no border widths. A number is physical pixels; a { units = n } table is UI
         -- units that the painter snaps to whole physical pixels, at least one (Paint.FrameWidth).
         -- DEFAULT is the web's 2 px frame (1.5 units), thick its 3 px field ring (2.25 units);

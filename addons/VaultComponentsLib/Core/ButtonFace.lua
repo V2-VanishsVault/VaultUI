@@ -76,7 +76,9 @@ for _, name in ipairs(ButtonFace.OTHER_VARIANTS) do
 end
 
 -- The ripple box's part for a root: the root's shape and frame width, no fills (color = false).
--- Cached per resolved root table, so the painter's skip-unchanged checks hold.
+-- Since contract 0.9 the shape includes `shape` (ADR-0071), beside radius and mask; the frame
+-- width is the ripple's inset. Cached per resolved root table, so the painter's skip-unchanged
+-- checks hold.
 local geometry = setmetatable({}, { __mode = "k" })
 
 local function rippleGeometry(root)
@@ -86,16 +88,19 @@ local function rippleGeometry(root)
         if type(root.frame) == "table" then
             frame = { width = root.frame.width or "DEFAULT", color = false }
         end
-        part = { radius = root.radius, mask = root.mask, frame = frame }
+        part = { radius = root.radius, mask = root.mask, shape = root.shape, frame = frame }
         geometry[root] = part
     end
     return part
 end
 
 -- The hover face's part for a root: the hover face's own fields in the root's shape (radius and
--- mask), as the web's ::after face inherits the button's border radius. A host's `radius` prop
--- or a `parts.root.radius` therefore reshapes the hover face too. Cached per resolved hover
--- table and root, so the painter's skip-unchanged checks hold.
+-- mask; since contract 0.9 also `shape`, ADR-0071), as the web's ::after face inherits the
+-- button's border radius. Since contract 0.9 the hover face's frame also takes the root frame's
+-- width (its inset), keeping its own color, so it lines up inside a root frame of any width (Base's
+-- hover face width is the root's, so Base looks the same). A host's `radius` prop or a
+-- `parts.root.radius` therefore reshapes the hover face too. Cached per resolved hover table and
+-- root, so the painter's skip-unchanged checks hold.
 local shaped = setmetatable({}, { __mode = "k" })
 
 local function hoverGeometry(hoverFace, root)
@@ -107,7 +112,15 @@ local function hoverGeometry(hoverFace, root)
     for k, v in pairs(hoverFace) do
         part[k] = v
     end
-    part.radius, part.mask = root.radius, root.mask
+    part.radius, part.mask, part.shape = root.radius, root.mask, root.shape
+    if type(hoverFace.frame) == "table" and type(root.frame) == "table" then
+        local frame = {}
+        for k, v in pairs(hoverFace.frame) do
+            frame[k] = v
+        end
+        frame.width = root.frame.width or "DEFAULT"
+        part.frame = frame
+    end
     shaped[hoverFace] = { root = root, part = part }
     return part
 end

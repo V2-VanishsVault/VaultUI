@@ -1,7 +1,14 @@
 ---@meta
--- VaultComponentsLib public API, contract 0.8: IconButton (since contract 0.7; the web look,
+-- VaultComponentsLib public API, contract 0.9: IconButton (since contract 0.7; the web look,
 -- ADR-0057, amended in place in contract 0.8). Read by the Lua language server, never loaded by
 -- the game.
+
+-- Since contract 0.9 (ADR-0071), VCL.Parts("IconButton") declares its parts: `root` (box; hover,
+-- focused, pressed, disabled), `hoverFace` (box; hover, pressed), `icon` (icon; hover, focused,
+-- pressed, disabled), `ripple` (box). Kinds and states are VCL.PartDecl's; a theme may set only
+-- the field kinds in a part's `fields`. Changed in contract 0.9 for every component: a part's
+-- `frame` merges field by field and keyed `layers` merge by key (contracts/VaultComponentsLib.lua,
+-- VCL.PartFields).
 
 ---@class VCL
 local VCL = {}

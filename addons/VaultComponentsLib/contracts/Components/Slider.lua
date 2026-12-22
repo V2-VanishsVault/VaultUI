@@ -1,6 +1,13 @@
 ---@meta
--- VaultComponentsLib public API: Slider (since contract 0.7). Read by the Lua language server,
--- never loaded by the game.
+-- VaultComponentsLib public API, contract 0.9: Slider (since contract 0.7). Read by the Lua
+-- language server, never loaded by the game.
+
+-- Since contract 0.9 (ADR-0071), VCL.Parts("Slider") declares its parts: `root` (box; disabled),
+-- `range` (box; hover, focused, pressed, disabled), `thumb` (box; hover, focused, pressed,
+-- disabled), `thumbCenter` (box; hover, focused, pressed, disabled), `track` (box; hover, focused,
+-- pressed, disabled). Kinds and states are VCL.PartDecl's; a theme may set only the field kinds in
+-- a part's `fields`. Changed in contract 0.9 for every component: a part's `frame` merges field by
+-- field and keyed `layers` merge by key (contracts/VaultComponentsLib.lua, VCL.PartFields).
 
 ---@class VCL
 local VCL = {}

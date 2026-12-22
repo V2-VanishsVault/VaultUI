@@ -60,3 +60,10 @@ local Text = {
 
 ns.BaseRecipes = ns.BaseRecipes or {}
 ns.BaseRecipes.Text = Text
+
+-- The part declarations (since contract 0.9, ADR-0071): VCL.Parts("Text"). Keys match this recipe's
+-- parts; states are the single states each part can be themed in.
+ns.Parts.Declare("Text", {
+    text = { kind = "text", label = "Text", states = { "disabled" } },
+    divider = { kind = "line", label = "Divider", edge = "bottom" },
+})

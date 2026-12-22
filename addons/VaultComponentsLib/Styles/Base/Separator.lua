@@ -60,3 +60,10 @@ local Separator = {
 
 ns.BaseRecipes = ns.BaseRecipes or {}
 ns.BaseRecipes.Separator = Separator
+
+-- The part declarations (since contract 0.9, ADR-0071): VCL.Parts("Separator"). Keys match this recipe's
+-- parts; states are the single states each part can be themed in.
+ns.Parts.Declare("Separator", {
+    root = { kind = "line", label = "Line" },
+    halo = { kind = "line", label = "Glow", fields = { "color", "texture", "space" } },
+})

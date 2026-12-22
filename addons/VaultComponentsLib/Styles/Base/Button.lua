@@ -168,3 +168,13 @@ local Button = {
 
 ns.BaseRecipes = ns.BaseRecipes or {}
 ns.BaseRecipes.Button = Button
+
+-- The part declarations (since contract 0.9, ADR-0071): VCL.Parts("Button"). Keys match this recipe's
+-- parts; states are the single states each part can be themed in.
+ns.Parts.Declare("Button", {
+    root = { kind = "box", label = "Button", states = { "hover", "focused", "pressed", "disabled" } },
+    label = { kind = "text", label = "Label", states = { "hover", "focused", "pressed", "disabled" } },
+    hoverFace = { kind = "box", label = "Hover face", states = { "hover", "pressed" } },
+    ripple = { kind = "box", label = "Ripple", fields = { "color" } },
+    underline = { kind = "line", label = "Underline", states = { "hover", "pressed" }, edge = "bottom" },
+})
