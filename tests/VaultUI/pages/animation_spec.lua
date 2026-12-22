@@ -1,11 +1,14 @@
--- The Motion page (Pages/Motion.lua; window spec section 4.2).
+-- The Animation developer page (Pages/Animation.lua; window spec section 4.2; ADR-0088): the
+-- Motion page's examples, moved here. The Reduce motion setting and its Motion Sickness specs are
+-- in appearance_spec.lua. Developer pages show only in developer mode, so every boot turns it on.
 
 local function boot()
     local session = Harness.new()
     session:boot({ "VaultComponentsLib", "VaultUI" })
     local ns = session.ns.VaultUI
-    ns.Window.Open("motion")
-    return session, ns, session.env.LibStub("VaultComponentsLib-1.0"), ns.Window.Page("motion")
+    ns.Window.SetDeveloperMode(true)
+    ns.Window.Open("animation")
+    return session, ns, session.env.LibStub("VaultComponentsLib-1.0"), ns.Window.Page("animation")
 end
 
 local function click(session, widget)
@@ -54,20 +57,39 @@ local function plays(calls)
     return out
 end
 
-describe("the Motion page", function()
-    it("registers as motion, a settings page at order 20 with three control rows", function()
+describe("the Animation page", function()
+    it("registers as animation, a developer page at order 165 with two control rows", function()
         local _, ns = boot()
-        local spec = specOf(ns, "motion")
+        local spec = specOf(ns, "animation")
         assert.is_not_nil(spec)
-        assert.are.equal("settings", spec.group)
-        assert.are.equal(20, spec.order)
-        assert.are.equal(116, spec.controlsHeight)
-        assert.are.equal("Motion", spec.title)
+        assert.are.equal("developer", spec.group)
+        assert.are.equal(165, spec.order)
+        assert.are.equal(74, spec.controlsHeight)
+        assert.are.equal("Animation", spec.title)
+        local ids = {}
+        for i, section in ipairs(spec.sections) do
+            ids[i] = section.id
+        end
+        assert.same({ "effects", "bars", "presets", "bar-textures", "glows" }, ids)
+        -- After Components (160), before Testing (170).
+        assert.is_true(spec.order > specOf(ns, "components").order)
+        assert.is_true(spec.order < specOf(ns, "testing").order)
+        assert.is_nil(specOf(ns, "motion"), "the Motion page is gone")
+    end)
+
+    it("is not shown while developer mode is off: About shows and names it as refused", function()
+        local session = Harness.new()
+        session:boot({ "VaultComponentsLib", "VaultUI" })
+        local ns = session.ns.VaultUI
+        ns.Window.Open("animation")
+        assert.are.equal("about", ns.Window.Current())
+        assert.are.equal("animation", ns.Window.Refused())
+        assert.same({}, session:errors())
     end)
 
     it("builds and refreshes with no error", function()
         local session, ns, _, page = boot()
-        assert.are.equal("motion", ns.Window.Current())
+        assert.are.equal("animation", ns.Window.Current())
         assert.is_true(page.built)
         assert.is_false(page.failed)
         ns.Window.Refresh()
@@ -76,34 +98,35 @@ describe("the Motion page", function()
         assert.are.equal("standard", page.state.durationTabs:GetValue())
         assert.are.equal("OUT", page.state.smoothingTabs:GetValue())
         assert.are.equal("NONE", page.state.loopTabs:GetValue())
-        assert.is_false(page.state.switch:GetChecked())
     end)
 
-    it("the Switch saves reducedMotion", function()
+    it("reports reduced motion read-only and says where it is set", function()
         local session, ns, VCL, page = boot()
-        click(session, page.state.switch)
-        assert.is_true(ns.Modules.Style.Get("reducedMotion"))
+        assert.is_nil(page.state.switch, "no Reduce motion switch here")
+        ns.Modules.Style.Set("reducedMotion", true)
+        ns.Window.Refresh()
         assert.is_true(VCL.Animate.IsReducedMotion())
         assert.are.equal(
-            "Reduced motion is on: fades and color changes jump to their end; scale, slide and rotate are skipped.",
+            "Reduced motion is on: fades and color changes jump to their end; scale, slide and rotate are skipped. "
+                .. "Reduce motion is set on the Appearance page.",
             page.state.reducedLine:GetProp("text")
         )
-        click(session, page.state.switch)
-        assert.is_false(ns.Modules.Style.Get("reducedMotion"))
-        assert.is_false(VCL.Animate.IsReducedMotion())
+        ns.Modules.Style.Set("reducedMotion", false)
+        ns.Window.Refresh()
         assert.are.equal("", page.state.reducedLine:GetProp("text"))
         assert.same({}, session:errors())
     end)
 
-    it("disables the Switch and explains while the Style module is off", function()
-        local _, ns, _, page = boot()
-        ns.Modules.Style.handle:Disable("test")
-        ns.Window.Refresh()
-        assert.is_true(page.state.switch:IsDisabled())
-        assert.are.equal(
-            "The Style module is turned off, so this setting cannot change.",
-            page.state.switchCaption:GetProp("text")
-        )
+    it("puts an Effects heading above the stage, bound as the effects section", function()
+        local session, _, _, page = boot()
+        local Kit = session.ns.VaultUI.WindowKit
+        local heading = Kit.SectionFrame(page.content, "effects")
+        assert.is_not_nil(heading)
+        assert.are.equal("Effects", heading:GetProp("text"))
+        for _, id in ipairs({ "bars", "presets", "bar-textures", "glows" }) do
+            assert.is_not_nil(Kit.SectionFrame(page.content, id), id)
+        end
+        assert.same({}, session:errors())
     end)
 
     it("each button plays its effect with the chosen options on the documented region", function()
@@ -220,7 +243,7 @@ end)
 
 -- The Bars and Glows stages (docs/plan/vcl-media.md, sections 6.4 and 8).
 
--- A session with the Motion page open. opts.media loads VaultUI Media first; opts.spy(VCL, session)
+-- A session with the Animation page open (developer mode on). opts.media loads VaultUI Media first; opts.spy(VCL, session)
 -- runs before the page opens (its first refresh attaches every effect).
 local function bootStages(opts)
     opts = opts or {}
@@ -236,8 +259,9 @@ local function bootStages(opts)
     if opts.spy then
         opts.spy(VCL, session)
     end
-    ns.Window.Open("motion")
-    return session, ns, VCL, ns.Window.Page("motion")
+    ns.Window.SetDeveloperMode(true)
+    ns.Window.Open("animation")
+    return session, ns, VCL, ns.Window.Page("animation")
 end
 
 -- Wraps VCL.BarEffects' and VCL.Glow's functions: calls[name] = { { args... }, ... }.
@@ -282,7 +306,7 @@ local function textOf(widget)
     return widget:GetProp("text")
 end
 
-describe("the Motion page's Bars stage", function()
+describe("the Animation page's Bars stage", function()
     it("attaches every bar effect at once, each on its own labelled bar, at the Level", function()
         local calls = {}
         local session, _, VCL, page = bootStages({
@@ -529,7 +553,7 @@ describe("the Motion page's Bars stage", function()
     end)
 end)
 
-describe("the Motion page's Glows stage", function()
+describe("the Animation page's Glows stage", function()
     it("starts every glow at once: icon glows on 40 px tiles, world glows on ground scenes", function()
         local calls = {}
         local session, _, VCL, page = bootStages({
@@ -685,7 +709,7 @@ describe("the Motion page's Glows stage", function()
     end)
 end)
 
-describe("the Motion page's stages on hide and refresh", function()
+describe("the Animation page's stages on hide and refresh", function()
     it("hide detaches every bar effect and stops every glow; showing again attaches them", function()
         local calls = {}
         local session, ns, _, page = bootStages({
@@ -720,7 +744,7 @@ describe("the Motion page's stages on hide and refresh", function()
 
         -- Opening again attaches everything again, with the Animate choice kept.
         clear(calls)
-        ns.Window.Open("motion")
+        ns.Window.Open("animation")
         assert.are.equal(14 + 18, #calls.Attach)
         assert.are.equal(7, #calls.ApplyPreset)
         assert.are.equal(17, #calls["Glow.Start"])
@@ -729,20 +753,22 @@ describe("the Motion page's stages on hide and refresh", function()
 
     it("reduced motion starts every glow again, so each shows still", function()
         local calls = {}
-        local session, _, _, page = bootStages({
+        local session, ns, _, page = bootStages({
             spy = function(VCL)
                 spyEffects(VCL, calls)
             end,
         })
         clear(calls)
-        click(session, page.state.switch)
+        -- Set on the Appearance page; a control that changes a setting refreshes the window.
+        ns.Modules.Style.Set("reducedMotion", true)
+        ns.Window.Refresh()
         assert.are.equal(#page.state.glowCells, #calls["Glow.Start"])
         assert.are.equal(14, #calls.Attach)
         assert.same({}, session:errors())
     end)
 end)
 
-describe("the Motion page's bar texture names", function()
+describe("the Animation page's bar texture names", function()
     it("labels each strip with the name it is registered under, and says when it has none", function()
         local session, _, _, page = bootStages({
             media = true,
@@ -765,114 +791,6 @@ describe("the Motion page's bar texture names", function()
         click(session, page.state.animateSwitch)
         assert.are.equal("Not in other AddOns' lists until the game restarts", textOf(cells[2].reason))
         assert.are.equal("", textOf(cells[3].reason))
-        assert.same({}, session:errors())
-    end)
-end)
-
--- ADR-0056: the Reduce motion Switch follows the game's Motion Sickness setting until the player
--- sets it; "Follow the game" goes back to following.
-describe("the Motion page and the game's Motion Sickness setting", function()
-    local KEEP, REDUCE = "CameraKeepCharacterCentered", "CameraReduceUnexpectedMovement"
-    local FOLLOWING = "Following the game's Motion Sickness setting."
-    local PLAYER = "Animations end at once instead of playing."
-
-    local function bootGame(sick)
-        local session = Harness.new({ cvars = { [KEEP] = sick and "0" or "1", [REDUCE] = sick and "1" or "0" } })
-        session:boot({ "VaultComponentsLib", "VaultUI" })
-        local ns = session.ns.VaultUI
-        ns.Window.Open("motion")
-        return session, ns, session.env.LibStub("VaultComponentsLib-1.0"), ns.Window.Page("motion")
-    end
-
-    it("shows the game's value and says it follows the game, with no button", function()
-        for _, sick in ipairs({ true, false }) do
-            local session, _, VCL, page = bootGame(sick)
-            assert.are.equal(sick, page.state.switch:GetChecked())
-            assert.are.equal(sick, VCL.Animate.IsReducedMotion())
-            assert.are.equal(FOLLOWING, page.state.switchCaption:GetProp("text"))
-            assert.is_false(page.state.followButton:IsShown())
-            assert.same({}, session:errors())
-        end
-    end)
-
-    it("makes a Follow the game button, ghost and small, right of the caption", function()
-        local session, _, _, page = bootGame(false)
-        local button = page.state.followButton
-        assert.are.equal("Follow the game", button.vcl.props.label)
-        assert.are.equal("ghost", button.vcl.props.variant)
-        assert.are.equal("sm", button.vcl.props.size)
-        local point, relativeTo, relativePoint = button:GetPoint(1)
-        assert.are.equal("LEFT", point)
-        assert.are.equal(page.state.switchCaption, relativeTo)
-        assert.are.equal("RIGHT", relativePoint)
-        assert.same({}, session:errors())
-    end)
-
-    it("after a Switch click, the player's caption and the button show", function()
-        local session, ns, VCL, page = bootGame(true)
-        click(session, page.state.switch)
-        assert.are.equal("player", ns.Modules.Style.ReducedMotionSource())
-        assert.is_false(page.state.switch:GetChecked())
-        assert.is_false(VCL.Animate.IsReducedMotion())
-        assert.are.equal(PLAYER, page.state.switchCaption:GetProp("text"))
-        assert.is_true(page.state.followButton:IsShown())
-        -- The player's choice wins over the game's setting.
-        session:setCVar(REDUCE, "1")
-        assert.is_false(page.state.switch:GetChecked())
-        assert.same({}, session:errors())
-    end)
-
-    it("Follow the game goes back to the game's value", function()
-        local session, ns, VCL, page = bootGame(true)
-        click(session, page.state.switch)
-        click(session, page.state.followButton)
-        assert.are.equal("game", ns.Modules.Style.ReducedMotionSource())
-        assert.is_true(page.state.switch:GetChecked())
-        assert.is_true(VCL.Animate.IsReducedMotion())
-        assert.are.equal(FOLLOWING, page.state.switchCaption:GetProp("text"))
-        assert.is_false(page.state.followButton:IsShown())
-        assert.same({}, session:errors())
-    end)
-
-    it("a Motion Sickness change while the page is shown refreshes the Switch", function()
-        local session, _, VCL, page = bootGame(false)
-        session:setCVar(KEEP, "0")
-        session:setCVar(REDUCE, "1")
-        assert.is_true(page.state.switch:GetChecked())
-        assert.is_true(VCL.Animate.IsReducedMotion())
-        assert.are.equal(
-            "Reduced motion is on: fades and color changes jump to their end; scale, slide and rotate are skipped.",
-            page.state.reducedLine:GetProp("text")
-        )
-        session:setCVar(REDUCE, "0")
-        assert.is_false(page.state.switch:GetChecked())
-        assert.same({}, session:errors())
-    end)
-
-    it("while the Style module is off, shows what the library does, not the CVars", function()
-        local session, ns, VCL, page = bootGame(false)
-        ns.Modules.Style.handle:Disable("test")
-        -- The player ticks Motion Sickness while the module is off: the library keeps its value.
-        session:setCVar(KEEP, "0")
-        session:setCVar(REDUCE, "1")
-        ns.Window.Refresh()
-        assert.is_false(VCL.Animate.IsReducedMotion())
-        assert.are.equal(VCL.Animate.IsReducedMotion(), page.state.switch:GetChecked())
-        assert.are.equal("", page.state.reducedLine:GetProp("text"))
-        assert.same({}, session:errors())
-    end)
-
-    it("while the Style module is off, disables the Switch and hides the button", function()
-        local session, ns, _, page = bootGame(true)
-        click(session, page.state.switch)
-        ns.Modules.Style.handle:Disable("test")
-        ns.Window.Refresh()
-        assert.is_true(page.state.switch:IsDisabled())
-        assert.is_false(page.state.followButton:IsShown())
-        assert.are.equal(
-            "The Style module is turned off, so this setting cannot change.",
-            page.state.switchCaption:GetProp("text")
-        )
         assert.same({}, session:errors())
     end)
 end)

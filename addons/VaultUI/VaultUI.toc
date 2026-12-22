@@ -9,10 +9,11 @@
 # x-release-please-end
 ## Dependencies: VaultComponentsLib
 ## SavedVariables: VaultUIDB
-## X-License: MIT, except Libs\LibDataBroker-1.1 (no license stated upstream, see its NOTICE.md)
+## X-License: MIT, except Libs\LibDataBroker-1.1 (no license stated upstream) and Libs\LibDBIcon-1.0 (Ace3 Style BSD per its project page, All Rights Reserved per its .toc), see each NOTICE.md
 ## X-Website: https://github.com/V2-VanishsVault/VaultUI
 
 Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua
+Libs\LibDBIcon-1.0\lib.xml
 
 Core\Version.lua
 Core\Locale.lua
@@ -33,7 +34,7 @@ Core\WindowKeys.lua
 
 Pages\Appearance.lua
 Pages\Fonts.lua
-Pages\Motion.lua
+Pages\Animation.lua
 Pages\About.lua
 Pages\Palette.lua
 Pages\Textures.lua
@@ -41,7 +42,9 @@ Pages\Gradients.lua
 Pages\ClassColors.lua
 Pages\Media.lua
 Pages\Components.lua
+Pages\Icons.lua
 Pages\Testing.lua
 
 Core\Slash.lua
 Core\Launcher.lua
+Core\MinimapButton.lua

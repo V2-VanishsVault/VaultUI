@@ -1,5 +1,6 @@
--- Hands VaultUI Media's font catalog and texture manifest to Vault Components Lib at file load
--- (docs/plan/vcl-media.md, section 3.1). Nothing else: no frames, no events, no globals.
+-- Hands VaultUI Media's font catalog, texture manifest and icon sets to Vault Components Lib at file
+-- load (docs/plan/vcl-media.md, section 3.1; docs/plan/settings-minimap-icons.md, section 3.3).
+-- Nothing else: no frames, no events, no globals.
 --
 -- The packs name contract 0.8; VCL refuses a pack built for a newer contract major, and an older
 -- VCL without VCL.Fonts or VCL.Textures.AddPack is skipped without an error.
@@ -57,4 +58,26 @@ if VCL and VCL.Textures and VCL.Textures.AddPack and ns.TextureManifest then
         folder = ROOT .. "Textures",
         manifest = ns.TextureManifest,
     })
+end
+
+-- The window icon sets (ADR-0090): VCL.IconSets is since contract 0.9, so they name 0.9 and are
+-- skipped on an older library without it.
+local ICON_CONTRACT = "0.9"
+if VCL and VCL.IconSets and VCL.IconSets.Add and ns.IconSets then
+    for _, key in ipairs({ "mono", "color" }) do
+        local set = ns.IconSets[key]
+        if set then
+            VCL.IconSets.Add({
+                id = set.id,
+                name = set.name,
+                version = ns.VERSION,
+                style = set.style,
+                contract = ICON_CONTRACT,
+                folder = ROOT .. "Icons",
+                sizes = set.sizes,
+                ext = set.ext,
+                icons = set.icons,
+            })
+        end
+    end
 end

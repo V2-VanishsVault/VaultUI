@@ -16,6 +16,10 @@
 --   /vui colors                   list the V2 color families
 --   /vui mode [dark|light|default] show or set the color mode, saved in the profile
 --   /vui gallery                  open the window at the Components page (a developer page)
+--   /vui minimap                  the minimap button's state and the usage line
+--   /vui minimap show|hide        show or hide the minimap button (Core/MinimapButton.lua)
+--   /vui minimap lock|unlock      lock or unlock its position
+--   /vui minimap reset            put it back at 150 degrees (top left)
 --
 -- VaultComponentsLib has no slash command of its own (ADR-0044): /vui is the one command.
 -- An unknown word prints what /vui help prints. After a successful color, mode or profile change,
@@ -210,10 +214,48 @@ function handlers.gallery()
     end
 end
 
+-- The minimap button (Core/MinimapButton.lua, ADR-0091). The settings are saved even when
+-- LibDBIcon, the launcher object or the button is missing.
+local MINIMAP_ACTIONS = {
+    show = function(button)
+        button.SetShown(true)
+    end,
+    hide = function(button)
+        button.SetShown(false)
+    end,
+    lock = function(button)
+        button.SetLocked(true)
+    end,
+    unlock = function(button)
+        button.SetLocked(false)
+    end,
+    reset = function(button)
+        button.Reset()
+    end,
+}
+
+function handlers.minimap(arg)
+    local button = ns.MinimapButton
+    if not button then
+        say(L["Minimap button: not available"])
+        return
+    end
+    local action = MINIMAP_ACTIONS[string.lower(arg)]
+    if action then
+        action(button)
+        refreshWindow()
+    end
+    say(button.Describe())
+    if not action then
+        say(L["usage: /vui minimap show, hide, lock, unlock or reset"])
+    end
+end
+
 -- The help line's locale key, split only to fit the line length.
 local HELP = "/vui opens the window. Commands: /vui help, /vui version, /vui plugins, /vui profile [name], "
     .. "/vui accent [color], /vui secondary [color], /vui tertiary [color], /vui background [color], "
-    .. "/vui colors, /vui mode [dark|light|default], /vui gallery"
+    .. "/vui colors, /vui mode [dark|light|default], /vui gallery, "
+    .. "/vui minimap [show|hide|lock|unlock|reset]"
 
 function handlers.help()
     handlers.version()

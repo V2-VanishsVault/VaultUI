@@ -11,8 +11,10 @@
 ## X-License: MIT (code); Fonts keep their own licences (see Fonts\*\)
 ## X-Website: https://github.com/V2-VanishsVault/VaultUI
 
-# Version first; the generated catalog and manifest before Media.lua, which hands them to VaultComponentsLib.
+# Version first; the generated catalog and manifests before Media.lua, which hands them to VaultComponentsLib.
 Core\Version.lua
 Fonts\Catalog.lua
 Textures\Manifest.lua
+Icons\mono\Manifest.lua
+Icons\color\Manifest.lua
 Media.lua

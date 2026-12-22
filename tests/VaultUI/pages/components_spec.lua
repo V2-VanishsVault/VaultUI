@@ -283,16 +283,18 @@ describe("the Components page", function()
         assert.same({}, session:errors())
     end)
 
-    it("lists every Button variant at md and sm, then with hover and pressed forced on", function()
+    it("lists every Button variant at md and sm, then with hover, pressed and focused forced on", function()
         local session, ns, _, page = open()
         local variants = ns.WindowKit.BUTTON_VARIANTS
         local buttons = page.state.buttons
-        assert.are.equal(#variants * 4, #buttons)
+        assert.are.equal(#variants * 5, #buttons)
         local rows = {
             { "md", nil },
             { "sm", nil },
             { "md", { hover = true } },
             { "md", { pressed = true } },
+            -- Since ADR-0088 (it was only on the Appearance page's matrix before).
+            { "md", { focused = true } },
         }
         for r, row in ipairs(rows) do
             for i, variant in ipairs(variants) do
@@ -325,6 +327,40 @@ describe("the Components page", function()
         -- A click writes the event line.
         session:script(buttons[#variants + 3], "OnClick", "LeftButton")
         assert.are.equal("Last event: Button: variant = tertiary, size = sm, button = LeftButton", eventText(page))
+        assert.same({}, session:errors())
+    end)
+
+    -- Since ADR-0088 the Text section has what only the Appearance page showed: each size with its
+    -- resolved size in units, and a 420-unit paragraph for line spacing.
+    it("shows each text size with its resolved size in units, and the line-spacing paragraph", function()
+        local session, ns, VCL, page = open()
+        local function check()
+            local style = VCL.GetGlobalStyle() or "Base"
+            for _, size in ipairs({ "xs", "sm", "base", "lg", "xl", "2xl", "3xl", "4xl" }) do
+                local px = VCL.ResolveStyle(style, "Text", { size = size }).tokens.fontSize[size]
+                local sample = page.state.samples[size]
+                assert.are.equal(
+                    string.format("%s: %d units. The quick brown fox jumps over the lazy dog.", size, px),
+                    sample:GetProp("text")
+                )
+                assert.are.equal(size, sample:GetProp("size"))
+            end
+        end
+        check()
+        local wrapped = page.state.widgets.wrappedText
+        assert.are.equal(420, wrapped:GetProp("width"))
+        assert.are.equal("base", wrapped:GetProp("size"))
+        assert.is_nil(wrapped:GetProp("maxLines"), "it wraps freely")
+        assert.truthy(string.find(wrapped:GetProp("text"), "wraps at 420 units", 1, true))
+        -- refresh writes the numbers again for the style in use (the Style module off: Base). The
+        -- VaultUI style changes no font size, so each sample's text is blanked first: only a
+        -- refresh that rewrites it passes.
+        ns.Modules.Style.handle:Disable("test")
+        for _, sample in pairs(page.state.samples) do
+            sample:SetProps({ text = "sentinel" })
+        end
+        ns.Window.Refresh()
+        check()
         assert.same({}, session:errors())
     end)
 

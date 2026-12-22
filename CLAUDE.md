@@ -41,7 +41,7 @@ Run from the repository root. `bun install` once installs Biome, StyLua, rumdl a
 
 | Command | Does |
 | --- | --- |
-| `bun run check` | Everything CI runs: lint, unit tests, Lua tests, AddOn checks, the V2 palette, gradient, texture, font, provenance and icon checks, repository checks |
+| `bun run check` | Everything CI runs: lint, unit tests, Lua tests, AddOn checks, the V2 palette, gradient, texture, font, provenance, icon and icon-set checks, repository checks |
 | `bun run lint` | Biome, rumdl, luacheck, StyLua, the Lua 5.1 parse and the forbidden-API scan |
 | `bun run lint:fix`, `bun run format` | Fix what the linters can fix |
 | `bun run test` | Bun unit tests for `scripts/` and `tools/` (`bun test ./.claude/hooks` for the Claude Code hooks) |
@@ -54,6 +54,7 @@ Run from the repository root. `bun install` once installs Biome, StyLua, rumdl a
 | `bun run wfg:sync` | Refresh the local wowforeverguides.com cache |
 | `bun run lab:masks`, `bun run lab:masks check` | Regenerate VaultLab's probe mask files (`tools/VaultLab/Media/Masks/`) from `scripts/lab-masks.ts`; check the files on disk match |
 | `bun run textures:build` | Redraw VaultComponentsLib's textures and `Media/Textures/Manifest.lua` from `scripts/textures.ts` |
+| `bun run iconsets:build`, `bun run check:iconsets` | Redraw VaultUI Media's icon sets (`Icons/mono/`, `Icons/color/` and their manifests) from `scripts/icon-sets.ts` (ADR-0090); check the files on disk match and the icons budget holds |
 | `bun run fonts:fetch`, `bun run fonts:build` | Download the pinned fonts and licences from their upstream repositories (`tools/fonts/fonts.json`; needs network, so the owner runs it when a sandbox blocks it); regenerate both `Fonts/Catalog.lua` files |
 | `bun run check:fonts`, `bun run check:provenance` | Font hashes, licences, catalogs and budgets; no shipped font or texture matches a file in the owner's reference folders (ADR-0051; missing folders are skipped) |
 | `bun run palette:build`, `bun run palette:sync --tokens <dir> --product <dir>` | Regenerate the V2 palette and primitives Lua; refresh `tools/v2-palette/` from the owner's V2 checkout |
@@ -72,9 +73,9 @@ The full rules are in `.claude/rules/forever-lua.md`, which loads when you touch
 - No `loadstring`, `RunScript`, `setfenv` or `getfenv` (ADR-0008). Actions are functions or named commands.
 - Never trust memory for an API: check it with `bun run api <name>` (the `wow-api-lookup` skill).
 
-## Sources (ADR-0019, ADR-0021)
+## Sources (ADR-0019, ADR-0092, ADR-0093)
 
-Everything players run is our own work unless an ADR notes an exception (ADR-0021). The exceptions are listed in [docs/THIRD-PARTY.md](docs/THIRD-PARTY.md); today they are LibStub, CallbackHandler-1.0 and LibSharedMedia-3.0 (in VaultComponentsLib) and LibDataBroker-1.1 (in VaultUI), all unmodified (ADR-0028), and the open-licensed fonts in VaultComponentsLib and VaultUI Media, unmodified, each with its licence beside it (ADR-0045).
+We use the community libraries AddOn developers commonly use instead of building our own (ADR-0092, which superseded ADR-0021), and everything else players run is our own work. Visual elements (glows, animations, bar effects, textures, icons, the components' looks) stay our own unless a common library offers more than ours and has an acceptable license (ADR-0093). Every third-party piece is listed in [docs/THIRD-PARTY.md](docs/THIRD-PARTY.md); today they are LibStub, CallbackHandler-1.0 and LibSharedMedia-3.0 (in VaultComponentsLib) and LibDataBroker-1.1 and LibDBIcon-1.0 (in VaultUI), all unmodified (ADR-0028, ADR-0091; LibDBIcon's license statements disagree, see its `NOTICE.md`), and the open-licensed fonts in VaultComponentsLib and VaultUI Media, unmodified, each with its licence beside it (ADR-0045).
 
 | Source | Read it? | Reuse code or text? |
 | --- | --- | --- |
@@ -84,8 +85,8 @@ Everything players run is our own work unless an ADR notes an exception (ADR-002
 | DaylightUI, EllesmereUI | Yes, to learn | No |
 | **ElvUI** | **No. Never open it** | No |
 | BugGrabber, BugSack | Only to learn the names Lightning Bug detects (`!BugGrabber`, `BugSack`, the `BugGrabber` global) | No; Lightning Bug replaces them (ADR-0022) |
-| LibEditMode and other community libraries | Yes, to learn | No: we build our own unless an ADR notes an exception (ADR-0021) |
-| Third-party libraries (MIT, BSD, public domain; LGPL or no stated license only when the owner approves it in an ADR, as ADR-0028 did) | Yes | Only with an exception ADR (ADR-0021), unmodified, with their license file or a `NOTICE.md` beside them |
+| Common community libraries (LibStub-loaded and widely embedded: LibDBIcon, LibSharedMedia, Ace3 pieces, LibEditMode and the like) | Yes | Yes: embed the whole library, unmodified, from its official source, with a short ADR and a THIRD-PARTY row (ADR-0092). For visual elements, only when it offers more than ours (ADR-0093). Never copy parts of one into our files |
+| Library licenses (MIT, BSD, zlib, public domain; LGPL, no stated license or conflicting statements only when the owner approves it in an ADR, as ADR-0028 and ADR-0091 did; never All Rights Reserved alone) | Yes | Only as ADR-0092 says, unmodified, with their license file or a `NOTICE.md` beside them |
 | wowforeverguides.com | Yes, from `.cache/` | No verbatim text: our own words plus a link |
 | warcraft.wiki.gg and other community docs | Yes | Facts only, with a link |
 

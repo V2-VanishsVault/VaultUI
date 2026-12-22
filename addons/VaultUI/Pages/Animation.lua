@@ -1,12 +1,12 @@
--- The Motion page of the VaultUI window (window spec section 4.2): the reduced-motion setting,
--- and a stage that plays each VCL.Animate effect with a chosen duration, smoothing and loop.
+-- The Animation developer page of the VaultUI window (window spec section 4.2; ADR-0088): a stage
+-- that plays each VCL.Animate effect with a chosen duration, smoothing and loop, then the bar
+-- effects, presets, bar textures and glows. These were the Motion page's examples; ADR-0088 moved
+-- them here (settings pages hold settings, examples live on developer pages) and moved the one
+-- setting, Reduce motion, to the Appearance page (section `motion`). The reduced-motion line under
+-- the stage only reports the value and says where it is set.
 --
--- Controls (3 rows): Reduce motion (a Switch bound to the Style module's reducedMotion), Duration,
--- then Smoothing and Loop. The choices are this session's only (page.state), not settings.
--- The Switch shows the effective value. While it follows the game's Motion Sickness setting
--- (Style.ReducedMotionSource() is "game", ADR-0056) its caption says so; once the player sets it,
--- the caption explains the setting and a "Follow the game" button, anchored right of the caption
--- (Kit.Stack places items at Add time, so it is not added to the row), goes back to following.
+-- Controls (2 rows): Duration, then Smoothing and Loop. The choices are this session's only
+-- (page.state), not settings.
 --
 -- Every effect button first resets the stage as Stop does, so a new effect replaces the one
 -- running, then plays with no `key`: each effect keeps Animate's default key (its kind), so its
@@ -39,10 +39,10 @@ local VCL = ns.VCL
 local L = ns.L
 
 -- Locale keys too long for one line.
-local FOLLOWING_GAME = "Following the game's Motion Sickness setting."
 local REDUCED_LINE = "Reduced motion is on: fades and color changes jump to their "
     .. "end; scale, slide and rotate are skipped."
-local DESCRIPTION = "Animations, and the switch that turns them off. Pick a duration "
+local REDUCED_WHERE = "Reduce motion is set on the Appearance page."
+local DESCRIPTION = "Every animation, bar effect and glow the library offers. Pick a duration "
     .. "and a smoothing, then play an effect on the tile."
 
 local DURATIONS = {
@@ -202,57 +202,24 @@ local function buildControls(page)
     local kit = page.kit
     local state = page.state
 
-    local first = kit.ControlRow(page.controls, 1, L["Reduce motion"])
-    state.switch = VCL.Switch(page.controls, {
-        checked = reducedMotion(),
-        onCheckedChange = function(switch, details)
-            local Style = ns.Modules and ns.Modules.Style
-            local ok = false
-            if Style then
-                ok = Style.Set("reducedMotion", details and details.checked == true)
-            end
-            if not ok then
-                -- Refused (the module is off): the switch shows the setting as it is.
-                switch:SetChecked(reducedMotion())
-            end
-            ns.Window.Refresh()
-        end,
-    })
-    first:Add(state.switch)
-    state.switchCaption = kit.Caption(page.controls, L["Animations end at once instead of playing."])
-    first:Add(state.switchCaption)
-    state.followButton = VCL.Button(page.controls, {
-        label = L["Follow the game"],
-        variant = "ghost",
-        size = "sm",
-        onClick = function()
-            local Style = styleOn()
-            if Style then
-                Style.Set("reducedMotion", "default")
-            end
-            ns.Window.Refresh()
-        end,
-    })
-    state.followButton:SetPoint("LEFT", state.switchCaption, "RIGHT", kit.GAP, 0)
-    state.followButton:Hide()
-
-    local second = kit.ControlRow(page.controls, 2, L["Duration"])
+    local first = kit.ControlRow(page.controls, 1, L["Duration"])
     state.durationTabs = choiceTabs(page, DURATIONS, "duration")
-    second:Add(state.durationTabs)
+    first:Add(state.durationTabs)
 
-    local third = kit.ControlRow(page.controls, 3, L["Smoothing"])
+    local second = kit.ControlRow(page.controls, 2, L["Smoothing"])
     state.smoothingTabs = choiceTabs(page, SMOOTHINGS, "smoothing")
-    third:Add(state.smoothingTabs)
-    third:Space(kit.GAP)
-    third:Add(kit.Label(page.controls, L["Loop"]))
+    second:Add(state.smoothingTabs)
+    second:Space(kit.GAP)
+    second:Add(kit.Label(page.controls, L["Loop"]))
     state.loopTabs = choiceTabs(page, LOOPS, "loop")
-    third:Add(state.loopTabs)
+    second:Add(state.loopTabs)
 end
 
 local function buildBody(page)
     local kit = page.kit
     local state = page.state
     local stack = kit.Stack(page.content, { width = kit.CONTENT_WIDTH })
+    kit.Section(stack, L["Effects"], nil, "effects")
 
     local buttons = CreateFrame("Frame", nil, page.content)
     buttons:SetSize(kit.CONTENT_WIDTH, 32)
@@ -767,30 +734,13 @@ end
 
 local function refresh(page)
     local state = page.state
-    local Style = styleOn()
-    local on = Style ~= nil
-    if Style then
-        -- Picks up a Motion Sickness change the event has not delivered yet.
-        Style.SyncGame(true)
-    end
     local reduced = reducedMotion()
-    state.switch:SetChecked(reduced)
-    state.switch:SetDisabled(not on)
-    local followsGame = on and Style.ReducedMotionSource() == "game"
-    if not on then
-        state.switchCaption:SetProps({ text = L["The Style module is turned off, so this setting cannot change."] })
-    elseif followsGame then
-        state.switchCaption:SetProps({ text = L[FOLLOWING_GAME] })
-    else
-        state.switchCaption:SetProps({ text = L["Animations end at once instead of playing."] })
-    end
-    state.followButton:SetShown(on and not followsGame)
     state.durationTabs:SetValue(state.duration)
     state.smoothingTabs:SetValue(state.smoothing)
     state.loopTabs:SetValue(state.loop)
     if reduced then
         state.reducedLine:SetProps({
-            text = L[REDUCED_LINE],
+            text = L[REDUCED_LINE] .. " " .. L[REDUCED_WHERE],
         })
     else
         state.reducedLine:SetProps({ text = "" })
@@ -807,15 +757,17 @@ local function hide(page)
 end
 
 ns.Window.AddPage({
-    id = "motion",
-    title = L["Motion"],
+    id = "animation",
+    title = L["Animation"],
     description = L[DESCRIPTION],
-    group = "settings",
-    order = 20,
-    controlsHeight = 116,
+    group = "developer",
+    order = 165,
+    controlsHeight = 74,
     -- Sections, in order: links under the page's item while it is current (Core/Window.lua).
-    -- Their ids are part of plugin API 0.3, like the page id.
+    -- Their ids are part of plugin API 0.3, like the page id. The old motion#bars, #presets,
+    -- #bar-textures and #glows resolve to the same ids here (Core/Window.lua's aliases).
     sections = {
+        { id = "effects", title = L["Effects"] },
         { id = "bars", title = L["Bars"] },
         { id = "presets", title = L["Presets"] },
         { id = "bar-textures", title = L["Bar textures"] },

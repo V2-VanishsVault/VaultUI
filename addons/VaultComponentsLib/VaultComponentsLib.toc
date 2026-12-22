@@ -42,6 +42,7 @@ Media\Fonts\Catalog.lua
 Core\Fonts.lua
 Media\Textures\Manifest.lua
 Core\Textures.lua
+Core\IconSets.lua
 Core\Gradient.lua
 Core\Widget.lua
 Core\Paint.lua

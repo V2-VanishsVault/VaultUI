@@ -34,12 +34,12 @@
 -- time it shows. Pages register with ns.Window.AddPage(spec) from Pages/<Name>.lua.
 --
 -- Section links (the owner's request of 2026-12-19): a page that declares two or more sections
--- (spec.sections = { { id = "buttons", title = L["Buttons"] }, ... }) lists their titles under its
+-- (spec.sections = { { id = "colors", title = L["Colors"] }, ... }) lists their titles under its
 -- own navigation item, one level in (a Tabs sub-item, `indent = 1`), with the value
 -- "<pageId>#<sectionId>". Only the current page shows its links: with developer pages on, every
--- page's links at once would make the list 1714 units tall against the sidebar's 512 (measured in
+-- page's links at once would make the list 1778 units tall against the sidebar's 512 (measured in
 -- sections_spec.lua with VaultComponentsLib's Base nav: item 32, sub-item 26, heading 24, gap 3).
--- Even one page's links can pass 512 then (Components: 699), so the list sits in a ScrollArea
+-- Even one page's links can pass 512 then (Components: 734), so the list sits in a ScrollArea
 -- that keeps the current page and its links in view. A click shows the page (building it if
 -- needed) and scrolls its body so the section's heading is at the top, clamped to the scroll
 -- range, at once (VCL.ScrollArea has no smooth scrolling, so reduced motion needs nothing more);
@@ -78,6 +78,20 @@ local NAV_AREA_WIDTH = NAV_WIDTH + 12
 -- id and the section id with SECTION_SEPARATOR (page ids never contain it).
 local SECTION_PATTERN = "^[%l%d][%l%d%-]*$"
 local SECTION_SEPARATOR = "#"
+-- Old page and section ids that still work (plugin API 0.3; ADR-0088), the one alias table: a key
+-- is an old page id or an old "<page>#<section>", the value where it opens now. Open, ShowPage,
+-- ShowSection, Toggle, vaultui.openWindow (through Open) and the saved page all read it through
+-- Window.Resolve. AddPage refuses an id that is a key here, so no page can shadow an alias. Each
+-- entry is listed, with its end of support, in contracts/Deprecations.lua; the Appearance page's
+-- old example sections (buttons, sizes, text, surfaces) have no alias: an unknown section opens
+-- the page alone.
+local ALIASES = {
+    motion = { page = "appearance", section = "motion" },
+    ["motion#bars"] = { page = "animation", section = "bars" },
+    ["motion#presets"] = { page = "animation", section = "presets" },
+    ["motion#bar-textures"] = { page = "animation", section = "bar-textures" },
+    ["motion#glows"] = { page = "animation", section = "glows" },
+}
 -- A heading this close below the top of the body already counts as at the top (a heading's
 -- height): the mark moves to it as it arrives.
 local MARK_SLACK = 24
@@ -308,7 +322,7 @@ function Window.Pages()
     return out
 end
 
---- Splits a navigation value: "appearance#buttons" gives "appearance", "buttons"; a page id gives
+--- Splits a navigation value: "appearance#colors" gives "appearance", "colors"; a page id gives
 --- the id and nil. Nil for anything that is not a string.
 function Window.SplitValue(value)
     if type(value) ~= "string" then
@@ -323,6 +337,32 @@ end
 
 local function sectionValue(pageId, sectionId)
     return pageId .. SECTION_SEPARATOR .. sectionId
+end
+
+--- Where a page id (or "<pageId>#<sectionId>") and an optional section id open now: the old ids
+--- in the alias table give their new page and section; anything else comes back as it was, the
+--- joined form split. An old "<page>#<section>" is looked up first, then the old page alone,
+--- whose section applies only when the caller gave none. Returns pageId, sectionId (either may be
+--- nil; a non-string pageId gives nil).
+function Window.Resolve(pageId, sectionId)
+    local plainId, joined = Window.SplitValue(pageId)
+    if type(sectionId) ~= "string" then
+        sectionId = joined
+    end
+    if plainId == nil then
+        return nil, sectionId
+    end
+    if sectionId then
+        local alias = ALIASES[sectionValue(plainId, sectionId)]
+        if alias then
+            return alias.page, alias.section
+        end
+    end
+    local alias = ALIASES[plainId]
+    if alias then
+        return alias.page, sectionId or alias.section
+    end
+    return plainId, sectionId
 end
 
 -- A page's sections when it has two or more (the ones that get links), else nil.
@@ -476,8 +516,10 @@ end
 -- appearance, else the first visible page in navigation order.
 local function defaultPage()
     local saved = savedWindow(false)
-    if saved and isVisible(saved.page) then
-        return saved.page
+    -- A page saved by an older build may have an old id: it reopens where that id leads now.
+    local savedPage = saved and Window.Resolve(saved.page)
+    if savedPage and isVisible(savedPage) then
+        return savedPage
     end
     if isVisible(current) then
         return current
@@ -520,10 +562,11 @@ end
 
 --- Registers a page. Errors on a missing id or build, an id that is not lower-case letters and
 --- digits, an unknown group, a duplicate id, or bad sections. spec.sections (optional) lists the
---- page's sections in order, { { id = "buttons", title = L["Buttons"] }, ... }; with two or more
+--- page's sections in order, { { id = "colors", title = L["Colors"] }, ... }; with two or more
 --- they get links under the page's item while it is current, and the page binds each one's frame
 --- in build with Kit.Section(stack, title, caption, sectionId) or Kit.BindSection. Section ids
---- matter like page ids (plugin API 0.3). A page added after the window is built joins the
+--- matter like page ids (plugin API 0.3). An id that is an old page id in the alias table is
+--- refused too: it opens another page. A page added after the window is built joins the
 --- navigation.
 function Window.AddPage(spec)
     if type(spec) ~= "table" then
@@ -543,6 +586,9 @@ function Window.AddPage(spec)
     end
     if specs[spec.id] then
         error('ns.Window.AddPage: a page "' .. spec.id .. '" is already registered', 2)
+    end
+    if ALIASES[spec.id] then
+        error('ns.Window.AddPage: page id "' .. spec.id .. '" is an old id that opens another page', 2)
     end
     if spec.sections ~= nil then
         local problem = checkSections(spec.sections)
@@ -767,15 +813,22 @@ local function showPage(id, refusedId)
 end
 
 --- Shows a visible page, building it on first show, and saves it as the last page. Does nothing
---- for an unknown or hidden id, or before the window is built.
+--- for an unknown or hidden id, or before the window is built. An old id (Window.Resolve) shows
+--- the page it leads to, scrolled to its section when it names one.
 function Window.ShowPage(id)
-    showPage(id, nil)
+    local pageId, sectionId = Window.Resolve(id)
+    if sectionId then
+        Window.ShowSection(pageId, sectionId)
+        return
+    end
+    showPage(pageId, nil)
 end
 
 --- Shows a visible page (as ShowPage) and scrolls its body so the section's heading is at the
 --- top, clamped to the scroll range. True when it scrolled; false for an unknown or hidden page,
 --- a section the page has not bound, or while the window is closed.
 function Window.ShowSection(pageId, sectionId)
+    pageId, sectionId = Window.Resolve(pageId, sectionId)
     if not frame or not isVisible(pageId) then
         return false
     end
@@ -1223,7 +1276,7 @@ end
 --- mode is off (Refused() then returns it); otherwise the saved page, else appearance, else the
 --- first visible page. Runs through the window's guard; an error is reported, never raised.
 --- sectionId (or a pageId of the form "<pageId>#<sectionId>") then scrolls that page to the
---- section, when that page is the one shown.
+--- section, when that page is the one shown. Old ids open where Window.Resolve leads.
 --- With a VaultComponentsLib too old for the window (Core/Version.lua), it says so and stays shut.
 function Window.Open(pageId, sectionId)
     if ns.VCL_TOO_OLD then
@@ -1236,10 +1289,11 @@ function Window.Open(pageId, sectionId)
         )
         return
     end
-    local plainId, joined = Window.SplitValue(pageId)
     if type(sectionId) ~= "string" then
-        sectionId = joined
+        sectionId = nil
     end
+    local plainId
+    plainId, sectionId = Window.Resolve(pageId, sectionId)
     guard:Call(open, plainId, sectionId)
 end
 
@@ -1255,10 +1309,11 @@ function Window.IsShown()
     return frame ~= nil and frame:IsShown() == true
 end
 
---- Closes the window when it is shown and pageId is nil or already current; otherwise opens it.
---- Returns true when the window ends up shown.
+--- Closes the window when it is shown and pageId is nil or already current (an old id counts as
+--- the page it leads to); otherwise opens it. Returns true when the window ends up shown.
 function Window.Toggle(pageId)
-    if Window.IsShown() and (pageId == nil or pageId == current) then
+    local resolved = Window.Resolve(pageId)
+    if Window.IsShown() and (pageId == nil or resolved == current) then
         Window.Close()
         return false
     end

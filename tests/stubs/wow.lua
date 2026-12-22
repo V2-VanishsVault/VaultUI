@@ -190,8 +190,16 @@ Methods.Region = {
         end
         return self._parent == nil or self._parent:IsVisible()
     end,
+    -- As in the game, setting a point that is already set replaces it (LibDBIcon moves its buttons
+    -- with SetPoint alone, no ClearAllPoints).
     SetPoint = function(self, point, relativeTo, relativePoint, x, y)
         self._points = self._points or {}
+        for i, p in ipairs(self._points) do
+            if p[1] == point then
+                self._points[i] = { point, relativeTo, relativePoint, x, y }
+                return
+            end
+        end
         table.insert(self._points, { point, relativeTo, relativePoint, x, y })
     end,
     ClearAllPoints = function(self)
@@ -709,6 +717,13 @@ Methods.Frame = {
     GetFrameLevel = function(self)
         return self._level or 1
     end,
+    -- SetFixedFrameStrata and SetFixedFrameLevel: recorded in self._fixedStrata and self._fixedLevel.
+    SetFixedFrameStrata = function(self, on)
+        self._fixedStrata = on and true or false
+    end,
+    SetFixedFrameLevel = function(self, on)
+        self._fixedLevel = on and true or false
+    end,
     SetToplevel = function(self, on)
         self._toplevel = on and true or false
     end,
@@ -768,6 +783,14 @@ Methods.Button = {
     end,
     SetNormalTexture = function() end,
     SetHighlightTexture = function() end,
+    -- LockHighlight and UnlockHighlight: recorded in self._highlightLocked (LibDBIcon calls them
+    -- while a button is dragged).
+    LockHighlight = function(self)
+        self._highlightLocked = true
+    end,
+    UnlockHighlight = function(self)
+        self._highlightLocked = false
+    end,
     SetPushedTexture = function() end,
     SetDisabledTexture = function() end,
     SetMotionScriptsWhileDisabled = function(self, on)
@@ -1156,6 +1179,30 @@ Methods.ControlPoint = {
     end,
 }
 
+-- A GameTooltip made with CreateFrame("GameTooltip", ...), as LibDBIcon makes its own: the same
+-- recording as the env.GameTooltip stub (owner, lines; Hide clears the owner).
+Methods.GameTooltip = {
+    SetOwner = function(self, owner, anchor)
+        self._owner = owner
+        self._anchor = anchor
+        self._lines = {}
+    end,
+    AddLine = function(self, text)
+        self._lines = self._lines or {}
+        table.insert(self._lines, text)
+    end,
+    SetText = function(self, text)
+        self._lines = { text }
+    end,
+    IsOwned = function(self, frame)
+        return frame ~= nil and self._owner == frame
+    end,
+    Hide = function(self)
+        Methods.Region.Hide(self)
+        self._owner = nil
+    end,
+}
+
 local INHERITS = {
     Texture = { "Texture", "Animatable", "Region" },
     MaskTexture = { "Texture", "Region" },
@@ -1168,6 +1215,7 @@ local INHERITS = {
     EditBox = { "EditBox", "Frame", "Animatable", "Region" },
     ScrollFrame = { "ScrollFrame", "Frame", "Animatable", "Region" },
     Slider = { "Slider", "Frame", "Animatable", "Region" },
+    GameTooltip = { "GameTooltip", "Frame", "Animatable", "Region" },
     AnimationGroup = { "AnimationGroup" },
     Animation = { "Animation" },
     PathAnimation = { "PathAnimation", "Animation" },
@@ -1837,6 +1885,10 @@ function Stubs.install(env, world)
             local scale = region and region.GetEffectiveScale and region:GetEffectiveScale() or 1
             return px / ((world.pixelsPerUnit or 1) * scale)
         end,
+        -- The same for a layout scale already read (PixelUtil.ConvertPixelsToUI(px, layoutScale)).
+        ConvertPixelsToUI = function(px, scale)
+            return px / ((world.pixelsPerUnit or 1) * (scale or 1))
+        end,
     }
     -- CreateColor (Blizzard_SharedXMLBase/Color.lua): a ColorMixin object; only GetRGBA is used.
     env.CreateColor = function(r, g, b, a)
@@ -1886,6 +1938,12 @@ function Stubs.install(env, world)
     env.ScriptErrorsFrame.errorData = {}
     env.ScriptErrors = { unhandledErrors = {} }
     world.scriptErrorsSeen = {}
+    -- Minimap (Blizzard_Minimap): the game always has it, 198 by 198 by default, top right. LibDBIcon
+    -- reads it at load (VaultUI embeds LibDBIcon, ADR-0091). A spec replaces GetCenter or the size
+    -- on this frame, or sets env.Minimap before boot.
+    env.Minimap = Stubs.newObject(world, "Frame", "Minimap", env.UIParent)
+    env.Minimap:SetSize(198, 198)
+    env.Minimap:SetPoint("TOPRIGHT", env.UIParent, "TOPRIGHT", -30, -30)
     env.GameTooltip = Stubs.newObject(world, "Frame", "GameTooltip", env.UIParent)
     env.GameTooltip.SetOwner = function(self, owner)
         self._owner = owner

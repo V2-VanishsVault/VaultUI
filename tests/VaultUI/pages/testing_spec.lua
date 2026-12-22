@@ -674,7 +674,7 @@ describe("the Testing page's web look probes", function()
 end)
 
 describe("neutral actions on the developer pages", function()
-    it("use outline-neutral on the Testing, Gradients and Motion pages", function()
+    it("use outline-neutral on the Testing, Gradients and Animation pages", function()
         local session, ns, VCL = boot()
         local seen = {}
         local button = VCL.Button
@@ -683,7 +683,7 @@ describe("neutral actions on the developer pages", function()
             return button(parent, props)
         end
         ns.Window.SetDeveloperMode(true)
-        for _, id in ipairs({ "testing", "gradients", "motion" }) do
+        for _, id in ipairs({ "testing", "gradients", "animation" }) do
             ns.Window.Open(id)
         end
         session:flush()

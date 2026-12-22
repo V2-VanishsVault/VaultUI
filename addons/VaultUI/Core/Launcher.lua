@@ -1,8 +1,9 @@
 -- VaultUI's launcher: one entry that opens VaultUI, shown in two places. Loads after Core/Slash.lua.
 --
 --   * A LibDataBroker-1.1 (LDB) "launcher" data object called "VaultUI". LDB is embedded unmodified
---     in Libs/ (ADR-0028). Display AddOns (broker bars, minimap button AddOns) draw it; VaultUI
---     draws nothing itself and does not embed LibDBIcon.
+--     in Libs/ (ADR-0028). Display AddOns (broker bars, minimap button AddOns) draw it, and so
+--     does LibDBIcon, embedded in Libs/ too: Core/MinimapButton.lua registers this object with it
+--     at PLAYER_LOGIN (ADR-0091), so its icon, OnClick and OnTooltipShow are the minimap button's.
 --   * Blizzard's AddOn compartment, the AddOns button by the minimap (Blizzard_Minimap). We call
 --     AddonCompartmentFrame:RegisterAddon, its documented entry point for AddOns, so no global
 --     function and no AddonCompartmentFunc .toc field is needed.

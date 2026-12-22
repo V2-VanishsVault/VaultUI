@@ -6,6 +6,8 @@
 - **Checked against:** client 1.60.1 (Interface 16001), the pinned Blizzard UI source and `bun run api` (docs build 1.60.1.71427). Desk research only: every in-game behaviour this spec relies on is a probe in section 11.
 - **Public API changes:** VaultComponentsLib contract 0.7 to 0.8, additions only (ADR-0034), in two new surfaces, "Media" and "Effects" (section 9). VaultUI's plugin API does not change.
 
+> Changed 2026-12-21 by [ADR-0088](../decisions/ADR-0088-settings-pages-hold-settings-examples-live-on-developer-pages.md) ([settings-minimap-icons.md](settings-minimap-icons.md) section 1.4): the Motion page is now the Animation developer page (`Pages/Animation.lua`, id `animation`), shown only in developer mode. The Bars, Presets, Bar textures and Glows stages this spec puts on the Motion page are on the Animation page; the old ids `motion#<stage>` open `animation#<stage>`, and Reduce motion moved to the Appearance page's Motion section. The choice that the bar texture gallery is player-visible on the Motion page (sections 14.1 and 14.2) is reversed: the gallery is on the Animation developer page. Where this spec says the Motion page below, read the Animation page.
+
 The owner asked on 2026-12-18 for four things: a legible font set and a Font Manager; a variety of our own bar animations (Smooth Animated Bars as inspiration); lots of generated textures (TrueTextures as inspiration); and animations for later features like the Lueur AddOn. This spec turns the research and ADRs into build units. "VCL" is VaultComponentsLib. "LSM" is LibSharedMedia-3.0, the shared list of named fonts and textures that AddOns read.
 
 ## 1. Scope
@@ -335,6 +337,8 @@ Techniques are in research 19, section 4 (working names in brackets). Default pe
 Presets use media textures; without the media AddOn they report `needs = "media"` and, if applied, use VCL's `white` texture with the same effects.
 
 ### 6.4 The Motion page's Bars stage (`Pages/Motion.lua`)
+
+> Changed 2026-12-21 by [ADR-0088](../decisions/ADR-0088-settings-pages-hold-settings-examples-live-on-developer-pages.md): this stage is on the Animation developer page (`Pages/Animation.lua`), section `bars`.
 
 - **All effects at once:** one 200 × 14 StatusBar per effect, in a grid, each labelled, all driven by one "Level" Slider (0–100) through `SetLevel` and `SetValue`, so the owner can compare them side by side. A Ping button and "Use my health" (switches every bar to `{ unit = "player" }`).
 - **Presets row:** one bar per preset, labelled.

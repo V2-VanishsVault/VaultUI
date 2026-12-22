@@ -1,4 +1,4 @@
--- The Fonts page (Pages/Fonts.lua; build spec vcl-media.md section 5.2, with
+-- The Font Manager page, id "fonts" (Pages/Fonts.lua; build spec vcl-media.md section 5.2, with
 -- select-and-swatch-picker.md section 7): the preview, the four role Selects and "Show all", the
 -- font list by group with its Switches, tags and two-line statuses, the reload line, the Korean
 -- and Chinese line. There is no import section (ADR-0052).
@@ -174,16 +174,18 @@ local function family(VCL, key)
     return nil
 end
 
-describe("the Fonts page", function()
-    it("registers as fonts, a settings page right after Appearance", function()
+describe("the Font Manager page", function()
+    it("registers as fonts, titled Font Manager, a settings page right after Appearance", function()
         local session, ns, _, page = boot()
         local spec = specOf(ns, "fonts")
         assert.are.equal("settings", spec.group)
         assert.are.equal(15, spec.order)
-        assert.are.equal("Fonts", spec.title)
+        assert.are.equal("Font Manager", spec.title)
         assert.are.equal(74, spec.controlsHeight)
         assert.is_true(specOf(ns, "appearance").order < spec.order)
-        assert.is_true(spec.order < specOf(ns, "motion").order)
+        assert.is_true(spec.order < specOf(ns, "about").order)
+        -- The id and the section ids stay (ADR-0088): only the title changed.
+        assert.same({ { id = "use", title = "Use for VaultUI" }, { id = "fonts", title = "Fonts" } }, spec.sections)
         assert.is_true(page.built)
         assert.is_false(page.failed)
         ns.Window.Refresh()

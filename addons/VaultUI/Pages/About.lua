@@ -13,7 +13,7 @@ local LIGHTNING_BUG = "!LightningBug"
 
 -- The caption's locale key, split only to fit the line length (as Core/Slash.lua does).
 local DEVELOPER_CAPTION_KEY = "Pages for testing VaultUI and VaultComponentsLib: the palette, textures, gradients, "
-    .. "class colors, media, every component, and test tools. Saved for this account."
+    .. "class colors, media, every component, animation, icons, and test tools. Saved for this account."
 
 -- The Version metadata of a loaded AddOn, read in pcall; "?" when it cannot be read.
 local function metadataVersion(addon)
@@ -85,6 +85,12 @@ local function launcherLines()
     return compartment, broker
 end
 
+-- "Minimap button: shown at 150 degrees" (Core/MinimapButton.lua, ADR-0091).
+local function minimapLine()
+    local button = ns.MinimapButton
+    return button and button.Describe() or L["Minimap button: not available"]
+end
+
 -- Lays the column out again from the current values.
 local function layout(page)
     local s = page.state
@@ -153,6 +159,13 @@ local function layout(page)
     add(s.compartmentLine)
     s.brokerLine:SetProps({ text = broker })
     add(s.brokerLine)
+    s.minimapLine:SetProps({ text = minimapLine() })
+    add(s.minimapLine)
+    local minimap = ns.MinimapButton
+    s.minimapShowSwitch:SetChecked(not (minimap and minimap.IsHidden()))
+    add(s.minimapShowSwitch)
+    s.minimapLockSwitch:SetChecked(minimap ~= nil and minimap.IsLocked())
+    add(s.minimapLockSwitch)
 
     section(s.developerHeading)
     s.developerSwitch:SetChecked(ns.Window.DeveloperMode())
@@ -198,6 +211,31 @@ local function build(page)
     kit.BindSection(content, "launchers", s.launchersHeading)
     s.compartmentLine = line()
     s.brokerLine = line()
+    s.minimapLine = line()
+    -- The minimap button's two settings. Each saves at once and refreshes, so the line above
+    -- follows (section 3.10: a control that changes a setting refreshes).
+    s.minimapShowSwitch = VCL.Switch(content, {
+        size = "md",
+        label = L["Show minimap button"],
+        checked = not (ns.MinimapButton and ns.MinimapButton.IsHidden()),
+        onCheckedChange = function(_, details)
+            if ns.MinimapButton then
+                ns.MinimapButton.SetShown(details and details.checked)
+            end
+            ns.Window.Refresh()
+        end,
+    })
+    s.minimapLockSwitch = VCL.Switch(content, {
+        size = "md",
+        label = L["Lock its position"],
+        checked = ns.MinimapButton ~= nil and ns.MinimapButton.IsLocked(),
+        onCheckedChange = function(_, details)
+            if ns.MinimapButton then
+                ns.MinimapButton.SetLocked(details and details.checked)
+            end
+            ns.Window.Refresh()
+        end,
+    })
 
     s.developerHeading = heading(L["Developer pages"])
     kit.BindSection(content, "developer", s.developerHeading)

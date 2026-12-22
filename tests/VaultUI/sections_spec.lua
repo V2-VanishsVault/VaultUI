@@ -309,9 +309,8 @@ end)
 
 -- Every page's sections, in order (plugin API 0.3: section ids are part of the surface).
 local EXPECTED = {
-    appearance = { "buttons", "sizes", "text", "surfaces" },
+    appearance = { "colors", "motion" },
     fonts = { "use", "fonts" },
-    motion = { "bars", "presets", "bar-textures", "glows" },
     about = { "versions", "modules", "launchers", "developer", "window" },
     palette = { "families", "theme-roles", "adjustments" },
     textures = {
@@ -337,6 +336,8 @@ local EXPECTED = {
         "text",
         "scroll-area",
     },
+    animation = { "effects", "bars", "presets", "bar-textures", "glows" },
+    icons = { "icons", "sets" },
     testing = { "errors", "broker-launcher", "libsharedmedia", "probes", "web-look-probes" },
 }
 
@@ -419,7 +420,7 @@ describe("section links on the real pages", function()
                 checked = checked + 1
             end
         end
-        assert.are.equal(45, checked)
+        assert.are.equal(46, checked)
         assert.same({}, session:errors())
     end)
 
@@ -483,7 +484,7 @@ describe("section links on the real pages", function()
         local session, ns = boot()
         ns.Window.Open("appearance")
         local area = ns.Window.NavigationArea()
-        for _, id in ipairs({ "appearance", "fonts", "motion", "about" }) do
+        for _, id in ipairs({ "appearance", "fonts", "about" }) do
             ns.Window.ShowPage(id)
             assert.is_true(ns.Window.Navigation():GetHeight() <= NAV_HEIGHT, id)
             assert.are.equal(0, area:GetScrollRange(), id)

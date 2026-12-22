@@ -706,7 +706,8 @@ describe("reduced motion and the game's Motion Sickness setting", function()
         session:fire("CVAR_UPDATE", Harness.secret(KEEP), "0")
         assert.are.equal(0, calls)
         assert.is_false(VCL.Animate.IsReducedMotion())
-        -- The Motion page's refresh (or the next matching event) picks the change up.
+        -- The Appearance page's refresh (its Motion section calls SyncGame) or the next matching
+        -- event picks the change up.
         assert.is_true(ns.Modules.Style.SyncGame(true))
         assert.is_true(VCL.Animate.IsReducedMotion())
         assert.is_false(ns.Modules.Style.SyncGame(true), "nothing changed since")

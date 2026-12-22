@@ -1,7 +1,10 @@
--- The Fonts page (Font Manager; build spec vcl-media.md section 5.2, ADR-0047). A settings page,
--- right after Appearance.
+-- The Font Manager page, id "fonts" (build spec vcl-media.md section 5.2, ADR-0047; titled "Font
+-- Manager" since ADR-0088, the id and section ids unchanged). A settings page, right after
+-- Appearance.
 --
--- Controls band (2 rows, not saved, shared by every row of the list):
+-- Controls band (2 rows, not saved, shared by every row of the list). ADR-0088 keeps it on this
+-- settings page: the samples are how a player judges the fonts in the list before turning one off,
+-- so the band is part of managing fonts, not a component example.
 --   1. Preview  the sample text Input and the size Slider (10 to 24, default 14)
 --   2. Outline  Tabs None, Outline, Thick; then the fixed numbers line
 -- Body, laid out again on each refresh (rows and group headings come from pools):
@@ -560,7 +563,7 @@ end
 
 ns.Window.AddPage({
     id = "fonts",
-    title = L["Fonts"],
+    title = L["Font Manager"],
     description = L[DESCRIPTION],
     group = "settings",
     order = 15,

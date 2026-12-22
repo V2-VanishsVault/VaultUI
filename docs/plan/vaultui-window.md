@@ -191,7 +191,7 @@ The window's own code runs through `ns.Errors.NewGuard("VaultUI window")`. Its e
 - **`/vui help`:** prints the version line (`handlers.version`), then the new help line from section 8. An unknown word prints the same. The other words do not change.
 - **After `/vui accent`, `/vui surface`, `/vui mode` (ADR-0044) and `/vui profile <name>` succeed** (since [ADR-0062](../decisions/ADR-0062-window-and-style-feedback-round.md) also `/vui secondary`, `/vui tertiary` and `/vui background`, of which `/vui surface` is now an alias), `Core/Slash.lua` calls `ns.Window.Refresh()` when `ns.Window` exists.
 - **Launcher:** `Launcher.Open` keeps calling `ns.RunSlash("")` for a left-click, which now toggles the window, and `ns.RunSlash("plugins")` for a right-click. The tooltip's second line becomes "Left-click: open or close the window". Update the file's header comment.
-- **Sections** (since [ADR-0065](../decisions/ADR-0065-section-links-corner-lock-selection-and-glow-fixes.md)): `ns.Window.Open(pageId, sectionId)` opens at a section; `pageId` may also be `"<page>#<section>"`. `vaultui.openWindow` takes `args.page = "appearance#buttons"` or `args.section`. A section of a page that does not show is refused like the page (About shows, with no scroll).
+- **Sections** (since [ADR-0065](../decisions/ADR-0065-section-links-corner-lock-selection-and-glow-fixes.md)): `ns.Window.Open(pageId, sectionId)` opens at a section; `pageId` may also be `"<page>#<section>"`. `vaultui.openWindow` takes `args.page = "appearance#motion"` or `args.section`. A section of a page that does not show is refused like the page (About shows, with no scroll).
 - **Named command `vaultui.openWindow` (since plugin API 0.2).** `Core/Window.lua` registers it when it loads with `ns.VCL.RegisterCommand("vaultui.openWindow", def)`, with the label "Open the VaultUI window" and the description "Opens the VaultUI window, at the page args.page names when there is one.". `run(args)` takes `args.page`, a page id (optional; anything that is not a string is ignored), and runs `ns.Window.Open(page)` through the window's guard. It never closes the window. It returns nothing: `VCL.RunCommand` reports only whether a command ran without an error, so the contract promises no result. `VCL.HasCommand("vaultui.openWindow")` is how other AddOns check for it.
 - **The surface it belongs to.** ADR-0034 lists VaultUI's named commands as their own surface. Until that surface has its own number, the plugin API number covers it, as `contracts/VaultUI.lua` already lists `vaultui.setAccent` and `vaultui.setSurface`. The page ids in section 3.11 are part of it: list them in the contract, and never rename or remove one without ADR-0034's deprecation steps. A developer page id opens About while developer mode is off.
 - **Version:** `ns.API_MINOR` becomes 2. No feature flag is added. In `addons/VaultUI/contracts/VaultUI.lua` the header says contract 0.2, and the named-command list gains `vaultui.openWindow   args.page: a page id (optional); opens the window and never closes it (since plugin API 0.2)`, the ten page ids, the developer-mode rule, and one sentence saying the plugin API number covers the named commands until they get their own.
@@ -301,6 +301,25 @@ Page spec fields:
 
 A page may keep other fields on its spec for its own specs (the Palette page's `CellAt`, section 4.4).
 
+> Changed 2026-12-21 by [ADR-0088](../decisions/ADR-0088-settings-pages-hold-settings-examples-live-on-developer-pages.md) and [ADR-0090](../decisions/ADR-0090-icon-sets-for-the-game-windows.md) ([settings-minimap-icons.md](settings-minimap-icons.md) section 1): settings pages hold settings, examples live on developer pages. The pages now:
+>
+> | Page | id | group | order | controls rows |
+> | --- | --- | --- | --- | --- |
+> | Appearance | `appearance` | settings | 10 | 0 (sections `colors`, `motion`) |
+> | Font Manager | `fonts` | settings | 15 | 2 (74) |
+> | About | `about` | settings | 30 | 0 |
+> | Palette | `palette` | developer | 110 | 2 (74) |
+> | Textures | `textures` | developer | 120 | 3 (116) |
+> | Gradients | `gradients` | developer | 130 | 3 (116) |
+> | Class colors | `classcolors` | developer | 140 | 1 (32) |
+> | Media | `media` | developer | 150 | 1 (32) |
+> | Components | `components` | developer | 160 | 1 (32) |
+> | Animation | `animation` | developer | 165 | 2 (74) |
+> | Icons | `icons` | developer | 168 | 3 (116) |
+> | Testing | `testing` | developer | 170 | 0 |
+>
+> The Motion page is gone: its setting is Appearance's Motion section and its examples are the Animation page. The old ids still open through `Window.Resolve` (`motion` opens `appearance#motion`, `motion#<stage>` opens `animation#<stage>`). The table below is the first version.
+
 The ten pages:
 
 | Page | id | group | order | controls rows |
@@ -346,6 +365,8 @@ Checklist steps are named by their checklist in [docs/agents/in-game-smoke.md](.
 
 ### 4.0 What the pages cover, and what stays manual
 
+> Changed 2026-12-21 by [ADR-0088](../decisions/ADR-0088-settings-pages-hold-settings-examples-live-on-developer-pages.md): where this table says Appearance for buttons, sizes or text (the Button matrix, the Text section), read Components; where it says Motion, read Animation, and Appearance's Motion section for reduced motion. The in-game checklist names the new pages.
+
 | Checklist steps | Where they go |
 | --- | --- |
 | Foundation 3 (a test error) | Testing: "Send a test error" |
@@ -373,6 +394,8 @@ Checklist steps are named by their checklist in [docs/agents/in-game-smoke.md](.
 
 ### 4.1 Appearance
 
+> Changed 2026-12-21 by [ADR-0088](../decisions/ADR-0088-settings-pages-hold-settings-examples-live-on-developer-pages.md) ([settings-minimap-icons.md](settings-minimap-icons.md) section 1.1): the page holds settings only. Sections `colors` ("Colors") and `motion` ("Motion"), each under a `Kit.Section` heading. The colors block is unchanged; the Motion section is one 32-unit row, `page.state.motionRow`, which was section 4.2's first control row (the Reduce motion Switch, its caption and "Follow the game"); `refresh` calls `Style.SyncGame(true)`. The glow break (`colorsBreak`) and the Buttons, Sizes, Text and Surfaces examples are gone: the Focused Button row, the text sizes with their units and the line-spacing paragraph moved to Components (section 4.9). The old section ids `buttons`, `sizes`, `text` and `surfaces` have no alias and open the page at its top. The description: "Your colors, and whether VaultUI animates. Every change shows at once in every VaultUI window. The switch in the title bar sets light or dark mode." The notes below describe the page before this change where they differ.
+>
 > Changed 2026-12-19 by [ADR-0066](../decisions/ADR-0066-title-band-per-hue-selected-item-gradient-and-heading-dividers.md): the Mode row and its label are gone (`state.mode`, `state.modeLabel`); the title bar's Switch is the one mode control. The status line moves to (104, 216), 548 wide, 16 units reserved, and the colors frame is 652 x 232. The selected swatch's Corner Lock color is chosen against the surface under the picker (`Kit.SwatchPicker` `opts.on`, default `"$card"`), not the swatch: the brackets lie almost wholly on the page, and strawberry and neutral had been given `$background`, 1.14:1 on `$card`. The picker stores the resolved color (`picker.vcl.glow.rgb`) and restarts the glow when a mode change moves it. Row 3 below (Mode) and the mode-tabs bullet are history.
 >
 > Changed 2026-12-19 by [ADR-0065](../decisions/ADR-0065-section-links-corner-lock-selection-and-glow-fixes.md): each picker's selected cell runs `VCL.Glow.Start(cell, "corner-lock", { owner = "VaultUI swatches", key = "vaultui-swatch-selected", color = <$foreground or $background, whichever contrasts more with the cell>, size = 0.75 })` instead of the outline. It restarts only when the cell, the color or reduced motion changes; it stops when the selection moves, on a hex value, and in the page's new `hide` (the window hiding too). Under reduced motion the library draws it as a still border-glow. The outline stays as the fallback (no `VCL.Glow`, Start nil or raising) and for a disabled picker. The page declares `sections` `buttons`, `sizes`, `text` and `surfaces`; the colors block has no heading and is not a section.
@@ -404,6 +427,8 @@ Checklist steps are named by their checklist in [docs/agents/in-game-smoke.md](.
 
 ### 4.2 Motion
 
+> Changed 2026-12-21 by [ADR-0088](../decisions/ADR-0088-settings-pages-hold-settings-examples-live-on-developer-pages.md) ([settings-minimap-icons.md](settings-minimap-icons.md) section 1.4): this page is now the Animation developer page (`Pages/Animation.lua`, id `animation`, order 165, `controlsHeight` 74). Its controls are Duration, then Smoothing and Loop; sections `effects` (a new "Effects" heading above the stage), `bars`, `presets`, `bar-textures`, `glows`. Reduce motion moved to Appearance's Motion section (section 4.1); the line under the stage only reports it, with "Reduce motion is set on the Appearance page." The old id `motion` opens `appearance#motion`, and `motion#<stage>` opens `animation#<stage>`.
+>
 > Changed 2026-12-19 by [ADR-0065](../decisions/ADR-0065-section-links-corner-lock-selection-and-glow-fixes.md): the Glows stage passes `replay = 1.5` (`GLOW_REPLAY`) to `VCL.Glow.Start`, so Flash repeats while the stage shows; other effects ignore it. Sections: `bars`, `presets`, `bar-textures`, `glows`.
 
 - **Purpose:** the reduced-motion setting, and a stage to play each animation with a chosen duration, smoothing and loop.
@@ -540,6 +565,8 @@ The check tiles, in order:
 
 ### 4.9 Components
 
+> Changed 2026-12-21 by [ADR-0088](../decisions/ADR-0088-settings-pages-hold-settings-examples-live-on-developer-pages.md) ([settings-minimap-icons.md](settings-minimap-icons.md) section 1.5): what only Appearance showed moved here. A Button row with `forceStates = { focused = true }` at md, labelled "Focused"; in the Text section each size reads "%s: %d units. The quick brown fox jumps over the lazy dog." with the resolved size; a 420-wide line-spacing paragraph; `refresh` rewrites the numbers.
+>
 - **Purpose:** every VaultComponentsLib component in every variant and state, following the style, colors and mode as they change. This is the gallery (`/vui gallery`, and step 5 of the `new-component` skill).
 - **Controls** (1 row): "Examples": a Switch, size `sm`, labelled "Disable all", which sets `disabled` on every interactive example and, when turned off, gives each example back its own `disabled` value; then "Last event: %s", or "No events yet" (Text, size `base`, 380 wide, one line).
 - **The event line:** each example's callback writes `string.format(L["%s: %s"], <component name>, <details>)`, where the details are plain data such as `checked = true` or `value = 0.35`.
