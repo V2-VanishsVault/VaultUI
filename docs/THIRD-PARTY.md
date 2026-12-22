@@ -1,6 +1,6 @@
 # Third-party code, data and assets
 
-We use common community libraries instead of building our own, and everything else players run is our own work ([ADR-0092](decisions/ADR-0092-use-common-community-libraries.md), which superseded [ADR-0021](decisions/ADR-0021-build-our-own-unless-noted.md)). This page lists every exception and every file under a license other than the repository's MIT license. Add a row in the same change as the ADR that approves it.
+We use common community libraries instead of building our own, and everything else players run is our own work ([ADR-0092](decisions/ADR-0092-use-common-community-libraries.md), which superseded [ADR-0021](decisions/ADR-0021-build-our-own-unless-noted.md)); visual elements stay our own unless a common library offers more ([ADR-0093](decisions/ADR-0093-visual-elements-stay-our-own-unless-a-library-offers-more.md)). This page lists every exception and every file under a license other than the repository's MIT license. Add a row in the same change as the ADR that approves it.
 
 ## Noted exceptions (third-party code)
 
