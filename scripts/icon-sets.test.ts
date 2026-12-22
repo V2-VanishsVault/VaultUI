@@ -122,30 +122,45 @@ describe("the glyphs", () => {
 });
 
 describe("the layers", () => {
-  test("are white RGB with the strength in alpha", () => {
+  // The first test here renders every glyph, layer and size (cached for the rest), which takes
+  // several seconds, more on CI runners than Bun's 5-second default allows.
+  test("are white RGB with the strength in alpha", { timeout: 120_000 }, () => {
     for (const glyph of GLYPHS)
       for (const layer of LAYERS)
         for (const size of SIZES) {
+          // Count bad pixels and assert once: an expect() per pixel was over a million calls,
+          // slow enough to time out on CI.
           const px = pixels(glyph, layer, size);
-          for (let i = 0; i < px.length; i += 4) {
-            expect(px[i]).toBe(255);
-            expect(px[i + 1]).toBe(255);
-            expect(px[i + 2]).toBe(255);
-          }
+          let notWhite = 0;
+          for (let i = 0; i < px.length; i += 4)
+            if (px[i] !== 255 || px[i + 1] !== 255 || px[i + 2] !== 255) notWhite++;
+          expect({ glyph: glyph.name, layer, size, notWhite }).toEqual({
+            glyph: glyph.name,
+            layer,
+            size,
+            notWhite: 0,
+          });
         }
   });
 
-  test("highlight and shade stay inside the base and are not empty", () => {
+  test("highlight and shade stay inside the base and are not empty", { timeout: 120_000 }, () => {
     for (const glyph of GLYPHS)
       for (const layer of ["highlight", "shade"] as const)
         for (const size of SIZES) {
           const base = pixels(glyph, "base", size);
           const px = pixels(glyph, layer, size);
           let total = 0;
+          let outside = 0;
           for (let i = 3; i < px.length; i += 4) {
-            expect((px[i] ?? 0) <= (base[i] ?? 0) + 1).toBe(true);
+            if ((px[i] ?? 0) > (base[i] ?? 0) + 1) outside++;
             total += px[i] ?? 0;
           }
+          expect({ glyph: glyph.name, layer, size, outside }).toEqual({
+            glyph: glyph.name,
+            layer,
+            size,
+            outside: 0,
+          });
           expect(total).toBeGreaterThan(0);
         }
   });
